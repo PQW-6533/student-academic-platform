@@ -2,7 +2,7 @@
 //   GET    /api/users/:username/summary   courses, assignments, grades from Schoology
 //   POST   /api/users                     {username, key, secret} save a user's Schoology API key
 //   DELETE /api/users/:username           {secret} forget a user's key
-// Everything else is served from ./public.
+// Everything else is served from ./docs (main.html is the page).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,11 +11,11 @@ import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/st
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
-const PUBLIC = path.resolve('public');
+const PUBLIC = path.resolve('docs'); // also the GitHub Pages folder
 const CACHE_MS = 60_000;
 const cache = new Map(); // username -> { at, data }
 // Pages hosted elsewhere (GitHub Pages) may call this API from the browser.
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://caoshiyuan0211-blip.github.io').split(',').map((o) => o.trim()).filter(Boolean);
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://pqw-6533.github.io').split(',').map((o) => o.trim()).filter(Boolean);
 
 function cors(req, res) {
   const origin = req.headers.origin;
@@ -144,7 +144,7 @@ async function api(req, res, url) {
 function serveStatic(req, res, url) {
   let file = path.join(PUBLIC, decodeURIComponent(url.pathname));
   if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'Forbidden' });
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'main.html');
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, { error: 'Not found' });
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });

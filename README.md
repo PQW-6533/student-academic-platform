@@ -22,10 +22,13 @@ PORT=8080 HOST=0.0.0.0 npm start   # reachable from other devices on the network
 
 ## Web page on GitHub Pages
 
-The page is also published at <https://caoshiyuan0211-blip.github.io/main.html>. GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so the page still needs this server running somewhere:
+The page lives in `docs/` so GitHub Pages can serve it at <https://pqw-6533.github.io/student-academic-platform/main.html>.
+**Repo owner, to turn it on:** Settings → Pages → Source "Deploy from a branch" → `main` / `/docs` → Save. (Pages on a private repo needs a paid plan; on a free plan the repo must be public.)
+
+GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so the page still needs this server running somewhere:
 
 - By default the github.io page talks to `http://127.0.0.1:3000`, a server running on the same device.
-- To use a server elsewhere, open `main.html?api=https://your-server` once (it is remembered; `?api=` resets it). Add that page's origin to the server's `ALLOWED_ORIGINS` env var (comma-separated) if it isn't github.io.
+- To use a server elsewhere, open `main.html?api=https://your-server` once (it is remembered; `?api=` resets it). Add that page's origin to the server's `ALLOWED_ORIGINS` env var (comma-separated) if it isn't `https://pqw-6533.github.io`.
 
 ## Layout
 
@@ -34,7 +37,7 @@ The page is also published at <https://caoshiyuan0211-blip.github.io/main.html>.
 | `server.js` | HTTP server: JSON API + static files |
 | `lib/schoology.js` | Schoology REST client (OAuth 1.0a, two-legged, personal keys) |
 | `lib/store.js` | Saves username → key/secret in `data/users.json` |
-| `public/` | The web page (plain HTML/CSS/JS) |
+| `docs/` | The web page (`main.html`, plain HTML/CSS/JS); also the GitHub Pages folder |
 
 ## API
 
