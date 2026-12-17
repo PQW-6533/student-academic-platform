@@ -1,0 +1,14 @@
+# ZimaOS / any Docker host:  docker compose up -d --build
+services:
+  student-academic-platform:
+    build: .
+    container_name: student-academic-platform
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # pages that may call this API from the browser (comma-separated)
+      ALLOWED_ORIGINS: https://pqw-6533.github.io
+    volumes:
+      # keep accounts across updates; on ZimaOS app data lives under /DATA/AppData
+      - ${DATA_DIR:-/DATA/AppData/student-academic-platform}:/app/data

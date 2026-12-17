@@ -22,6 +22,16 @@ npm start            # http://127.0.0.1:3000
 PORT=8080 HOST=0.0.0.0 npm start   # reachable from other devices on the network
 ```
 
+## Run with Docker (ZimaOS server)
+
+```sh
+sudo mkdir -p /DATA/AppData/student-academic-platform
+sudo chown 1000:1000 /DATA/AppData/student-academic-platform   # container runs as user "node" (uid 1000)
+sudo docker compose up -d --build                               # http://<server>:3000
+```
+
+Accounts and keys are kept in `/DATA/AppData/student-academic-platform` (set `DATA_DIR` to change it), so rebuilding or updating the container keeps them. Update with `git pull && sudo docker compose up -d --build`.
+
 ## Web page on GitHub Pages
 
 The page lives in `docs/` so GitHub Pages can serve it at <https://pqw-6533.github.io/student-academic-platform/main.html>.
