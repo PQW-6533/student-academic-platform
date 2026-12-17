@@ -22,3 +22,16 @@ a { color:var(--accent); }
 .meta { color:var(--muted); font-size:.85rem; }
 .grade { float:right; font-variant-numeric:tabular-nums; }
 .empty { color:var(--muted); }
+.actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.help { width:2rem; height:2rem; padding:0; border-radius:50%; font-weight:700; }
+button.secondary { background:none; color:var(--accent); border:1px solid var(--accent); }
+button.link.danger { color:var(--bad); }
+.step { margin:.75rem 0 .35rem; font-size:.9rem; }
+.hint { color:var(--muted); font-size:.82rem; }
+label .hint { margin-left:.25rem; }
+dialog { max-width:560px; width:calc(100% - 2rem); border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); padding:1rem 1.25rem 1.25rem; }
+dialog::backdrop { background:rgba(0,0,0,.45); }
+dialog h2 { margin-top:.5rem; }
+dialog ol, dialog ul { padding-left:1.2rem; color:var(--text); font-size:.92rem; }
+dialog li { margin:.35rem 0; }
+.close-row { display:flex; justify-content:flex-end; margin:0; }

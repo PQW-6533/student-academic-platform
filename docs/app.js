@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
-let current = null;
+const SCHOOLOGY_API_PAGE = 'https://troyschools.schoology.com/api';
+let current = null; // username while signed in
 
 // Where the API server is. Same server by default; on GitHub Pages (static only) it defaults to a
 // server running on this device. Override once with ?api=https://your-server and it is remembered.
@@ -10,12 +11,16 @@ const API = localStorage.getItem('api') || (location.hostname.endsWith('github.i
 async function call(method, url, body) {
   let res;
   try {
-    res = await fetch(API + url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    const token = localStorage.getItem('token');
+    if (token) headers.Authorization = 'Bearer ' + token;
+    res = await fetch(API + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   } catch {
     throw new Error(`Can't reach the server${API ? ' at ' + API : ''}. Is it running?`);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { code: data.code, status: res.status });
   return data;
 }
 
@@ -57,13 +62,24 @@ function render(data) {
   }), 'No courses found.');
 }
 
-async function open(username, refresh = false) {
-  $('login-msg').textContent = '';
+function showLogin() {
+  current = null;
+  $('dash-view').hidden = true;
+  $('who').hidden = true;
+  $('login-view').hidden = false;
+}
+
+function signedIn(r) {
+  localStorage.setItem('token', r.token);
+  localStorage.setItem('username', r.username);
+  load();
+}
+
+async function load(refresh = false) {
   $('dash-msg').textContent = 'Loading…';
   try {
-    const data = await call('GET', `/api/users/${encodeURIComponent(username)}/summary${refresh ? '?refresh=1' : ''}`);
-    current = username;
-    localStorage.setItem('username', username);
+    const data = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
+    current = localStorage.getItem('username');
     $('login-view').hidden = true;
     $('dash-view').hidden = false;
     $('who').hidden = false;
@@ -71,34 +87,74 @@ async function open(username, refresh = false) {
     render(data);
   } catch (e) {
     $('dash-msg').textContent = '';
-    if (current) $('dash-msg').textContent = e.message;
-    else $('login-msg').textContent = e.message;
+    if (e.code === 'signed_out') {
+      localStorage.removeItem('token');
+      showLogin();
+      $('login-msg').textContent = current ? e.message : '';
+    } else if (current) {
+      $('dash-msg').textContent = e.message;
+    } else {
+      showLogin();
+      $('login-msg').textContent = e.message;
+    }
   }
 }
 
-function logout() {
-  current = null;
-  localStorage.removeItem('username');
-  $('dash-view').hidden = true;
-  $('who').hidden = true;
-  $('login-view').hidden = false;
-}
+$('login-form').onsubmit = async (e) => {
+  e.preventDefault();
+  $('login-msg').textContent = 'Signing in…';
+  try {
+    const r = await call('POST', '/api/login', { username: $('login-username').value, password: $('login-password').value });
+    $('login-password').value = '';
+    $('login-msg').textContent = '';
+    signedIn(r);
+  } catch (err) {
+    $('login-msg').textContent = err.message;
+    if (err.code === 'no_password') $('reg-username').value = $('login-username').value;
+  }
+};
 
-$('login-form').onsubmit = (e) => { e.preventDefault(); open($('login-username').value.trim()); };
 $('register-form').onsubmit = async (e) => {
   e.preventDefault();
+  if ($('reg-password').value !== $('reg-password2').value) {
+    $('reg-msg').textContent = "The two passwords don't match.";
+    return;
+  }
   $('reg-msg').textContent = 'Checking with Schoology…';
   try {
-    const r = await call('POST', '/api/users', { username: $('reg-username').value, key: $('reg-key').value, secret: $('reg-secret').value });
-    $('reg-secret').value = '';
+    const r = await call('POST', '/api/users', { username: $('reg-username').value, key: $('reg-key').value, secret: $('reg-secret').value, password: $('reg-password').value });
+    for (const id of ['reg-key', 'reg-secret', 'reg-password', 'reg-password2']) $(id).value = '';
     $('reg-msg').textContent = '';
-    open(r.username);
+    signedIn(r);
   } catch (err) {
     $('reg-msg').textContent = err.message;
   }
 };
-$('refresh').onclick = () => current && open(current, true);
-$('logout').onclick = logout;
 
-const saved = localStorage.getItem('username');
-if (saved) open(saved);
+$('open-schoology').onclick = () => window.open(SCHOOLOGY_API_PAGE, '_blank', 'noopener');
+$('help').onclick = () => $('guide').showModal();
+$('guide').onclick = (e) => { if (e.target === $('guide')) $('guide').close(); }; // tap outside closes
+$('refresh').onclick = () => load(true);
+
+$('logout').onclick = async () => {
+  await call('POST', '/api/logout').catch(() => {});
+  localStorage.removeItem('token');
+  showLogin();
+};
+
+$('disconnect').onclick = async () => {
+  const pw = prompt('Delete your account and Schoology key from this site?\nEnter your password to confirm:');
+  if (pw === null) return;
+  try {
+    await call('DELETE', '/api/me', { password: pw });
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    showLogin();
+    $('login-msg').textContent = 'Disconnected. Your key was deleted from this site.';
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+$('login-username').value = localStorage.getItem('username') || '';
+if (localStorage.getItem('token')) load();

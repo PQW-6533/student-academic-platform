@@ -6,10 +6,12 @@ One page that shows a student's work from every school site, so nobody has to ju
 ## How it works (prototype)
 
 - Each student connects once with a **Schoology personal API key**: sign in at <https://troyschools.schoology.com/api> (Microsoft school login) and copy the Consumer Key and Secret.
-- The server checks the key with Schoology and saves it under a username in `data/users.json` (git-ignored, owner-only file).
-- After that, typing the username opens the dashboard: upcoming and recent assignments, grades and courses, pulled straight from the Schoology API. No more Schoology website visits.
+- They also pick a **username and password** for this site. The server checks the key with Schoology and saves it, with a scrypt hash of the password, in `data/users.json` (git-ignored, owner-only file).
+- After that, signing in with username + password opens the dashboard: upcoming and recent assignments, grades and courses, pulled straight from the Schoology API. No more Schoology website visits.
 
-> Prototype only: anyone who knows a username can see that student's dashboard, and keys are stored unencrypted on the server. Real logins (e.g. "Sign in with Microsoft") and encrypted keys are the next step before anyone else uses it.
+- The **?** button on the page has the linking guide and safety notes.
+
+> Prototype: Schoology keys are still stored unencrypted on the server. Passwords are hashed (scrypt); sign-in sessions are random tokens (only their SHA-256 is stored, 30 days); 5 wrong passwords lock an account for 5 minutes.
 
 ## Run it
 
@@ -37,12 +39,17 @@ GitHub Pages only serves static files, and Schoology's API can't be called strai
 | `server.js` | HTTP server: JSON API + static files |
 | `lib/schoology.js` | Schoology REST client (OAuth 1.0a, two-legged, personal keys) |
 | `lib/store.js` | Saves username → key/secret in `data/users.json` |
+| `lib/auth.js` | Password hashing, login sessions (`data/sessions.json`), wrong-password lockout |
 | `docs/` | The web page (`main.html`, plain HTML/CSS/JS); also the GitHub Pages folder |
 
 ## API
 
 | Method | Path | Body | Does |
 |---|---|---|---|
-| POST | `/api/users` | `{username, key, secret}` | Check the key with Schoology and save it |
-| GET | `/api/users/:username/summary` | | Courses, assignments, grades (cached 60 s, `?refresh=1` to skip) |
-| DELETE | `/api/users/:username` | `{secret}` | Forget the saved key |
+| POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it, set the password, sign in. Same username + same key again = reset password |
+| POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
+| POST | `/api/logout` | | End this session |
+| GET | `/api/me/summary` | | Courses, assignments, grades (cached 60 s, `?refresh=1` to skip) |
+| DELETE | `/api/me` | `{password}` | Delete the account and its saved key |
+
+Calls after sign-in send `Authorization: Bearer <token>`.

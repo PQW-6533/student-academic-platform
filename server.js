@@ -1,13 +1,16 @@
 // Student Academic Platform: zero-dependency Node server.
-//   GET    /api/users/:username/summary   courses, assignments, grades from Schoology
-//   POST   /api/users                     {username, key, secret} save a user's Schoology API key
-//   DELETE /api/users/:username           {secret} forget a user's key
+//   POST   /api/users       {username, key, secret, password}  connect Schoology + set password -> {token}
+//   POST   /api/login       {username, password}               -> {token}
+//   POST   /api/logout      (Bearer token)
+//   GET    /api/me/summary  (Bearer token)  courses, assignments, grades from Schoology
+//   DELETE /api/me          {password} (Bearer token)  forget the account and its Schoology key
 // Everything else is served from ./docs (main.html is the page).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schoology, SchoologyError } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
+import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -23,7 +26,7 @@ function cors(req, res) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     // Chrome's Private Network Access: lets a public https page reach a server on 127.0.0.1 / LAN.
     if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
   }
@@ -95,14 +98,15 @@ async function buildSummary(record) {
 }
 
 async function api(req, res, url) {
-  const parts = url.pathname.split('/').filter(Boolean); // ['api','users',...]
-  if (parts[1] !== 'users') return send(res, 404, { error: 'Not found' });
+  const route = `${req.method} ${url.pathname.replace(/\/+$/, '')}`;
 
-  if (req.method === 'POST' && parts.length === 2) {
-    const { username: rawName, key, secret } = await readJson(req);
+  // Connect (or reconnect) a Schoology key and set the account password.
+  if (route === 'POST /api/users') {
+    const { username: rawName, key, secret, password } = await readJson(req);
     const username = normalize(rawName);
     if (!validUsername(username)) return send(res, 400, { error: 'Username: 2-40 letters, numbers, . _ -' });
     if (!key || !secret) return send(res, 400, { error: 'Consumer key and secret are both required' });
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD) return send(res, 400, { error: `Password must be at least ${MIN_PASSWORD} characters` });
     const existing = getUser(username);
     if (existing && existing.key !== key.trim()) return send(res, 409, { error: 'That username is already used with a different Schoology key' });
     const record = { key: key.trim(), secret: secret.trim() };
@@ -112,30 +116,54 @@ async function api(req, res, url) {
     } catch (e) {
       return send(res, 400, { error: 'Schoology did not accept that key and secret', detail: e.message });
     }
-    putUser(username, { ...record, uid: me.uid || me.id, name: me.name_display, savedAt: new Date().toISOString() });
+    putUser(username, { ...record, uid: me.uid || me.id, name: me.name_display, pw: hashPassword(password), savedAt: new Date().toISOString() });
+    endAllSessions(username); // a reconnect / password change signs out other devices
+    clearFails(username);
     cache.delete(username);
-    return send(res, 201, { username, name: me.name_display });
+    return send(res, 201, { username, name: me.name_display, token: newSession(username) });
   }
 
-  const username = normalize(decodeURIComponent(parts[2] || ''));
-  const record = getUser(username);
-
-  if (req.method === 'DELETE' && parts.length === 3) {
-    const { secret } = await readJson(req);
-    if (!record) return send(res, 404, { error: 'No such user' });
-    if (secret?.trim() !== record.secret) return send(res, 403, { error: 'Secret does not match' });
-    deleteUser(username);
-    cache.delete(username);
-    return send(res, 200, { deleted: username });
+  if (route === 'POST /api/login') {
+    const { username: rawName, password } = await readJson(req);
+    const username = normalize(rawName);
+    const wait = lockedFor(username);
+    if (wait) return send(res, 429, { error: `Too many wrong passwords. Try again in ${Math.ceil(wait / 60)} min.` });
+    const record = getUser(username);
+    if (record && !record.pw) return send(res, 403, { error: 'This account has no password yet. Connect again below with your Schoology key and secret to set one.', code: 'no_password' });
+    if (!record || !checkPassword(password, record.pw)) {
+      if (record) noteFail(username);
+      return send(res, 401, { error: 'Wrong username or password' });
+    }
+    clearFails(username);
+    return send(res, 200, { username, name: record.name, token: newSession(username) });
   }
 
-  if (req.method === 'GET' && parts[3] === 'summary') {
-    if (!record) return send(res, 404, { error: 'No Schoology key saved for that username yet' });
+  if (route === 'POST /api/logout') {
+    endSession(req);
+    return send(res, 200, { ok: true });
+  }
+
+  // Everything below needs a signed-in user.
+  const username = sessionUser(req);
+  const record = username && getUser(username);
+  if (!record) return send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
+
+  if (route === 'GET /api/me/summary') {
     const hit = cache.get(username);
     if (hit && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, hit.data);
     const data = await buildSummary(record);
     cache.set(username, { at: Date.now(), data });
     return send(res, 200, data);
+  }
+
+  // Disconnect: forget the Schoology key and the account. Needs the password again.
+  if (route === 'DELETE /api/me') {
+    const { password } = await readJson(req);
+    if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
+    deleteUser(username);
+    endAllSessions(username);
+    cache.delete(username);
+    return send(res, 200, { deleted: username });
   }
 
   return send(res, 404, { error: 'Not found' });
