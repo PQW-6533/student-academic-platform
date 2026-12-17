@@ -39,7 +39,7 @@ The page lives in `docs/` so GitHub Pages can serve it at <https://pqw-6533.gith
 
 GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so the page still needs this server running somewhere:
 
-- By default the github.io page talks to `http://127.0.0.1:3000`, a server running on the same device.
+- By default the github.io page talks to the team server, `https://zimaos-1.tail78c82d.ts.net` (ZimaOS, made public with Tailscale Funnel).
 - To use a server elsewhere, open `main.html?api=https://your-server` once (it is remembered; `?api=` resets it). Add that page's origin to the server's `ALLOWED_ORIGINS` env var (comma-separated) if it isn't `https://pqw-6533.github.io`.
 
 ## Layout

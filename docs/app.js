@@ -2,11 +2,12 @@ const $ = (id) => document.getElementById(id);
 const SCHOOLOGY_API_PAGE = 'https://troyschools.schoology.com/api';
 let current = null; // username while signed in
 
-// Where the API server is. Same server by default; on GitHub Pages (static only) it defaults to a
-// server running on this device. Override once with ?api=https://your-server and it is remembered.
+// Where the API server is. Same server by default; on GitHub Pages (static only) it defaults to the
+// team's ZimaOS server (public via Tailscale Funnel). Override once with ?api=https://your-server (remembered).
+const TEAM_SERVER = 'https://zimaos-1.tail78c82d.ts.net';
 const apiParam = new URLSearchParams(location.search).get('api');
 if (apiParam !== null) apiParam ? localStorage.setItem('api', apiParam.replace(/\/$/, '')) : localStorage.removeItem('api');
-const API = localStorage.getItem('api') || (location.hostname.endsWith('github.io') ? 'http://127.0.0.1:3000' : '');
+const API = localStorage.getItem('api') || (location.hostname.endsWith('github.io') ? TEAM_SERVER : '');
 
 async function call(method, url, body) {
   let res;
