@@ -1,0 +1,4 @@
+node_modules/
+# per-user API keys live here: never commit
+data/
+.env

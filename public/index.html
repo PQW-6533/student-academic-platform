@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Student Academic Platform</h1>
+    <div id="who" hidden><span id="who-name"></span> <button id="refresh" class="link">Refresh</button> <button id="logout" class="link">Switch user</button></div>
+  </header>
+
+  <main>
+    <section id="login-view">
+      <form id="login-form" class="card">
+        <h2>Open your dashboard</h2>
+        <label>Username <input id="login-username" autocomplete="username" required></label>
+        <button type="submit">Open</button>
+        <p id="login-msg" class="msg"></p>
+      </form>
+
+      <form id="register-form" class="card">
+        <h2>First time? Connect Schoology</h2>
+        <ol>
+          <li>Open <a href="https://troyschools.schoology.com/api" target="_blank" rel="noopener">troyschools.schoology.com/api</a> (sign in with your school Microsoft account if asked).</li>
+          <li>Copy the <b>Consumer Key</b> and <b>Consumer Secret</b> shown there.</li>
+          <li>Pick a username and paste them below. You only do this once.</li>
+        </ol>
+        <label>Username <input id="reg-username" required></label>
+        <label>Consumer Key <input id="reg-key" required autocomplete="off"></label>
+        <label>Consumer Secret <input id="reg-secret" type="password" required autocomplete="off"></label>
+        <button type="submit">Connect</button>
+        <p id="reg-msg" class="msg"></p>
+      </form>
+    </section>
+
+    <section id="dash-view" hidden>
+      <p id="dash-msg" class="msg"></p>
+      <div class="grid">
+        <div class="card">
+          <h2>Upcoming</h2>
+          <ul id="upcoming" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Past 14 days</h2>
+          <ul id="recent" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Courses</h2>
+          <ul id="courses" class="list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
