@@ -6,12 +6,12 @@ One page that shows a student's work from every school site, so nobody has to ju
 ## How it works (prototype)
 
 - Each student connects once with a **Schoology personal API key**: sign in at <https://troyschools.schoology.com/api> (Microsoft school login) and copy the Consumer Key and Secret.
-- They also pick a **username and password** for this site. The server checks the key with Schoology and saves it, with a scrypt hash of the password, in `data/users.json` (git-ignored, owner-only file).
+- They also pick a **username and password** for this site. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`, whose password is username + login password (AES-256-GCM, scrypt). `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password. Everything in `data/` is git-ignored and owner-only.
 - After that, signing in with username + password opens the dashboard: upcoming and recent assignments, grades and courses, pulled straight from the Schoology API. No more Schoology website visits.
 
 - The **?** button on the page has the linking guide and safety notes.
 
-> Prototype: Schoology keys are still stored unencrypted on the server. Passwords are hashed (scrypt); sign-in sessions are random tokens (only their SHA-256 is stored, 30 days); 5 wrong passwords lock an account for 5 minutes.
+> The server can't read a key without the user's password. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256), so sessions survive restarts and still need the browser's token. Forgot password = connect again with the same Schoology key (the username stays tied to that Schoology user). 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ## Run it
 
@@ -49,6 +49,7 @@ GitHub Pages only serves static files, and Schoology's API can't be called strai
 | `server.js` | HTTP server: JSON API + static files |
 | `lib/schoology.js` | Schoology REST client (OAuth 1.0a, two-legged, personal keys) |
 | `lib/store.js` | Saves username → key/secret in `data/users.json` |
+| `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
 | `lib/auth.js` | Password hashing, login sessions (`data/sessions.json`), wrong-password lockout |
 | `docs/` | The web page (`main.html`, plain HTML/CSS/JS); also the GitHub Pages folder |
 
@@ -56,7 +57,7 @@ GitHub Pages only serves static files, and Schoology's API can't be called strai
 
 | Method | Path | Body | Does |
 |---|---|---|---|
-| POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it, set the password, sign in. Same username + same key again = reset password |
+| POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it, set the password, sign in. Same username + key of the same Schoology user again = reset password |
 | POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
 | POST | `/api/logout` | | End this session |
 | GET | `/api/me/summary` | | Courses, assignments, grades (cached 60 s, `?refresh=1` to skip) |

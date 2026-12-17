@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schoology, SchoologyError } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
+import { lockKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -107,20 +108,24 @@ async function api(req, res, url) {
     if (!validUsername(username)) return send(res, 400, { error: 'Username: 2-40 letters, numbers, . _ -' });
     if (!key || !secret) return send(res, 400, { error: 'Consumer key and secret are both required' });
     if (typeof password !== 'string' || password.length < MIN_PASSWORD) return send(res, 400, { error: `Password must be at least ${MIN_PASSWORD} characters` });
-    const existing = getUser(username);
-    if (existing && existing.key !== key.trim()) return send(res, 409, { error: 'That username is already used with a different Schoology key' });
-    const record = { key: key.trim(), secret: secret.trim() };
+    const creds = { key: key.trim(), secret: secret.trim() };
     let me;
     try {
-      me = await new Schoology(record.key, record.secret).me();
+      me = await new Schoology(creds.key, creds.secret).me();
     } catch (e) {
       return send(res, 400, { error: 'Schoology did not accept that key and secret', detail: e.message });
     }
-    putUser(username, { ...record, uid: me.uid || me.id, name: me.name_display, pw: hashPassword(password), savedAt: new Date().toISOString() });
+    const uid = String(me.uid || me.id);
+    // The username stays with the Schoology account that made it: reconnecting
+    // (e.g. forgot password) only works with a key for that same Schoology user.
+    const existing = getUser(username);
+    if (existing && existing.uid != null && String(existing.uid) !== uid) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
+    lockKeys(username, password, creds);
+    putUser(username, { uid, name: me.name_display, pw: hashPassword(password), savedAt: new Date().toISOString() });
     endAllSessions(username); // a reconnect / password change signs out other devices
     clearFails(username);
     cache.delete(username);
-    return send(res, 201, { username, name: me.name_display, token: newSession(username) });
+    return send(res, 201, { username, name: me.name_display, token: newSession(username, creds) });
   }
 
   if (route === 'POST /api/login') {
@@ -135,7 +140,18 @@ async function api(req, res, url) {
       return send(res, 401, { error: 'Wrong username or password' });
     }
     clearFails(username);
-    return send(res, 200, { username, name: record.name, token: newSession(username) });
+    let creds;
+    if (record.key && record.secret) {
+      // Older account with the key stored in plain text: move it into the encrypted file now.
+      creds = { key: record.key, secret: record.secret };
+      lockKeys(username, password, creds);
+      const { key, secret, ...rest } = record;
+      putUser(username, rest);
+    } else {
+      creds = unlockKeys(username, password);
+    }
+    if (!creds) return send(res, 409, { error: 'Your saved Schoology key is missing. Connect again below with your key to restore it.', code: 'no_keys' });
+    return send(res, 200, { username, name: record.name, token: newSession(username, creds) });
   }
 
   if (route === 'POST /api/logout') {
@@ -144,14 +160,15 @@ async function api(req, res, url) {
   }
 
   // Everything below needs a signed-in user.
-  const username = sessionUser(req);
+  const session = sessionUser(req);
+  const username = session?.username;
   const record = username && getUser(username);
   if (!record) return send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
 
   if (route === 'GET /api/me/summary') {
     const hit = cache.get(username);
     if (hit && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, hit.data);
-    const data = await buildSummary(record);
+    const data = await buildSummary(session.creds);
     cache.set(username, { at: Date.now(), data });
     return send(res, 200, data);
   }
@@ -161,6 +178,7 @@ async function api(req, res, url) {
     const { password } = await readJson(req);
     if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
     deleteUser(username);
+    removeKeys(username);
     endAllSessions(username);
     cache.delete(username);
     return send(res, 200, { deleted: username });
