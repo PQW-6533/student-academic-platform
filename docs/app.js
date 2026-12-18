@@ -1050,7 +1050,7 @@ $('btn-account').onclick = () => switchView('account');
 $('btn-open-schoology-top').onclick = () => window.open(SCHOOLOGY_HOME, '_blank', 'noopener');
 $('btn-open-schoology-acct').onclick = () => window.open(SCHOOLOGY_HOME, '_blank', 'noopener');
 $('open-schoology-btn').onclick = () => { window.open(SCHOOLOGY_API_PAGE, '_blank', 'noopener'); setOnboardStep(2); };
-$('btn-refresh').onclick = () => load(true);
+$('btn-refresh').onclick = () => { SchoolCalendars.reload(true); return load(true); };
 $('btn-help').onclick = () => openModal('modal-guide');
 document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
 document.querySelectorAll('.modal-overlay').forEach((ov) => ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.add('hidden'); }));

@@ -84,7 +84,7 @@ const Academic = (() => {
     const deadline = event.kind === 'deadline';
     const isTime = allDay ? validDay : instant;
     if (!present(event.provider) || !present(event.title) || !present(event.id) || !present(timezone) || typeof allDay !== 'boolean' ||
-        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt < startAt || (endAt === startAt && (allDay || !event.ical)))) throw Error('range');
+        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt < startAt || (endAt === startAt && (allDay || (!event.ical && !event.point))))) throw Error('range');
     wall(0,timezone);
     return {description:'', courseKey:null, assignmentKey:null, color:null, completed:null,
       recurrence:null, exceptions:[], capabilities:readOnly, modified:null, sync:{}, ...event,
@@ -136,7 +136,31 @@ const Academic = (() => {
     const last = event.endAt == null || event.endAt === event.startAt ? first : event.allDay ? advance(event.endAt,-1) : day(event.endAt-1,zone);
     return {first,last};
   }
-  return {schoolZone,wall,day,advance,validDay,fromWall,cutoff,reference,merge,project,normalize,applyChanges,calendar,span};
+
+  // This family of public feeds republishes entries with the same iCalendar UID.
+  // Group only public events. Schoology deadlines and local files keep their own identities.
+  function publicEntries(feeds,enabled,filter='') {
+    const grouped=new Map();
+    for (const feed of feeds) for (const event of feed.events) {
+      const key=JSON.stringify([event.externalId,event.occurrence]);
+      if (!grouped.has(key)) grouped.set(key,[]);
+      grouped.get(key).push({event,feed});
+    }
+    const entries=[];
+    for (const rows of grouped.values()) {
+      // The district calendar also publishes board meetings. Their visibility
+      // follows the board switch, including when its own feed is unavailable.
+      const board=rows.some(({feed,event})=>feed.id==='troy-board' ||
+        (feed.id==='troy-district' && /^TSD Board (?:Workshop|of Education Meeting)\b/i.test(event.title)));
+      const visible=rows.filter(({feed})=>enabled.includes(feed.id) && (!filter || filter===feed.id));
+      if (board && !enabled.includes('troy-board')) continue;
+      if (!visible.length) continue;
+      visible.sort((a,b)=>Number(a.feed.stale)-Number(b.feed.stale) || b.feed.syncedAt-a.feed.syncedAt);
+      entries.push({...visible[0].event,publicSources:rows.map(r=>r.feed.id)});
+    }
+    return entries;
+  }
+  return {publicEntries,schoolZone,wall,day,advance,validDay,fromWall,cutoff,reference,merge,project,normalize,applyChanges,calendar,span};
 })();
 
 // The Node calendar adapter uses the same validation and timezone conversion as the dashboard.
