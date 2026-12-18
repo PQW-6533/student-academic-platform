@@ -69,7 +69,7 @@ def run(browser, width, classic):
         file = ROOT / path.lstrip('/')
         if file.is_file() and ROOT in file.resolve().parents:
             return request.fulfill(path=file)
-        return request.fulfill(status=404)
+        return request.fulfill(status=404, json=dict(error='Not found'))
     ctx.route('**/*',route)
     page.add_init_script("""if(!localStorage.boot) {
       localStorage.boot='1';localStorage.api='https://other.invalid';localStorage.token='fixture';
