@@ -1321,3 +1321,7 @@ a:hover { text-decoration: underline; }
 .swatch-custom { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-secondary); }
 .swatch-custom input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: none; cursor: pointer; }
 .step-tab.active .step-num { color: var(--on-accent) !important; }
+/* Check mark centered: browsers give buttons side padding, which pushed the ✓ off-center */
+.check-circle { padding: 0 !important; line-height: 0; }
+.check-circle svg { display: block; margin: auto; }
+.check-circle:disabled { cursor: default; opacity: 1; }
