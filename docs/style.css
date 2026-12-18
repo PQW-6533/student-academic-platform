@@ -1325,3 +1325,24 @@ a:hover { text-decoration: underline; }
 .check-circle { padding: 0 !important; line-height: 0; }
 .check-circle svg { display: block; margin: auto; }
 .check-circle:disabled { cursor: default; opacity: 1; }
+
+/* Documents linked to an assignment, and the OneDrive picker */
+.docs-box { margin-top: 1rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); }
+.doc-row { display: grid; grid-template-columns: 30px 1fr auto auto; align-items: center; gap: 0.55rem; padding: 0.45rem 0; border-top: 1px solid var(--border); font-size: 0.86rem; }
+.doc-row:first-of-type { border-top: 0; }
+.doc-icon { width: 30px; height: 30px; border-radius: var(--radius-sm); display: grid; place-items: center; font-size: 0.66rem; font-weight: 800; color: #fff; background: var(--text-muted); }
+.doc-icon.w { background: #2b579a; } .doc-icon.pdf { background: #b3392b; } .doc-icon.n { background: #3a7d44; } .doc-icon.folder { background: #a8640f; }
+.doc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.doc-name small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.74rem; }
+.doc-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.7rem; }
+.doc-paste { display: grid; grid-template-columns: 1fr; gap: 0.45rem; margin-top: 0.6rem; }
+.icon-x { width: 28px; height: 28px; border-radius: var(--radius-sm); color: var(--text-muted); padding: 0; }
+.icon-x:hover { background: var(--coral-soft); color: var(--coral); }
+.picker-crumbs { display: flex; flex-wrap: wrap; gap: 0.25rem; font-size: 0.82rem; margin-bottom: 0.5rem; color: var(--text-muted); }
+.picker-crumbs button { padding: 0.1rem 0.3rem; color: var(--accent); font-weight: 600; }
+.picker-list { max-height: 52vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.picker-row { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border-top: 1px solid var(--border); text-align: left; font-size: 0.87rem; }
+.picker-row:first-child { border-top: 0; }
+.picker-row:hover { background: var(--accent-soft); }
+.picker-row small { color: var(--text-muted); font-size: 0.74rem; }
+.doc-count { font-size: 0.72rem; color: var(--text-muted); }

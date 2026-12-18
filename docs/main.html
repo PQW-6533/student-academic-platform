@@ -244,6 +244,19 @@
         <p class="hint" data-i18n="tc.sub"></p>
         <div class="swatches" id="swatches"></div>
       </div>
+      <div class="card anim-rise d3 hidden" id="ms-card" style="margin-top:1rem;">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="ms.title"></h2>
+          <span class="badge-soft badge-amber hidden" id="ms-mock" data-i18n="ms.mock"></span>
+        </div>
+        <p class="hint" data-i18n="ms.sub"></p>
+        <p style="margin:0.6rem 0 0;font-weight:600;" id="ms-status"></p>
+        <div class="account-actions">
+          <button class="btn btn-primary" id="ms-connect" data-i18n="ms.connect"></button>
+          <button class="btn btn-ghost hidden" id="ms-disconnect" data-i18n="ms.disconnect"></button>
+        </div>
+        <p class="form-msg" id="ms-msg"></p>
+      </div>
     </section>
 
     <!-- SIGN IN (signed out) -->
@@ -399,6 +412,26 @@
   <!-- Assignment / course details -->
   <div class="modal-overlay hidden" id="modal-detail" role="dialog" aria-modal="true">
     <div class="modal-box" id="modal-detail-body"></div>
+  </div>
+
+  <!-- OneDrive file picker (opens over an assignment) -->
+  <div class="modal-overlay hidden" id="modal-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="picker-title" data-i18n="pk.title"></h2>
+          <span class="hint" id="picker-for"></span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-picker" data-i18n-aria="close">✕</button>
+      </div>
+      <div class="search-box" style="margin-bottom:0.7rem;max-width:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="picker-search" data-i18n-ph="pk.search">
+      </div>
+      <div class="picker-crumbs" id="picker-crumbs"></div>
+      <div class="picker-list" id="picker-list"></div>
+      <p class="form-msg" id="picker-msg"></p>
+    </div>
   </div>
 
   <!-- Disconnect -->
