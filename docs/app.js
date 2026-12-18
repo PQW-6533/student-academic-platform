@@ -39,8 +39,80 @@ function item(a) {
   li.append(title);
   const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + fmtDue(a.dueDate)].filter(Boolean).join(' · ') });
   li.append(meta);
+  if (a.canSubmit) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: submittedNow.has(a.id) ? 'Turned in ✓ (again?)' : 'Turn in' });
+    b.onclick = () => openTurnIn(a);
+    li.append(b);
+  }
   return li;
 }
+
+// --- Turn in homework ---
+const submittedNow = new Set(); // assignments turned in during this visit
+let turnInFor = null;
+
+function openTurnIn(a) {
+  turnInFor = a;
+  $('ti-title').textContent = a.title;
+  $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + fmtDue(a.dueDate) : '');
+  $('ti-files').value = '';
+  $('ti-text').value = '';
+  $('ti-msg').textContent = '';
+  $('ti-msg').className = 'msg';
+  $('ti-send').disabled = false;
+  $('turnin').showModal();
+}
+
+async function uploadOne(file) {
+  const token = localStorage.getItem('token');
+  let res;
+  try {
+    res = await fetch(API + '/api/me/upload', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    });
+  } catch {
+    throw new Error("Can't reach the server. Is it running?");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Upload failed (HTTP ${res.status})`);
+  return data.id;
+}
+
+$('ti-send').onclick = async () => {
+  const a = turnInFor;
+  const files = [...$('ti-files').files];
+  const text = $('ti-text').value;
+  if (!files.length && !text.trim()) {
+    $('ti-msg').textContent = 'Pick a file or type your answer first.';
+    return;
+  }
+  const big = files.find((f) => f.size > 25 * 1024 * 1024);
+  if (big) {
+    $('ti-msg').textContent = `${big.name} is bigger than 25 MB.`;
+    return;
+  }
+  if (!confirm(`Turn this in to Schoology for "${a.title}"?\nYour teacher will see it.`)) return;
+  $('ti-send').disabled = true;
+  try {
+    const fileIds = [];
+    for (const [i, f] of files.entries()) {
+      $('ti-msg').textContent = `Uploading ${i + 1}/${files.length}: ${f.name}…`;
+      fileIds.push(await uploadOne(f));
+    }
+    $('ti-msg').textContent = 'Turning in…';
+    const r = await call('POST', '/api/me/submit', { sectionId: a.sectionId, assignmentId: a.id, fileIds, text: fileIds.length ? undefined : text });
+    submittedNow.add(a.id);
+    $('ti-msg').className = 'ok';
+    $('ti-msg').textContent = r.late ? 'Turned in (marked late by Schoology).' : 'Turned in! ✓';
+    load(true);
+  } catch (e) {
+    $('ti-msg').className = 'msg';
+    $('ti-msg').textContent = e.message;
+    $('ti-send').disabled = false;
+  }
+};
 
 function fill(ul, rows, empty) {
   ul.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement('li'), { className: 'empty', textContent: empty })]));

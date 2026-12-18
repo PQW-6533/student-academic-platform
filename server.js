@@ -4,6 +4,8 @@
 //   POST   /api/login       {username, password}               -> {token}
 //   POST   /api/logout      (Bearer token)
 //   GET    /api/me/summary  (Bearer token)  courses, assignments, grades from Schoology
+//   POST   /api/me/upload   raw file, X-Filename header  -> {id}   (Schoology temporary file)
+//   POST   /api/me/submit   {sectionId, assignmentId, fileIds | text}  turn in homework
 //   DELETE /api/me          {password} (Bearer token)  forget the account and its Schoology key
 // Everything else is served from ./docs (main.html is the page).
 import http from 'node:http';
@@ -36,7 +38,7 @@ function cors(req, res) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Filename');
     // Chrome's Private Network Access: lets a public https page reach a server on 127.0.0.1 / LAN.
     if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
   }
@@ -49,11 +51,11 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
+async function readJson(req, max = 10_000) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 10_000) throw new SchoologyError(413, 'Request too large');
+    if (raw.length > max) throw new SchoologyError(413, 'Request too large');
   }
   try {
     return JSON.parse(raw || '{}');
@@ -79,6 +81,19 @@ function safeReturn(req, raw) {
 function backTo(res, returnTo, params) {
   res.writeHead(302, { Location: returnTo + '#' + new URLSearchParams(params), 'Cache-Control': 'no-store' });
   res.end();
+}
+
+const MAX_UPLOAD = 25 * 1024 * 1024;
+
+async function readBytes(req, max) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > max) throw new SchoologyError(413, `File is too big (max ${max / 1024 / 1024} MB)`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 async function buildSummary(creds) {
@@ -108,8 +123,11 @@ async function buildSummary(creds) {
       const g = grades.get(String(a.id));
       assignments.push({
         id: a.id,
+        sectionId: sec.id,
         title: a.title,
         course,
+        // students can turn work in when the assignment has a dropbox that isn't locked
+        canSubmit: String(a.allow_dropbox) === '1' && !Number(a.dropbox_locked || 0),
         due: a.due || null, // "YYYY-MM-DD HH:MM:SS", school local time
         url: a.web_url || null,
         maxPoints: a.max_points != null ? Number(a.max_points) : null,
@@ -237,6 +255,34 @@ async function api(req, res, url) {
     const data = await buildSummary(session.creds);
     cache.set(username, { at: Date.now(), data });
     return send(res, 200, data);
+  }
+
+  // Homework, step 1: upload one file (raw body; name in X-Filename) to Schoology's temporary storage.
+  if (route === 'POST /api/me/upload') {
+    const name = decodeURIComponent(String(req.headers['x-filename'] || 'file')).replace(/[\\/\r\n]/g, '_').slice(0, 200);
+    const bytes = await readBytes(req, MAX_UPLOAD);
+    if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
+    const id = await clientFor(session.creds).uploadFile(name, bytes, req.headers['content-type']);
+    return send(res, 200, { id, name });
+  }
+
+  // Homework, step 2: turn in the uploaded files, or typed text, for one assignment.
+  if (route === 'POST /api/me/submit') {
+    const { sectionId, assignmentId, fileIds, text } = await readJson(req, 300_000);
+    if (!/^\d+$/.test(String(sectionId)) || !/^\d+$/.test(String(assignmentId))) return send(res, 400, { error: 'Missing assignment' });
+    const sgy = clientFor(session.creds);
+    let r;
+    if (Array.isArray(fileIds) && fileIds.length) {
+      if (!fileIds.every((f) => /^\d+$/.test(String(f)))) return send(res, 400, { error: 'Bad file id' });
+      r = await sgy.submitFiles(sectionId, assignmentId, fileIds);
+    } else if (typeof text === 'string' && text.trim()) {
+      r = await sgy.submitText(sectionId, assignmentId, text);
+    } else {
+      return send(res, 400, { error: 'Add a file or type your answer first' });
+    }
+    cache.delete(username);
+    const rev = (r.revision || [])[0] || {};
+    return send(res, 200, { ok: true, revisionId: rev.revision_id ?? null, late: Boolean(Number(rev.late || 0)) });
   }
 
   // Disconnect: forget the Schoology key and the account. Needs the password again.

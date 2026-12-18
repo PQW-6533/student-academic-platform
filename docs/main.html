@@ -79,6 +79,17 @@
     </section>
   </main>
 
+  <dialog id="turnin">
+    <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
+    <h2>Turn in: <span id="ti-title"></span></h2>
+    <p class="meta" id="ti-course"></p>
+    <label>Files <span class="hint">(up to 25 MB each)</span><input id="ti-files" type="file" multiple></label>
+    <label>Or type your answer <textarea id="ti-text" rows="5"></textarea></label>
+    <p class="hint">This is a real submission to Schoology: your teacher will see it. If you add files, the typed answer isn't sent; you can only have one submission in progress, so later changes need a new one on Schoology.</p>
+    <button type="button" id="ti-send">Turn in to Schoology</button>
+    <p id="ti-msg" class="msg"></p>
+  </dialog>
+
   <dialog id="guide">
     <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
     <h2>How to sign in</h2>
@@ -92,6 +103,8 @@
       <li>Choose a username and a password for this site, then tap <b>Connect</b>. Next time just sign in with them.</li>
     </ol>
     <p>Each assignment and course links straight to its Schoology page.</p>
+    <h2>Turning in homework</h2>
+    <p>Assignments that take submissions have a <b>Turn in</b> button. Pick files (or type your answer) and tap <b>Turn in to Schoology</b>. It goes straight to your teacher's Schoology dropbox, the same as turning it in on Schoology. Check it there if you're unsure.</p>
 
     <h2>Safety notes</h2>
     <ul>
