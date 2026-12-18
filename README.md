@@ -3,22 +3,52 @@ Academic managment platform for Troy School District students
 
 One page that shows a student's work from every school site, so nobody has to jump between them. Schoology is connected first; more sites (College Board, etc.) come later.
 
-## How it works (prototype)
+**Open it:** <https://pqw-6533.github.io/student-academic-platform/main.html> (forwards to the team server, <https://zimaos-1.tail78c82d.ts.net/main.html>).
+Not an official Troy School District or Schoology site.
 
-- Each student connects once with a **Schoology personal API key**: sign in at <https://troyschools.schoology.com/api> (Microsoft school login) and copy the Consumer Key and Secret.
-- They also pick a **username and password** for this site. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`, whose password is username + login password (AES-256-GCM, scrypt). `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password. Everything in `data/` is git-ignored and owner-only.
-- After that, signing in with username + password opens the dashboard: upcoming and recent assignments, grades and courses, pulled straight from the Schoology API. No more Schoology website visits.
+## Features
 
-- The **?** button on the page has the linking guide and safety notes.
+- **Dashboard:** upcoming assignments and the last 14 days, each linked to its Schoology page.
+- **Grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Grades kept under an older section of the same course (e.g. after a schedule change) are shown in the current course.
+- **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
+- **Stays signed in** on each device for a year (renewed on every visit); the sign-in screen never shows while signed in.
+- **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
-> The server can't read a key without the user's password. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256), so sessions survive restarts and still need the browser's token. Forgot password = connect again with the same Schoology key (the username stays tied to that Schoology user). 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
+## Signing in
+
+### Schoology API key + password (works now)
+
+1. The student gets their own API key at <https://troyschools.schoology.com/api> (Microsoft school login) and copies the **Consumer Key** and **Secret**.
+2. They paste it into the site once and pick a **username and password** for the site.
+3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
+4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last 365 days, renewed on use.
+5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account and its key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
+
+### "Sign in with Schoology" (built, waiting for an official app key)
+
+Three-legged OAuth 1.0a: the student taps **Sign in with Schoology**, signs in on Schoology's own page (Schoology hands the login to Microsoft Entra ID), approves, and Schoology sends them back with a verifier. The server trades it for the student's access token, which is kept only in their session (sealed with the browser-held session token). The site never sees the school password.
+
+- The server needs an app key in `.env` (see below). The button only shows when one is set.
+- **Status:** with a *personal* API key as the app key, Schoology stops at "Unable to authenticate, there was no valid return URL found" and never calls back (personal keys have no registered domain). Students can't create apps at Troy (`/apps/publisher` is "Private Access Only"), so this needs **an app registered by Troy's Schoology admin** for the domain `zimaos-1.tail78c82d.ts.net`. With that key it should work without code changes.
+
+## Server settings (`.env`)
+
+Next to `docker-compose.yml`, git-ignored, owner-only (`chmod 600`). Only needed for "Sign in with Schoology":
+
+```sh
+SCHOOLOGY_APP_KEY=...        # app consumer key
+SCHOOLOGY_APP_SECRET=...
+PUBLIC_URL=https://zimaos-1.tail78c82d.ts.net   # where Schoology sends students back
+```
+
+Other environment variables: `PORT` (3000), `HOST`, `ALLOWED_ORIGINS` (pages allowed to call the API from a browser, comma-separated, default `https://pqw-6533.github.io`), `SCHOOLOGY_DOMAIN` (default `troyschools.schoology.com`), `DATA_DIR` (Docker volume path).
 
 ## Run it
 
 Needs Node 18 or newer, no packages to install.
 
 ```sh
-npm start            # http://127.0.0.1:3000
+npm start                          # http://127.0.0.1:3000
 PORT=8080 HOST=0.0.0.0 npm start   # reachable from other devices on the network
 ```
 
@@ -30,39 +60,41 @@ sudo chown 1000:1000 /DATA/AppData/student-academic-platform   # container runs 
 sudo docker compose up -d --build                               # http://<server>:3000
 ```
 
-Accounts and keys are kept in `/DATA/AppData/student-academic-platform` (set `DATA_DIR` to change it), so rebuilding or updating the container keeps them. Update with `git pull && sudo docker compose up -d --build`.
+Accounts, key files and sessions are kept in `/DATA/AppData/student-academic-platform` (set `DATA_DIR` to change it), so rebuilding or updating the container keeps them. Update by copying in the new code and running `sudo docker compose up -d --build` again; `.env` and the data folder are left alone.
+
+The team server is made public with **Tailscale Funnel** (the Tailscale container on the server: `tailscale funnel --bg 3000`), which gives the HTTPS address `https://zimaos-1.tail78c82d.ts.net`.
 
 ## Web page on GitHub Pages
 
-The page lives in `docs/` so GitHub Pages can serve it at <https://pqw-6533.github.io/student-academic-platform/main.html>.
-**Repo owner, to turn it on:** Settings → Pages → Source "Deploy from a branch" → `main` / `/docs` → Save. (Pages on a private repo needs a paid plan; on a free plan the repo must be public.)
+The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so:
 
-GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so the page still needs this server running somewhere:
-
-- The github.io page just forwards to the app on the team server, `https://zimaos-1.tail78c82d.ts.net/main.html` (ZimaOS, public via Tailscale Funnel). Running the page from the server itself means the browser only talks to one site, so Chrome shows no "access other devices on your local network" prompt for people on Tailscale (where that name points to a private 100.x address).
-- To use a server elsewhere, open `main.html?api=https://your-server` once (it is remembered; `?api=` resets it). Add that page's origin to the server's `ALLOWED_ORIGINS` env var (comma-separated) if it isn't `https://pqw-6533.github.io`.
+- The github.io page just forwards to the app on the team server. Running the page from the server itself means the browser only talks to one site, so Chrome shows no "access other devices on your local network" prompt for people on Tailscale (where the server's name points to a private 100.x address).
+- To use the github.io page with a different server, open `main.html?api=https://your-server` once (remembered; `?api=` resets it) and add the page's origin to that server's `ALLOWED_ORIGINS`.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `server.js` | HTTP server: JSON API + static files |
-| `lib/schoology.js` | Schoology REST client (OAuth 1.0a, two-legged, personal keys) |
-| `lib/store.js` | Saves username → key/secret in `data/users.json` |
+| `server.js` | HTTP server: JSON API + static files, gradebook building, sign-in flows |
+| `lib/schoology.js` | Schoology REST client: OAuth 1.0a (two-legged personal keys and three-legged sign-in), file upload, submissions |
+| `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
-| `lib/auth.js` | Password hashing, login sessions (`data/sessions.json`), wrong-password lockout |
+| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 365 days, sliding), wrong-password lockout |
 | `docs/` | The web page (`main.html`, plain HTML/CSS/JS); also the GitHub Pages folder |
+| `Dockerfile`, `docker-compose.yml` | Container setup for the server |
 
 ## API
 
 | Method | Path | Body | Does |
 |---|---|---|---|
-| POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it, set the password, sign in. Same username + key of the same Schoology user again = reset password |
+| GET | `/api/config` | | `{schoologySignIn, schoologyDomain}` |
+| GET | `/api/oauth/start?return=URL` | | "Sign in with Schoology": redirects to Schoology; comes back via `/api/oauth/callback` to `URL#sap_token=...` (URL must be this site or in `ALLOWED_ORIGINS`) |
+| POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it encrypted, set the password, sign in. Same username + key of the same Schoology user again = reset password |
 | POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
 | POST | `/api/logout` | | End this session |
-| GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments, grades (cached 60 s, `?refresh=1` to skip) |
+| GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments (cached 60 s, `?refresh=1` to skip) |
 | POST | `/api/me/upload` | raw file, `X-Filename` header | Upload one file to Schoology's temporary storage, returns `{id}` (max 25 MB) |
 | POST | `/api/me/submit` | `{sectionId, assignmentId, fileIds}` or `{..., text}` | Turn in homework (a new Schoology submission revision) |
-| DELETE | `/api/me` | `{password}` | Delete the account and its saved key |
+| DELETE | `/api/me` | `{password}` | Delete the account and its saved key file |
 
 Calls after sign-in send `Authorization: Bearer <token>`.
