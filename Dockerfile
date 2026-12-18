@@ -4,7 +4,9 @@ COPY package.json server.js ./
 COPY lib ./lib
 COPY docs ./docs
 ENV HOST=0.0.0.0 PORT=3000 NODE_ENV=production
-# accounts, Schoology keys and sessions live here: mount a volume
+# A restrictive checkout umask can leave root-owned source unreadable to node.
+# Keep code read-only for the service user and give it a private writable volume.
+RUN chmod -R a=rX,u+w /app && mkdir -p /app/data && chown node:node /app/data && chmod 700 /app/data
 VOLUME /app/data
 EXPOSE 3000
 USER node

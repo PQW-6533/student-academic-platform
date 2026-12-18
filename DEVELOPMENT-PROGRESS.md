@@ -9,6 +9,7 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 - Keep official snapshots separate from sparse personal changes. Use scoped string identifiers, derive calendar deadlines from assignments, preserve date-only values and reject ambiguous wall times.
 
 ## Checkpoints
+- The local Node 22 Alpine drill initially found unreadable root-owned source under a restrictive host umask. Fixed runtime permissions and validated anonymous-volume SQLite backup and recovery as UID 1000. Reproduce with sh scripts/check-workspace-container.sh.
 - Reviewed dashboard and calendar screenshots, removed duplicate banners, preserved plain Schoology due dates, and isolated the current summary mapping from the provider-neutral project() function. Date, overlay and dashboard unit tests pass. All 115 tests passed across all six local matrix jobs. Both browser suites passed at both widths, including simulated upstream outage.
 - Built month, week and day views plus settings, event editing, filters, rescheduling and incomplete coverage warnings. Playwright workspace suite passed navigation and editing on desktop and mobile, using a Shanghai client with Detroit deadlines.
 - Integrated assignment and course editing, progress, archives and sparse resets into the dashboard. Node 24 passed 16 dashboard tests. Both browser suites passed at 1280 and 390 pixels including the SQLite-backed two-session scenario. Run both test/browser.py and test/workspace_browser.py.
@@ -19,7 +20,7 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 
 ## Resume
 
-Start with `git status -sb` and `git log -5 --oneline`. Next complete technical documentation and README. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
+Start with `git status -sb` and `git log -5 --oneline`. Next finish documentation and verify GitHub Actions. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
 
 ## Verification and known issues
 
