@@ -92,3 +92,50 @@ async function logout() {
   }
   location.reload();
 }
+
+// Both dashboards ask the server which confirmation is required. Browser
+// storage and the form never select an account or an authentication method.
+function bindAccountDeletion(button, reportError) {
+  const dialog = $('modal-disconnect');
+  const form = $('disconnect-form');
+  const password = $('disc-password');
+  const confirmation = $('disc-confirm');
+  const submit = $('disc-submit');
+  let method;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const account = await call('GET','/api/me/account');
+      if (!['password','oauth'].includes(account.method)) throw Error('Unknown sign-in method');
+      method = account.method;
+      $('disc-account').textContent = account.username;
+      $('disc-msg').textContent = '';
+      password.disabled = $('disc-password-field').hidden = method !== 'password';
+      confirmation.disabled = $('disc-confirm-field').hidden = method !== 'oauth';
+      dialog.showModal();
+      (method === 'password' ? password : confirmation).focus();
+    } catch (error) {
+      if (!leaving) reportError(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $('disc-cancel').onclick = () => dialog.close();
+  dialog.onclose = () => form.reset();
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (submit.disabled || !dialog.open) return;
+    const body = method === 'password' ? { password:password.value } : { confirm:confirmation.value };
+    submit.disabled = true;
+    try {
+      const result = await call('DELETE','/api/me',body);
+      if (!result.deleted) throw Error('Deletion was not confirmed');
+      clearIdentity();
+    } catch (error) {
+      if (!leaving) $('disc-msg').textContent = error.message;
+    } finally {
+      form.reset();
+      submit.disabled = false;
+    }
+  };
+}

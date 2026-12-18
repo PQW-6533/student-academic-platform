@@ -139,3 +139,39 @@ test('blank .docx is a valid zip with the title escaped', () => {
     }
   }
 });
+
+test('OAuth account deletion invalidates Microsoft handoffs and cannot resurrect links after a late Graph response',async t=>{
+  const {MockGraph}=await import('../lib/msgraph.js');
+  const session=()=>auth.newSession('schoology:9',{token:'fixture',tokenSecret:'fixture'});
+  const first=session(), second=session();
+  const handoff=await connect(first);
+  assert.equal((await call('POST','/api/me/ms/finish',{handoff},first)).status,200);
+  const start=await call('POST','/api/me/ms/start',{},second);
+  const callback=new URL(start.data.url,'http://localhost');
+  const made=await call('POST','/api/me/ms/create',{...A,title:'Sample'},first);
+  assert.equal(made.status,200);
+  const original=MockGraph.prototype.item;
+  t.mock.method(MockGraph.prototype,'item',async function(id) {
+    const result=await original.call(this,id);
+    assert.equal((await call('DELETE','/api/me',{confirm:'DELETE'},second)).status,200);
+    return result;
+  });
+  const late=await call('POST','/api/me/links',{...A,itemId:made.data.item.id},first);
+  assert.equal(late.status,401);
+  const after=await call('GET',callback.pathname+callback.search,null,'none');
+  assert.doesNotMatch(after.headers.Location,/ms_handoff/);
+  const fresh=session();
+  assert.deepEqual((await call('GET','/api/me/links',null,fresh)).data.links,{});
+  assert.equal((await call('GET','/api/me/ms',null,fresh)).data.connected,false);
+  assert.equal((await call('GET','/api/me/links')).data.links['111:222'].length,3);
+});
+
+test('Microsoft redirect must still belong to a live session on callback',async()=>{
+  const device=auth.newSession('student',creds);
+  const start=await call('POST','/api/me/ms/start',{},device);
+  const url=new URL(start.data.url,'http://localhost');
+  await call('POST','/api/logout',{},device);
+  const callback=await call('GET',url.pathname+url.search,null,'none');
+  assert.doesNotMatch(callback.headers.Location,/ms_handoff/);
+  assert.match(callback.headers.Location,/ms_error/);
+});

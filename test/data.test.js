@@ -239,3 +239,13 @@ test('streaming never publishes a snapshot before account identity matches', asy
   await assert.rejects(buildSummary(fixture, {uid:999}, s => snapshots.push(s)), {status:409});
   assert.deepEqual(snapshots, []);
 });
+
+test('Schoology date-only deadlines retain their day and use local end-of-day for checks',async()=>{
+  const data = await buildSummary({...fixture,assignments:async id=>[
+    {id:3,due:id===1?'2026-03-08':'2026-11-01'},
+  ]});
+  assert.equal(data.sync.complete,true);
+  assert.deepEqual(data.assignments.map(a=>a.dueDay),['2026-03-08','2026-11-01']);
+  assert.deepEqual(data.assignments.map(a=>new Date(a.dueAt).toISOString()),
+    ['2026-03-09T03:59:59.999Z','2026-11-02T04:59:59.999Z']);
+});

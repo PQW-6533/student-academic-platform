@@ -11,7 +11,7 @@ function item(a) {
     li.append(g);
   }
   li.append(title);
-  const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + fmtDue(a.dueDate)].filter(Boolean).join(' · ') });
+  const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + (a.dueDay || fmtDue(a.dueDate))].filter(Boolean).join(' · ') });
   li.append(meta);
   if (a.canSubmit) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: a.submission === 'confirmed' ? 'Turned in ✓ (again?)' : 'Turn in' });
@@ -32,7 +32,7 @@ function openTurnIn(a) {
   }
   turnInFor = a;
   $('ti-title').textContent = a.title;
-  $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + fmtDue(a.dueDate) : '');
+  $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + (a.dueDay || fmtDue(a.dueDate)) : '');
   $('ti-files').value = '';
   $('ti-text').value = '';
   $('ti-msg').textContent = '';
@@ -148,8 +148,6 @@ function showLogin() {
 }
 
 function showDashboard() {
-  const current = localStorage.getItem('username');
-  $('disconnect').hidden = (current || '').startsWith('schoology:');
   $('login-view').hidden = true;
   $('dash-view').hidden = false;
   $('who').hidden = false;
@@ -205,16 +203,7 @@ $('refresh').onclick = () => load(true);
 
 $('logout').onclick = logout;
 
-$('disconnect').onclick = async () => {
-  const pw = prompt('Delete your account and Schoology key from this site?\nEnter your password to confirm:');
-  if (pw === null) return;
-  try {
-    await call('DELETE', '/api/me', { password: pw });
-    clearIdentity();
-  } catch (err) {
-    if (!leaving) alert(err.message);
-  }
-};
+bindAccountDeletion($('disconnect'), message => { $('dash-msg').textContent = message; });
 
 // "Sign in with Schoology": the server sends us to Schoology and back with #sap_token=...
 $('sgy-signin').onclick = () => {

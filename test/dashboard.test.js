@@ -84,9 +84,10 @@ test('day filter, stale search reset, per-account and per-section state',()=>{
   const {run,element}=fixture();
   run("state.search='zzz';state.day=getA('1:1').day;showTasks('day')");
   assert.equal(element('full-assignment-list').innerHTML.match(/data-task-id=/g).length,1);
-  run("toggleDone('1:1');tasks.push({...tasks[1],sectionId:2}); data=shape(sample)");
+  run(`const snapshot={version:1,items:[{id:getA("1:1").key,kind:'assignment',fields:{completed:true}}]};
+    tasks.push({...tasks[1],sectionId:2}); data=shape(sample,snapshot)`);
   assert.equal(run("getA('1:1').done && !getA('2:1').done"),true);
-  run('sample.user.uid=2;data=shape(sample)');
+  run('sample.user.uid=2;data=shape(sample,snapshot)');
   assert.equal(run("getA('1:1').done"),false);
 });
 test('submission check keeps a missing warning and never submits',async()=>{
@@ -209,4 +210,46 @@ test('diagnostic rendering only uses known translations, even for legacy errors'
   assert.doesNotMatch(warning(),/private|secret|12345/);
   run("lang='zh'; applyLang()");
   assert.match(warning(),/请求超时/);
+});
+
+test('customization keeps official submission and document routing even when course and title change',()=>{
+  const {run,element}=fixture();
+  run(`tasks[1].canSubmit=true;
+    const key=getA("1:1").key;
+    data=shape(sample,{version:2,items:[
+      {kind:'assignment',id:key,fields:{title:'Personal',courseKey:'local:abc',completed:true}},
+      {kind:'course',id:'local:abc',fields:{title:'Robotics',color:'#112233',estimate:99}},
+    ]});
+    renderAll();openAssignment('1:1')`);
+  assert.equal(run('getA("1:1").course.name'),'Robotics');
+  assert.equal(run('getA("1:1").done'),true);
+  assert.equal(run('getA("1:1").confirmed'),false);
+  assert.equal(run('getA("1:1").original.title'),'Task1');
+  assert.equal(run('getA("1:1").sectionId'),1);
+  assert.equal(run('getA("1:1").sourceId'),1);
+  assert.equal(run('currentGraded().length'),1);
+  assert.match(element('modal-detail-body').innerHTML,/ti-send/);
+  assert.match(element('modal-detail-body').innerHTML,/docs-box/);
+});
+
+test('a slow cross-device refresh cannot replace a newer workspace save',async()=>{
+  const {run,context}=fixture();
+  const sample=run('sample');
+  let release;
+  context.fetch=async(url,options)=>{
+    if(url==='/api/me/summary?refresh=1') return new Promise(resolve=>{release=()=>resolve(Response.json(sample));});
+    if(url==='/api/me/workspace' && options.method==='POST') {
+      const {version,fields,id,kind}=JSON.parse(options.body);
+      return Response.json({version:version+1,items:[{id,kind,fields}],changed:id});
+    }
+    if(url==='/api/me/workspace') return Response.json({version:0,items:[]});
+    return Response.json({});
+  };
+  run("data=shape(sample,{version:0,items:[]})");
+  const pending=run("load(true)");
+  await run("toggleDone('1:1')");
+  release();
+  await pending;
+  assert.equal(run("data.snapshot.version"),1);
+  assert.equal(run("getA('1:1').done"),true);
 });

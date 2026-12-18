@@ -20,7 +20,7 @@
       <span id="who" hidden><span id="who-name"></span>
         <button id="refresh" class="link">Refresh</button>
         <button id="logout" class="link">Sign out</button>
-        <button id="disconnect" class="link danger">Disconnect</button>
+        <button id="disconnect" class="link danger">Delete site data</button>
       </span>
       <button id="help" class="help" aria-label="Guide and safety notes" title="Guide and safety notes">?</button>
     </div>
@@ -91,6 +91,27 @@
     <p id="ti-msg" class="msg"></p>
   </dialog>
 
+  <dialog id="modal-disconnect" aria-labelledby="disc-title" class="modal-box" style="margin:auto;max-width:min(92vw,440px);color:inherit;">
+    <h2 id="disc-title" data-i18n="d.title">Delete site data</h2>
+    <strong id="disc-account"></strong>
+    <p class="hint" data-i18n="d.sub">This permanently removes your workspace, document links and any saved account and API key for this sign-in. All its devices will be signed out. Schoology records and OneDrive files are unaffected.</p>
+    <form id="disconnect-form">
+      <div class="field" id="disc-password-field">
+        <label class="field-label" for="disc-password" data-i18n="d.pw">Enter your site password to confirm</label>
+        <input class="input" id="disc-password" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="field" id="disc-confirm-field">
+        <label class="field-label" for="disc-confirm" data-i18n="d.oauth">Type DELETE to confirm</label>
+        <input class="input" id="disc-confirm" type="text" autocomplete="off" pattern="DELETE" required>
+      </div>
+      <p class="form-msg" role="alert" id="disc-msg"></p>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+        <button type="button" class="btn btn-ghost" id="disc-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger-ghost" id="disc-submit" style="background:var(--coral);color:#fff;" data-i18n="d.confirm">Delete permanently</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="guide">
     <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
     <h2>How to sign in</h2>
@@ -115,7 +136,7 @@
       <li><b>Your key is saved in its own locked file</b> on the server, encrypted with your username + password. The server can't open it without your password, so <b>if you forget your password, just connect again</b> with your Schoology key. Still, only use a copy of this site run by people you trust: this is an early student-made project.</li>
       <li><b>This is not an official Troy School District or Schoology site.</b></li>
       <li><b>On shared or school computers,</b> tap <b>Sign out</b> when you're done.</li>
-      <li><b>Changing your mind?</b> Tap <b>Disconnect</b> to delete your account and key from this site. If you think your key leaked, also reset it on the Schoology API page if it offers that, or ask school IT.</li>
+      <li><b>Changing your mind?</b> Tap <b>Delete site data</b> to erase your workspace and any account, key and document links for this sign-in. If you think your key leaked, also reset it on the Schoology API page if it offers that, or ask school IT.</li>
       <li>5 wrong passwords in a row lock the account for 5 minutes.</li>
     </ul>
   </dialog>
