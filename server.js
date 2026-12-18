@@ -23,6 +23,7 @@ import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/st
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
+import { courseFolder, myResources } from './lib/materials.js';
 import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -421,6 +422,22 @@ async function api(req, res, url) {
     } finally {
       submitting.delete(key);
     }
+  }
+
+  // Course materials: one folder at a time (folder 0 = the course's top level).
+  if (route === 'GET /api/me/course/materials') {
+    const section = url.searchParams.get('section') || '';
+    const folder = url.searchParams.get('folder') || '0';
+    if (!validId(section) || !(folder === '0' || validId(folder))) return send(res, 400, { error: 'Bad course or folder' });
+    if (limited(username + ':materials', 60)) return send(res, 429, { error: 'Try again later' });
+    return send(res, 200, await courseFolder(clientFor(session.creds, record.uid), username, SCHOOLOGY_DOMAIN, section, folder));
+  }
+  // The student's own Schoology Resources.
+  if (route === 'GET /api/me/resources') {
+    if (limited(username + ':resources', 20)) return send(res, 429, { error: 'Try again later' });
+    const client = clientFor(session.creds, record.uid);
+    const uid = record.uid ?? (await client.me()).uid;
+    return send(res, 200, { collections: await myResources(client, uid) });
   }
 
   // --- Microsoft / OneDrive and documents linked to assignments ---

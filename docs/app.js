@@ -137,9 +137,12 @@ function switchView(view) {
   const target = $(`view-${view}`);
   target.classList.remove('hidden');
   target.querySelectorAll('.anim-rise').forEach((e) => { e.style.animation = 'none'; void e.offsetHeight; e.style.animation = ''; });
-  document.querySelectorAll('#main-nav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  const tab = view === 'course' ? 'courses' : view; // a course page lives under the Courses tab
+  document.querySelectorAll('#main-nav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === tab));
   requestAnimationFrame(moveNavIndicator);
   if (data) renderAll();
+  if (data && view === 'course') renderCourse();
+  if (data && view === 'account') loadResources();
   window.scrollTo({ top: 0 });
 }
 function setSignedIn(on) {
@@ -369,7 +372,7 @@ function renderCourses() {
     const col = c.color;
     return `<article class="course-card anim-rise" style="--course-color:${col};animation-delay:${i * 0.04}s;cursor:pointer;" data-course-card="${esc(c.id)}">
       <div class="course-head">
-        <div style="min-width:0;"><h3 class="course-name"><button type="button">${esc(c.name)}</button></h3><div class="course-code">${esc(c.section || '')}${!c.current ? ` · ${t('co.past')}` : ''}</div></div>
+        <div style="min-width:0;"><h3 class="course-name"><button type="button"><span class="folder-tab"></span>${esc(c.name)}</button></h3><div class="course-code">${esc(c.section || '')}${!c.current ? ` · ${t('co.past')}` : ''}</div></div>
         ${ring(c.pct ?? 0, col, pctText(c.grade))}
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
@@ -377,7 +380,7 @@ function renderCourses() {
         <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${c.loading ? '…' : t('co.todo', { n: todo })}</span>
       </div>
       ${Workspace.grades(c)}
-      <div class="course-foot"><span>${t('co.graded', { n: graded })}</span>${c.error ? `<span style="color:var(--coral);">!</span>` : ''}</div>
+      <div class="course-foot"><span class="num">${c.points ? esc(t('co.points', { e: c.points.earned, p: c.points.possible })) : t('co.noPoints')}</span><span>${t('co.graded', { n: graded })}</span>${c.error ? `<span style="color:var(--coral);">!</span>` : ''}</div>
     </article>`;
   }).join('') || `<div class="empty-note">${t('ov.noGrades')}</div>`;
   document.querySelectorAll('[data-course-card]').forEach((card) => card.addEventListener('click', () => openCourse(card.dataset.courseCard)));
@@ -536,28 +539,27 @@ async function turnIn(a) {
   }
 }
 
-function openCourse(id) {
-  const c = getC(id);
-  if (!c) return;
+function trendHTML(c) {
   const periods = c.gradebook || [];
   const trend = (periods.every(p => p.start) ? periods : []).map((p) => num(p.grade)).filter((v) => v !== null).reverse(); // oldest first
-  let spark = '';
-  if (trend.length >= 2) {
-    const lo = Math.min(...trend) - 3, hi = Math.max(...trend) + 3;
-    const step = 288 / (trend.length - 1);
-    const xy = trend.map((v, i) => [16 + i * step, 72 - ((v - lo) / (hi - lo || 1)) * 60]);
-    spark = `<div style="padding:0.9rem 1rem;border-radius:var(--radius-md);background:var(--surface-elevated);border:1px solid var(--border);margin-bottom:1rem;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
-        <span style="font-size:0.82rem;font-weight:600;color:var(--text-muted);">${t('co.trend')}</span>
-        <strong class="num" style="color:${c.color};font-size:1.05rem;">${esc(pctText(c.grade))}</strong>
-      </div>
-      <svg viewBox="0 0 320 84" style="width:100%;height:84px;overflow:visible;">
-        <polyline fill="none" stroke="${c.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${xy.map((p) => p.join(',')).join(' ')}"/>
-        ${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--surface)" stroke="${c.color}" stroke-width="2.5"/>`).join('')}
-      </svg></div>`;
-  }
-  const upcoming = data.assignments.filter((a) => a.course.id === c.id && a.due != null && a.due >= now()).sort((x, y) => x.due - y.due);
-  const gb = periods.length ? periods.map((p) => `
+  if (trend.length < 2) return '';
+  const lo = Math.min(...trend) - 3, hi = Math.max(...trend) + 3;
+  const step = 288 / (trend.length - 1);
+  const xy = trend.map((v, i) => [16 + i * step, 72 - ((v - lo) / (hi - lo || 1)) * 60]);
+  return `<div style="padding:0.9rem 1rem;border-radius:var(--radius-md);background:var(--surface-elevated);border:1px solid var(--border);margin-bottom:1rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <span style="font-size:0.82rem;font-weight:600;color:var(--text-muted);">${t('co.trend')}</span>
+      <strong class="num" style="color:${c.color};font-size:1.05rem;">${esc(pctText(c.grade))}</strong>
+    </div>
+    <svg viewBox="0 0 320 84" style="width:100%;height:84px;overflow:visible;">
+      <polyline fill="none" stroke="${c.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${xy.map((p) => p.join(',')).join(' ')}"/>
+      ${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--surface)" stroke="${c.color}" stroke-width="2.5"/>`).join('')}
+    </svg></div>`;
+}
+function gradebookHTML(c) {
+  const periods = c.gradebook || [];
+  if (!periods.length) return `<p class="hint">${t('co.noGradebook')}</p>`;
+  return periods.map((p) => `
     <div class="gb-period">
       <div class="gb-period-head"><span>${esc(p.title)}</span><span class="num" style="color:${c.color};">${esc(pctText(p.grade))}</span></div>
       ${p.categories.length ? `<div class="gb-cats">${p.categories.map((k) => `<span class="chip">${esc(k.title)}: ${esc(pctText(k.grade))}</span>`).join('')}</div>` : ''}
@@ -571,26 +573,105 @@ function openCourse(id) {
           ${i.comment ? `<span class="gb-comment">“${esc(i.comment)}”</span>` : ''}
         </div>`;
       }).join('') : `<div class="hint">${t('co.noItems')}</div>`}
-    </div>`).join('') : `<p class="hint">${t('co.noGradebook')}</p>`;
+    </div>`).join('');
+}
 
-  $('modal-detail-body').innerHTML = `
-    <div class="modal-head">
-      <div>
-        <span class="badge-soft" style="background:color-mix(in srgb, ${c.color} 14%, transparent);color:${c.color};margin-bottom:0.4rem;">${esc(c.section || c.name)}${!c.current ? ' · ' + t('co.past') : ''}</span>
-        <h2>${esc(c.name)}</h2>
-      </div>
-      <button class="modal-close" id="detail-close-x" aria-label="${t('close')}">✕</button>
+// One course: header (grade, points) + tabs: assignments, files & materials, grades.
+const course = { id: null, tab: 'assign', stack: [] };
+function openCourse(id) {
+  const c = getC(id);
+  if (!c) return;
+  if (course.id !== c.id) { course.id = c.id; course.tab = 'assign'; course.stack = [{ id: '0', title: t('mat.top') }]; }
+  switchView('course');
+}
+function renderCourse() {
+  const c = getC(course.id);
+  if (!c) return;
+  $('course-head').style.setProperty('--course-color', c.color);
+  $('course-head').innerHTML = `<div class="course-hero">
+    <div style="min-width:0;">
+      <h1><span class="folder-tab"></span>${esc(c.name)}</h1>
+      <div class="hint">${esc(c.section || '')}${!c.current ? ' · ' + t('co.past') : ''}</div>
     </div>
-    ${c.error ? `<p class="banner">${t('co.loadErr')}</p>` : ''}
-    ${Workspace.details(c)}
-    ${spark}
-    ${upcoming.length ? `<div class="section-label">${t('co.upcoming')}</div><div class="assignment-list compact" id="course-upcoming">${upcoming.slice(0, 5).map(taskCard).join('')}</div>` : ''}
-    <div class="section-label">${t('co.grades')}</div>
-    ${gb}`;
-  openModal('modal-detail');
-  $('detail-close-x').onclick = () => closeModal('modal-detail');
-  Workspace.bind(c);
-  if (upcoming.length) bindTasks($('course-upcoming'));
+    <div style="display:flex;align-items:center;gap:0.8rem;">
+      <div style="text-align:right;">
+        <div class="big num" style="color:${c.color};">${esc(pctText(c.grade))}</div>
+        <div class="course-points num">${c.points ? esc(t('co.points', { e: c.points.earned, p: c.points.possible })) : t('co.noPoints')}</div>
+      </div>
+      ${ring(c.pct ?? 0, c.color, pctText(c.grade))}
+    </div>
+  </div>${c.error ? `<p class="banner" style="margin:0.8rem 0 0;">${t('co.loadErr')}</p>` : ''}`;
+  document.querySelectorAll('#course-tabs [data-ctab]').forEach((b) => b.classList.toggle('active', b.dataset.ctab === course.tab));
+  const body = $('course-body');
+  if (course.tab === 'assign') {
+    const mine = data.assignments.filter((a) => a.course.id === c.id);
+    const up = mine.filter((a) => a.due != null && a.due >= now()).sort((x, y) => x.due - y.due);
+    const rest = mine.filter((a) => !(a.due != null && a.due >= now())).sort((x, y) => (y.due || 0) - (x.due || 0));
+    body.innerHTML = mine.length ? `<div class="assignment-list compact" id="course-assign">${[...up, ...rest].slice(0, 300).map(taskCard).join('')}</div>` : `<div class="empty-note">${t('co.assignNone')}</div>`;
+    if (mine.length) bindTasks($('course-assign'));
+  } else if (course.tab === 'grades') {
+    body.innerHTML = `${Workspace.details(c)}${trendHTML(c)}${gradebookHTML(c)}`;
+    Workspace.bind(c);
+  } else {
+    loadMaterials();
+  }
+}
+const matIcon = (it) => it.kind === 'folder' ? '<span class="doc-icon folder">▸</span>'
+  : it.kind === 'file' ? docIcon(it.files?.[0]?.name || it.title, 'file')
+  : it.kind === 'link' ? '<span class="doc-icon">🔗</span>'
+  : `<span class="doc-icon" style="background:var(--accent);">${it.kind === 'assignment' ? '✎' : it.kind === 'page' ? '¶' : '?'}</span>`;
+const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n ? n + ' B' : '');
+async function loadMaterials() {
+  const c = getC(course.id);
+  const body = $('course-body');
+  const here = course.stack[course.stack.length - 1];
+  const crumbs = course.stack.map((f, i) => `${i ? '<span>›</span>' : ''}<button type="button" data-mcrumb="${i}">${esc(f.title)}</button>`).join('');
+  body.innerHTML = `<div class="picker-crumbs">${crumbs}</div><div id="mat-list"><div class="empty-note">${t('mat.loading')}</div></div><p class="hint" style="margin:0.8rem 0 0;">${t('mat.note')}</p>`;
+  body.querySelectorAll('[data-mcrumb]').forEach((b) => (b.onclick = () => { course.stack = course.stack.slice(0, Number(b.dataset.mcrumb) + 1); loadMaterials(); }));
+  try {
+    const r = await call('GET', `/api/me/course/materials?section=${encodeURIComponent(c.id)}&folder=${encodeURIComponent(here.id)}`);
+    if (course.id !== c.id || course.tab !== 'files' || course.stack[course.stack.length - 1] !== here) return; // moved on meanwhile
+    const items = r.items || [];
+    $('mat-list').innerHTML = items.length ? items.map((it, i) => {
+      const meta = [t('mat.kind.' + it.kind), it.files?.length ? it.files.map((f) => [f.ext.toUpperCase(), fmtSize(f.size)].filter(Boolean).join(' ')).join(', ') : '', it.desc].filter(Boolean).join(' · ');
+      const inner = `${matIcon(it)}<span class="mat-title">${esc(it.title)}<small>${esc(meta)}</small></span><span class="hint">${it.kind === 'folder' ? '›' : it.kind === 'link' ? t('mat.open') : t('mat.openSgy')}</span>`;
+      if (it.kind === 'folder' || it.kind === 'assignment') return `<button type="button" class="mat-row" data-mat="${i}">${inner}</button>`;
+      const u = safeUrl(it.url);
+      return u ? `<a class="mat-row" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="mat-row">${inner}</div>`;
+    }).join('') : `<div class="empty-note">${t('mat.empty')}</div>`;
+    $('mat-list').querySelectorAll('[data-mat]').forEach((b) => (b.onclick = () => {
+      const it = items[Number(b.dataset.mat)];
+      if (it.kind === 'folder') { course.stack.push({ id: it.id, title: it.title }); return loadMaterials(); }
+      const a = data.assignments.find((x) => String(x.sourceId) === it.id && x.course.id === c.id);
+      if (a) openAssignment(a.id); else if (safeUrl(it.url)) window.open(it.url, '_blank', 'noopener');
+    }));
+  } catch (e) {
+    if ($('mat-list')) $('mat-list').innerHTML = `<p class="banner">${esc(e.message)}</p>`;
+  }
+}
+document.querySelectorAll('#course-tabs [data-ctab]').forEach((b) => (b.onclick = () => { course.tab = b.dataset.ctab; renderCourse(); }));
+$('course-back').onclick = () => switchView('courses');
+
+// My Schoology resources (Account page), loaded when the Account page opens.
+let resourcesLoaded = false;
+async function loadResources() {
+  if (resourcesLoaded) return;
+  resourcesLoaded = true;
+  $('resources').innerHTML = `<div class="hint">${t('res.loading')}</div>`;
+  try {
+    const { collections } = await call('GET', '/api/me/resources');
+    $('resources').innerHTML = collections.length ? collections.map((col) => `<div class="res-group">
+      <h3>${esc(col.title)} <span class="badge-soft ${col.mine ? 'badge-sage' : ''}">${col.mine ? t('res.mine') : t('res.group')}</span></h3>
+      ${col.items === null ? `<div class="hint">${t('res.na')}</div>` : col.items.length ? col.items.map((it) => {
+        const u = safeUrl(it.url);
+        const inner = `${docIcon(it.title, it.kind === 'folder' ? 'folder' : 'file', u)}<span class="mat-title">${esc(it.title)}<small>${esc(it.kind)}</small></span><span class="hint">${u ? t('mat.open') : ''}</span>`;
+        return u ? `<a class="mat-row" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="mat-row">${inner}</div>`;
+      }).join('') : `<div class="hint">${t('res.empty')}</div>`}
+    </div>`).join('') : `<div class="hint">${t('res.none')}</div>`;
+  } catch (e) {
+    resourcesLoaded = false;
+    $('resources').innerHTML = `<p class="banner">${esc(e.message)}</p>`;
+  }
 }
 
 /* ---------- Documents linked to assignments (Word / OneDrive / any link) ---------- */

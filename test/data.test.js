@@ -249,3 +249,12 @@ test('Schoology date-only deadlines retain their day and use local end-of-day fo
   assert.deepEqual(data.assignments.map(a=>new Date(a.dueAt).toISOString()),
     ['2026-03-09T03:59:59.999Z','2026-11-02T04:59:59.999Z']);
 });
+test('course points add up graded items, skipping excused and ungraded',async()=>{
+  const d=await buildSummary({...fixture,
+    sections:async()=>[{id:1,course_title:'Bio'}],
+    assignments:async()=>[],
+    grades:async()=>[{section_id:1,final_grade:[{period_id:'final',grade:90}],period:[{period_id:'p1',period_title:'Q1',assignment:[
+      {assignment_id:3,grade:9,max_points:10},{assignment_id:4,grade:18.5,max_points:20},
+      {assignment_id:5,grade:0,max_points:10,exception:1},{assignment_id:6,grade:null,max_points:10}]}]}]});
+  assert.deepEqual(d.courses[0].points,{earned:27.5,possible:30});
+});

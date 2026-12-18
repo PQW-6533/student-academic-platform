@@ -11,6 +11,7 @@ Not an official Troy School District or Schoology site.
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
 - **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle saves personal completion across devices. Only **Turn in** sends work to Schoology.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
+- **Courses:** each course is a folder showing its grade and points (earned / possible, excused items left out). Open one for its **Assignments**, **Files & materials** (the course's Schoology folders: files, links, pages, assignments) and **Grades**. Files open on Schoology's page: Schoology refuses course-file downloads with personal keys (403), links open directly. **Account → My Schoology resources** lists your Resources and your groups' shared collections.
 - **Courses / grades** shows overall grades, grading periods, category averages, individual scores, exceptions and teacher comments. After a schedule change, a previous gradebook can appear under a uniquely matching current course without its own gradebook. An assignment can inherit a grade from past sections only when all copies agree. The overview averages numeric current course grades without weighting.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
 - **Documents on assignments:** each Schoology assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
@@ -137,6 +138,7 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
+| `lib/materials.js` | Course folders/files and personal Schoology resources |
 | `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links (`data/links/`) |
 | `lib/account.js` | Resolve the trusted provider identity and isolated workspace owner from server records and the active session |
 | `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
@@ -163,6 +165,8 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | GET | `/api/me/submission?sectionId=…&assignmentId=…` | | Check for an existing submitted revision |
 | POST | `/api/me/submit` | `{sectionId, assignmentId, fileIds}` or `{..., text}` | Turn in homework (a new Schoology submission revision) |
 | GET | `/api/me/summary/stream` | | Same summary as JSON lines, one per stage (`partial: true`), then the finished one |
+| GET | `/api/me/course/materials?section=ID&folder=ID` | | One folder of a course (folder 0 = top): folders, files (name, size, type), links, pages, assignments |
+| GET | `/api/me/resources` | | Your Schoology Resources and group collections |
 | GET | `/api/me/links` | | Documents linked to assignments: `{links: {"section:assignment": [{id, kind, itemId, name, webUrl, via, at}]}}` |
 | POST | `/api/me/links` | `{sectionId, assignmentId, url, name?}` or `{..., itemId}` | Link a pasted https link, or a OneDrive file by ID |
 | DELETE | `/api/me/links` | `{sectionId, assignmentId, linkId}` | Unlink (the file itself is kept) |

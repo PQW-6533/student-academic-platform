@@ -242,6 +242,18 @@
       <div class="card" id="calendar-body"></div>
     </section>
 
+    <!-- ONE COURSE: grade, assignments, files & materials, grades -->
+    <section id="view-course" class="view-section hidden">
+      <button type="button" class="btn btn-ghost" id="course-back" style="margin-bottom:0.8rem;" data-i18n="co.back"></button>
+      <div class="card anim-rise" id="course-head"></div>
+      <div class="chip-group" id="course-tabs" style="margin:1rem 0;">
+        <button class="chip active" data-ctab="assign" data-i18n="co.tabAssign"></button>
+        <button class="chip" data-ctab="files" data-i18n="co.tabFiles"></button>
+        <button class="chip" data-ctab="grades" data-i18n="co.tabGrades"></button>
+      </div>
+      <div class="card anim-rise d1" id="course-body"></div>
+    </section>
+
     <!-- ACCOUNT (signed in) -->
     <section id="view-account" class="view-section hidden">
       <div class="greeting-row anim-rise">
@@ -285,6 +297,11 @@
           <button class="btn btn-ghost hidden" id="ms-disconnect" data-i18n="ms.disconnect"></button>
         </div>
         <p class="form-msg" id="ms-msg"></p>
+      </div>
+      <div class="card anim-rise d4" style="margin-top:1rem;">
+        <div class="card-header"><h2 class="card-title" data-i18n="res.title"></h2></div>
+        <p class="hint" data-i18n="res.sub"></p>
+        <div id="resources"></div>
       </div>
     </section>
 

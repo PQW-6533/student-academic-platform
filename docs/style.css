@@ -1346,3 +1346,18 @@ a:hover { text-decoration: underline; }
 .picker-row:hover { background: var(--accent-soft); }
 .picker-row small { color: var(--text-muted); font-size: 0.74rem; }
 .doc-count { font-size: 0.72rem; color: var(--text-muted); }
+
+/* Course page */
+.course-hero { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.course-hero h1 { margin: 0; font-size: 1.35rem; }
+.course-hero .big { font-size: 2rem; font-weight: 780; }
+.course-points { font-size: 0.86rem; color: var(--text-secondary); }
+.folder-tab { display: inline-block; width: 22px; height: 16px; border-radius: 2px 2px 3px 3px; background: var(--course-color, var(--accent)); position: relative; margin-right: 0.45rem; vertical-align: -2px; }
+.folder-tab::before { content: ''; position: absolute; top: -4px; left: 0; width: 10px; height: 5px; border-radius: 2px 2px 0 0; background: var(--course-color, var(--accent)); }
+.mat-row { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 0.6rem; align-items: center; padding: 0.6rem 0.2rem; border-top: 1px solid var(--border); text-align: left; font-size: 0.88rem; color: var(--text); }
+.mat-row:first-child { border-top: 0; }
+button.mat-row:hover, a.mat-row:hover { background: var(--accent-soft); text-decoration: none; }
+.mat-row small { display: block; color: var(--text-muted); font-size: 0.75rem; font-weight: 400; }
+.mat-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.res-group { margin-top: 0.8rem; }
+.res-group h3 { font-size: 0.9rem; margin: 0 0 0.3rem; display: flex; gap: 0.5rem; align-items: center; }
