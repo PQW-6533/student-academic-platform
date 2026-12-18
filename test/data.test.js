@@ -113,3 +113,28 @@ test('a later page without a total cannot hide a truncated collection', async ()
   client.get = async () => pages.shift();
   await assert.rejects(client.assignments(1), /Incomplete page/);
 });
+test('overall grade uses Schoology period_id "final"',async()=>{
+  const d=await buildSummary({...fixture,grades:async()=>[{section_id:1,final_grade:[{period_id:'p1',grade:80},{period_id:'final',grade:85}]}]});
+  assert.equal(d.courses.find(c=>String(c.id)==='1').grade,85);
+  assert.equal(d.sync.complete,true);
+});
+test('schedule change: old section grades show in the current course',async()=>{
+  const d=await buildSummary({...fixture,
+    sections:async()=>[{id:1,course_title:'Bio',section_title:'5'}],
+    section:async()=>({course_title:'Bio',section_title:'4'}),
+    assignments:async()=>[{id:3,title:'Lab'}],
+    grades:async()=>[{section_id:9,final_grade:[{period_id:'final',grade:90}],
+      period:[{period_id:'p1',period_title:'Q1',assignment:[{assignment_id:3,grade:9,max_points:10}]}]}]});
+  assert.equal(d.courses.length,1);
+  assert.equal(d.courses[0].grade,90);
+  assert.equal(d.courses[0].gradebook[0].items[0].title,'Lab');
+  assert.equal(d.assignments[0].grade,9);
+});
+test('turned-in ungraded work is marked confirmed',async()=>{
+  const d=await buildSummary({...fixture,
+    sections:async()=>[{id:1,course_title:'Bio'}],
+    assignments:async()=>[{id:3,title:'Sent',allow_dropbox:'1'},{id:4,title:'Not sent',allow_dropbox:'1'},{id:5,title:'Draft',allow_dropbox:'1'}],
+    grades:async()=>[],
+    submissions:async(sec,id)=>({'3':[{revision_id:1,draft:0}],'4':[],'5':[{revision_id:1,draft:1}]})[id]});
+  assert.deepEqual(d.assignments.map(a=>a.submission),['confirmed','unknown','unknown']);
+});

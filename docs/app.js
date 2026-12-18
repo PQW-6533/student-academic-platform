@@ -164,6 +164,8 @@ function relTime(a) {
     if (!d) return { text: fmtDue(a.due), cls: 'badge-amber' };
     return d === 1 ? { text: t('r.tomorrow'), cls: 'badge-amber' } : { text: t('r.days', { n: d }), cls: '' };
   }
+  // No online turn-in (in-class test/worksheet) and not marked Missing: just waiting for a grade.
+  if (!a.done && a.hasDropbox === false && !a.missing) return { text: t('m.notGraded'), cls: '' };
   if (!a.done) return { text: t('r.pastDue'), cls: 'badge-coral' };
   return { text: t('r.ago', { n: Math.max(1, Math.floor(h / 24)) }), cls: 'badge-sage' };
 }
