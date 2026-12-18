@@ -1,0 +1,9 @@
+# Schoology quality of life V2
+
+Branch `feature/schoology-qol-v2` starts at `e418a6f` with the integration fixes from `5f50ddc`. Keep the permanent course customization control, material coverage warnings, identity protections and 60-day idle policy. No deployment, merge, SSO changes or new external provider permissions.
+
+## Progress
+
+- Verified the base and inspected the dashboard, normalized model, workspace validation and CI.
+- Next implement sorting, saved filters, pinning and atomic personal changes. Then implement bounded iCalendar preview, snapshot storage and export. Add regression coverage, check CI and open a PR.
+- Resume from the branch tip. Run the existing Node matrix, Chromium suites and Docker recovery job. Use synthetic data only.
