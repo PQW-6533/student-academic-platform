@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Platform · 智慧学业工作台</title>
+  <style>
+    /* =========================================
+       1. Comfortable Color System (Light / Dark)
+       Soft paper-alabaster & calm midnight slate
+       ========================================= */
+    :root {
+      --bg: #f5f6f2;
+      --bg-mesh-1: rgba(74, 122, 196, 0.08);
+      --bg-mesh-2: rgba(63, 150, 118, 0.07);
+      --surface: #ffffff;
+      --surface-elevated: #fafbf8;
+      --surface-subtle: #eeefe9;
+      --surface-glass: rgba(255, 255, 255, 0.78);
+      --border: #e2e4dc;
+      --border-strong: #cfd3c7;
+
+      --text: #1c2430;
+      --text-secondary: #4a5568;
+      --text-muted: #6e7889;
+
+      --accent: #3b67b0;
+      --accent-hover: #2f5596;
+      --accent-soft: rgba(59, 103, 176, 0.11);
+      --accent-glow: rgba(59, 103, 176, 0.24);
+
+      --sage: #2b8a67;
+      --sage-soft: rgba(43, 138, 103, 0.12);
+      --amber: #c2781a;
+      --amber-soft: rgba(194, 120, 26, 0.13);
+      --coral: #c45141;
+      --coral-soft: rgba(196, 81, 65, 0.12);
+      --violet: #6c60b5;
+      --violet-soft: rgba(108, 96, 181, 0.12);
+      --teal: #2a8599;
+      --teal-soft: rgba(42, 133, 153, 0.12);
+
+      --shadow-sm: 0 2px 8px rgba(24, 34, 48, 0.04), 0 1px 2px rgba(24, 34, 48, 0.03);
+      --shadow-md: 0 10px 28px rgba(24, 34, 48, 0.07), 0 2px 6px rgba(24, 34, 48, 0.04);
+      --shadow-lg: 0 24px 60px rgba(18, 28, 42, 0.14), 0 6px 18px rgba(18, 28, 42, 0.07);
+      --backdrop: rgba(20, 27, 38, 0.34);
+
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-pill: 999px;
+
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #11151b;
+      --bg-mesh-1: rgba(114, 158, 232, 0.11);
+      --bg-mesh-2: rgba(74, 178, 138, 0.08);
+      --surface: #181e27;
+      --surface-elevated: #1e2530;
+      --surface-subtle: #232c3a;
+      --surface-glass: rgba(24, 30, 39, 0.78);
+      --border: #2a3444;
+      --border-strong: #39465a;
+
+      --text: #e8eef6;
+      --text-secondary: #bcc7d6;
+      --text-muted: #8b99ad;
+
+      --accent: #7da6ee;
+      --accent-hover: #96b8f3;
+      --accent-soft: rgba(125, 166, 238, 0.15);
+      --accent-glow: rgba(125, 166, 238, 0.25);
+
+      --sage: #58c096;
+      --sage-soft: rgba(88, 192, 150, 0.15);
+      --amber: #e6a955;
+      --amber-soft: rgba(230, 169, 85, 0.15);
+      --coral: #eb8070;
+      --coral-soft: rgba(235, 128, 112, 0.15);
+      --violet: #a297e8;
+      --violet-soft: rgba(162, 151, 232, 0.15);
+      --teal: #5dc1d6;
+      --teal-soft: rgba(93, 193, 214, 0.15);
+
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      --shadow-lg: 0 26px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --backdrop: rgba(4, 7, 12, 0.62);
+    }
+
+    /* Reset & Smooth Theme Transition */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 520px at 8% -6%, var(--bg-mesh-1), transparent 65%),
+        radial-gradient(760px 460px at 94% 4%, var(--bg-mesh-2), transparent 62%);
+      background-attachment: fixed;
+      transition: background-color 0.4s var(--ease-spring), color 0.35s var(--ease-spring);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* =========================================
+       2. Keyframe Animations
+       ========================================= */
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.93) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.88); }
+    }
+    @keyframes shimmer {
+      0% { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 18px) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    @keyframes barGrow {
+      from { transform: scaleY(0); }
+      to { transform: scaleY(1); }
+    }
+
+    .anim-rise {
+      animation: riseIn 0.52s var(--ease-spring) both;
+    }
+    .d1 { animation-delay: 0.04s; }
+    .d2 { animation-delay: 0.09s; }
+    .d3 { animation-delay: 0.14s; }
+    .d4 { animation-delay: 0.19s; }
+    .d5 { animation-delay: 0.24s; }
+    .d6 { animation-delay: 0.29s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* =========================================
+       3. Sticky Glass Topbar
+       ========================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      background: var(--surface-glass);
+      border-bottom: 1px solid var(--border);
+      transition: background 0.35s var(--ease-spring), border-color 0.35s var(--ease-spring);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0.7rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent), var(--teal));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 6px 16px var(--accent-glow);
+      flex-shrink: 0;
+      transition: transform 0.35s var(--ease-bounce);
+    }
+    .brand:hover .brand-mark { transform: rotate(-6deg) scale(1.06); }
+    .brand-text { display: flex; flex-direction: column; min-width: 0; }
+    .brand-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Segmented Navigation with Sliding Pill */
+    .nav-pills {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      gap: 2px;
+      transition: background 0.35s var(--ease-spring), border-color 0.35s var(--ease-spring);
+    }
+    .nav-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      background: var(--surface);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.38s var(--ease-spring), width 0.38s var(--ease-spring), background 0.35s var(--ease-spring);
+      pointer-events: none;
+    }
+    .nav-btn {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.9rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.84rem;
+      font-weight: 550;
+      color: var(--text-muted);
+      white-space: nowrap;
+      transition: color 0.25s ease;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: var(--text); }
+    .nav-btn svg { width: 15px; height: 15px; opacity: 0.85; }
+
+    /* Topbar Right Controls */
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    /* Animated Light / Dark / System Segmented Switch */
+    .theme-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 2px;
+    }
+    .theme-pill {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      width: 28px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.38s var(--ease-spring), background 0.35s var(--ease-spring);
+      pointer-events: none;
+    }
+    .theme-opt {
+      position: relative;
+      z-index: 1;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius-pill);
+      color: var(--text-muted);
+      transition: color 0.25s ease, transform 0.3s var(--ease-bounce);
+    }
+    .theme-opt:hover { color: var(--text); }
+    .theme-opt.active { color: var(--accent); transform: scale(1.06); }
+    .theme-opt svg { width: 14px; height: 14px; }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-sm);
+      transition: all 0.25s var(--ease-spring);
+    }
+    .icon-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+    .icon-btn:active { transform: scale(0.93); }
+    .icon-btn svg { width: 16px; height: 16px; }
+    .icon-btn.spinning svg { animation: spin 0.75s linear infinite; }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.48rem;
+      padding: 0.22rem 0.72rem 0.22rem 0.24rem;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 0.82rem;
+      font-weight: 560;
+      transition: all 0.25s var(--ease-spring);
+    }
+    .user-chip:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--sage), var(--accent));
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    /* =========================================
+       4. Main Container & Hero Strip
+       ========================================= */
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 1.4rem 1.25rem 3.2rem;
+    }
+
+    .greeting-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .greeting-title {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+      font-weight: 720;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+    .greeting-sub {
+      margin: 0.25rem 0 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--sage);
+      display: inline-block;
+      box-shadow: 0 0 0 4px var(--sage-soft);
+      animation: pulseSoft 2.4s ease-in-out infinite;
+    }
+    .badge-soft {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem 0.62rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .badge-sage { background: var(--sage-soft); color: var(--sage); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-coral { background: var(--coral-soft); color: var(--coral); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.42rem;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: all 0.25s var(--ease-spring);
+      white-space: nowrap;
+    }
+    .btn svg { width: 15px; height: 15px; }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 6px 16px var(--accent-glow);
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px var(--accent-glow);
+    }
+    .btn-primary:active { transform: translateY(0) scale(0.97); }
+    .btn-ghost {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .btn-danger-ghost {
+      background: var(--coral-soft);
+      color: var(--coral);
+      border: 1px solid transparent;
+    }
+    .btn-danger-ghost:hover {
+      border-color: var(--coral);
+      transform: translateY(-1px);
+    }
+
+    /* =========================================
+       5. Visual Cards & KPI Strip
+       ========================================= */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), border-color 0.3s ease, background 0.35s var(--ease-spring);
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 680;
+      display: flex;
+      align-items: center;
+      gap: 0.48rem;
+    }
+    .card-title-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .card-title-icon svg { width: 15px; height: 15px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.95rem;
+      margin-bottom: 1.15rem;
+    }
+    .kpi-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+      padding: 1.05rem 1.15rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.2rem;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 760;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+    .kpi-foot {
+      margin-top: 0.28rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* Animated SVG Progress Ring */
+    .ring-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .ring-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .ring-track {
+      fill: none;
+      stroke: var(--surface-subtle);
+      stroke-width: 6.5;
+    }
+    .ring-fill {
+      fill: none;
+      stroke-width: 6.5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.95s var(--ease-spring), stroke 0.35s ease;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 0.76rem;
+      font-weight: 740;
+    }
+
+    /* Mini Segmented Progress Bar */
+    .seg-bar {
+      display: flex;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      overflow: hidden;
+      gap: 2px;
+      margin-top: 0.5rem;
+    }
+    .seg-bar span {
+      display: block;
+      height: 100%;
+      border-radius: var(--radius-pill);
+      transition: width 0.8s var(--ease-spring);
+    }
+
+    /* =========================================
+       6. Dashboard Asymmetric Layout & Visual Charts
+       ========================================= */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.05rem;
+      margin-bottom: 1.15rem;
+    }
+
+    /* Interactive Weekly Workload Bar Chart */
+    .bar-chart {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.5rem;
+      align-items: end;
+      height: 162px;
+      padding: 0.8rem 0.25rem 0;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.42rem;
+      height: 100%;
+      justify-content: flex-end;
+      cursor: pointer;
+    }
+    .bar-track {
+      width: 100%;
+      max-width: 34px;
+      height: 112px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: flex-end;
+      padding: 3px;
+      position: relative;
+      transition: background 0.25s ease;
+    }
+    .bar-fill {
+      width: 100%;
+      border-radius: 7px;
+      background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 68%, var(--teal)));
+      transform-origin: bottom;
+      animation: barGrow 0.7s var(--ease-spring) both;
+      transition: height 0.55s var(--ease-spring), filter 0.2s ease, transform 0.25s var(--ease-spring);
+    }
+    .bar-col:hover .bar-fill {
+      filter: brightness(1.08);
+      transform: scaleX(1.08);
+    }
+    .bar-col.today .bar-track {
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px var(--accent-glow);
+    }
+    .bar-col.today .bar-fill {
+      background: linear-gradient(180deg, var(--amber), var(--coral));
+    }
+    .bar-count {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .bar-col:hover .bar-count, .bar-col.today .bar-count {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-2px);
+    }
+    .bar-day {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .bar-col.today .bar-day { color: var(--accent); font-weight: 720; }
+
+    /* Visual Filter Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7rem;
+      margin-bottom: 0.9rem;
+    }
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .chip {
+      padding: 0.36rem 0.78rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.8rem;
+      font-weight: 580;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid transparent;
+      transition: all 0.22s var(--ease-spring);
+    }
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .search-box {
+      position: relative;
+      min-width: 210px;
+      flex: 0 1 260px;
+    }
+    .search-box svg {
+      position: absolute;
+      left: 0.72rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 0.46rem 0.78rem 0.46rem 2.2rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 0.84rem;
+      transition: all 0.25s var(--ease-spring);
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--surface);
+    }
+
+    /* Visual Assignment Cards */
+    .assignment-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 0.75rem;
+    }
+    .assignment-list.compact {
+      grid-template-columns: 1fr;
+    }
+    .task-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.62rem;
+      padding: 0.92rem 1rem 0.92rem 1.12rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.26s var(--ease-spring), box-shadow 0.26s var(--ease-spring), border-color 0.26s ease, opacity 0.25s ease;
+    }
+    .task-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--course-color, var(--accent));
+      border-radius: 0 4px 4px 0;
+      transition: width 0.25s var(--ease-spring);
+    }
+    .task-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+    .task-card:hover::before { width: 5.5px; }
+    .task-card.is-done {
+      opacity: 0.66;
+    }
+    .task-card.is-done .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .task-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      justify-content: space-between;
+    }
+    .check-circle {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: #fff;
+      transition: all 0.26s var(--ease-bounce);
+      background: transparent;
+    }
+    .check-circle:hover {
+      border-color: var(--sage);
+      transform: scale(1.1);
+    }
+    .check-circle.checked {
+      background: var(--sage);
+      border-color: var(--sage);
+      transform: scale(1.06);
+    }
+    .check-circle svg { width: 12px; height: 12px; }
+    .task-title {
+      font-weight: 640;
+      font-size: 0.92rem;
+      line-height: 1.32;
+      flex: 1;
+      transition: color 0.2s ease;
+    }
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.42rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .course-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      background: var(--course-color, var(--accent));
+    }
+    .score-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 0.1rem;
+    }
+    .score-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background: var(--course-color, var(--sage));
+      transition: width 0.7s var(--ease-spring);
+    }
+    .score-text {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    /* Visual Course Grid */
+    .course-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 0.95rem;
+    }
+    .course-card {
+      position: relative;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.15rem;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), border-color 0.25s ease;
+    }
+    .course-card::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--course-color, var(--accent)), color-mix(in srgb, var(--course-color, var(--accent)) 50%, transparent));
+    }
+    .course-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+    }
+    .course-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .course-name {
+      font-weight: 700;
+      font-size: 0.97rem;
+      line-height: 1.28;
+      margin: 0;
+    }
+    .course-code {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.16rem;
+    }
+    .course-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.72rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Course Grade Comparison Horizontal Bars */
+    .h-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 0.72rem;
+    }
+    .h-bar-row {
+      display: grid;
+      grid-template-columns: 148px 1fr 48px;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .h-bar-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 560;
+      color: var(--text-secondary);
+    }
+    .h-bar-track {
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+    .h-bar-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      transition: width 0.85s var(--ease-spring), filter 0.2s ease;
+    }
+    .h-bar-row:hover .h-bar-fill { filter: brightness(1.09); }
+    .h-bar-val {
+      text-align: right;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    /* Shimmer Skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--border) 50%, var(--surface-subtle) 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.2s ease-in-out infinite;
+      border-radius: 10px;
+    }
+
+    /* =========================================
+       7. Visual Auth / 3-Step Schoology Onboarding
+       ========================================= */
+    .auth-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.22fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .field {
+      margin-bottom: 0.85rem;
+    }
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.34rem;
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input {
+      width: 100%;
+      padding: 0.62rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 0.9rem;
+      transition: all 0.24s var(--ease-spring);
+    }
+    .input.with-icon { padding-right: 2.5rem; }
+    .input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--surface);
+    }
+    .input-eye {
+      position: absolute;
+      right: 0.5rem;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .input-eye:hover { color: var(--accent); background: var(--accent-soft); }
+    .input-eye svg { width: 15px; height: 15px; }
+
+    /* Visual Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 1.15rem;
+    }
+    .step-tab {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.62rem 0.72rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid transparent;
+      text-align: left;
+      transition: all 0.28s var(--ease-spring);
+    }
+    .step-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-glow);
+    }
+    .step-tab.done {
+      background: var(--sage-soft);
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.75rem;
+      font-weight: 740;
+      background: var(--surface);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: all 0.28s var(--ease-bounce);
+    }
+    .step-tab.active .step-num {
+      background: var(--accent);
+      color: #fff;
+      transform: scale(1.08);
+    }
+    .step-tab.done .step-num {
+      background: var(--sage);
+      color: #fff;
+    }
+    .step-meta { min-width: 0; }
+    .step-meta strong { display: block; font-size: 0.79rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .step-meta span { font-size: 0.7rem; color: var(--text-muted); }
+
+    .api-preview-card {
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px dashed var(--border-strong);
+      margin: 0.75rem 0 1rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .api-preview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.32rem 0.5rem;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-top: 0.42rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+    }
+
+    .strength-meter {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 0.42rem;
+    }
+    .strength-meter span {
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      transition: background 0.3s ease;
+    }
+
+    .form-msg {
+      min-height: 1.2em;
+      margin: 0.55rem 0 0;
+      font-size: 0.83rem;
+      font-weight: 560;
+      color: var(--coral);
+    }
+    .form-msg.ok { color: var(--sage); }
+
+    /* =========================================
+       8. Visual Modals / Drawers & Toast
+       ========================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: var(--backdrop);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      animation: fadeIn 0.22s ease both;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.35rem 1.45rem;
+      box-shadow: var(--shadow-lg);
+      animation: popIn 0.34s var(--ease-spring) both;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 720;
+    }
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .modal-close:hover {
+      background: var(--coral-soft);
+      color: var(--coral);
+      transform: rotate(90deg);
+    }
+
+    .guide-steps {
+      display: grid;
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+    .guide-step {
+      display: flex;
+      gap: 0.78rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.65rem;
+    }
+    .safety-tile {
+      padding: 0.78rem 0.9rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 0.82rem;
+    }
+    .safety-tile strong {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-bottom: 0.24rem;
+      font-size: 0.83rem;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.4rem;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.62rem 1.05rem;
+      border-radius: var(--radius-pill);
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.84rem;
+      font-weight: 580;
+      box-shadow: var(--shadow-lg);
+      animation: toastSlide 0.34s var(--ease-spring) both;
+      pointer-events: none;
+    }
+
+    /* =========================================
+       9. Responsive Breakpoints
+       ========================================= */
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dash-grid { grid-template-columns: 1fr; }
+      .auth-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .topbar-inner { flex-wrap: wrap; }
+      .nav-pills { order: 3; width: 100%; justify-content: space-between; overflow-x: auto; }
+      .brand-sub { display: none; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+      .kpi-card { padding: 0.88rem 0.92rem; }
+      .ring-wrap { width: 52px; height: 52px; }
+      .stepper { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .user-chip .user-name-label { display: none; }
+      .h-bar-row { grid-template-columns: 88px 1fr 44px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- =====================================
+       Sticky Glass Topbar
+       ===================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#view-overview" class="brand" id="brand-home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Student Academic Platform</span>
+          <span class="brand-sub">Troy School District · Schoology</span>
+        </div>
+      </a>
+
+      <!-- Segmented Navigation with Sliding Indicator -->
+      <nav class="nav-pills" id="main-nav" aria-label="主导航">
+        <div class="nav-indicator" id="nav-indicator"></div>
+        <button class="nav-btn active" data-view="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          总览
+        </button>
+        <button class="nav-btn" data-view="assignments">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          作业清单
+        </button>
+        <button class="nav-btn" data-view="courses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          课程中心
+        </button>
+        <button class="nav-btn" data-view="auth">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          登录 / 绑定
+        </button>
+      </nav>
+
+      <!-- Right Controls: Light / Dark / System + Refresh + Help + User -->
+      <div class="topbar-actions">
+        <div class="theme-switch" role="group" aria-label="外观模式切换">
+          <div class="theme-pill" id="theme-pill"></div>
+          <button class="theme-opt" data-theme-set="light" title="浅色舒适模式" aria-label="浅色模式">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <button class="theme-opt" data-theme-set="system" title="跟随系统" aria-label="跟随系统">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </button>
+          <button class="theme-opt" data-theme-set="dark" title="深色护眼模式" aria-label="深色模式">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+
+        <button class="icon-btn" id="btn-refresh" title="刷新 Schoology 数据" aria-label="刷新数据">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+
+        <button class="icon-btn" id="btn-help" title="连接指南与安全说明" aria-label="帮助与安全说明">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+
+        <button class="user-chip" id="btn-account" title="账户与连接设置">
+          <span class="avatar" id="user-avatar">AC</span>
+          <span class="user-name-label" id="user-display">Alex Chen</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- =====================================
+         VIEW 1: OVERVIEW (总览仪表盘)
+         ===================================== -->
+    <section id="view-overview" class="view-section">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" id="greeting-heading">你好，Alex 👋</h1>
+          <p class="greeting-sub">
+            <span class="live-dot"></span>
+            <span id="sync-status">演示数据已就绪 · 点击任意作业或课程卡片查看可视化详情</span>
+            <span class="badge-soft" id="due-soon-pill">2 项 48 小时内截止</span>
+          </p>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-ghost" id="btn-open-schoology-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Schoology API
+          </button>
+          <button class="btn btn-primary" id="btn-go-assignments">
+            查看全部待办
+          </button>
+        </div>
+      </div>
+
+      <!-- Visual KPI Cards with Animated SVG Rings -->
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Main Analytics Row: Weekly Workload + Course Grade Bars -->
+      <div class="dash-grid">
+        <div class="card anim-rise d3">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              近 7 天作业负荷分布
+            </h2>
+            <span class="badge-soft badge-amber">点击柱子筛选当天</span>
+          </div>
+          <div class="bar-chart" id="weekly-chart"></div>
+        </div>
+
+        <div class="card anim-rise d4">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon" style="background:var(--sage-soft);color:var(--sage);">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </span>
+              各科成绩对比
+            </h2>
+            <span class="badge-soft badge-sage num" id="avg-badge">均分 93.4%</span>
+          </div>
+          <div class="h-bars" id="course-bars"></div>
+        </div>
+      </div>
+
+      <!-- Upcoming Highlight Cards -->
+      <div class="card anim-rise d5" style="margin-bottom:1.15rem;">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon" style="background:var(--amber-soft);color:var(--amber);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            即将截止（Upcoming）
+          </h2>
+          <button class="chip" id="btn-see-all-upcoming">管理全部 →</button>
+        </div>
+        <div class="assignment-list" id="overview-upcoming" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
+      </div>
+
+      <!-- Recent 14 Days Graded Strip -->
+      <div class="card anim-rise d6">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon" style="background:var(--violet-soft);color:var(--violet);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+            </span>
+            过去 14 天动态与得分（Past 14 days）
+          </h2>
+          <span class="badge-soft badge-violet num" id="recent-count-pill">5 项记录</span>
+        </div>
+        <div class="assignment-list" id="overview-recent" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"></div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         VIEW 2: ASSIGNMENTS (视觉化作业清单)
+         ===================================== -->
+    <section id="view-assignments" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title">作业清单</h1>
+          <p class="greeting-sub">勾选圆圈可即时标记完成，点击卡片打开评分与详情弹窗。</p>
+        </div>
+        <div class="quick-actions">
+          <button class="chip active" data-layout="grid" id="layout-grid">网格视图</button>
+          <button class="chip" data-layout="compact" id="layout-compact">列表视图</button>
+        </div>
+      </div>
+
+      <div class="card anim-rise d1">
+        <div class="toolbar">
+          <div class="chip-group" id="status-filters">
+            <button class="chip active" data-filter="all">全部</button>
+            <button class="chip" data-filter="upcoming">即将截止</button>
+            <button class="chip" data-filter="soon">48小时内</button>
+            <button class="chip" data-filter="recent">近14天</button>
+            <button class="chip" data-filter="done">已完成</button>
+          </div>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" class="search-input" id="assignment-search" placeholder="搜索作业或课程…">
+          </div>
+        </div>
+
+        <div class="chip-group" id="course-filters" style="margin-bottom:1rem;"></div>
+        <div class="assignment-list" id="full-assignment-list"></div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         VIEW 3: COURSES (可视化课程中心)
+         ===================================== -->
+    <section id="view-courses" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title">课程中心</h1>
+          <p class="greeting-sub">每门课程配备实时成绩圆环、等级徽章与近期任务统计，点击展开详情。</p>
+        </div>
+        <span class="badge-soft badge-sage num" id="courses-summary-pill">6 门在修课程</span>
+      </div>
+      <div class="course-grid anim-rise d1" id="courses-grid"></div>
+    </section>
+
+    <!-- =====================================
+         VIEW 4: AUTH / ONBOARDING (可视化登录与三步绑定)
+         ===================================== -->
+    <section id="view-auth" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title">账户登录与 Schoology 绑定</h1>
+          <p class="greeting-sub">保留原项目完整 API 流程，升级为可视化的三步向导与密码强度实时反馈。</p>
+        </div>
+        <button class="btn btn-danger-ghost" id="btn-disconnect">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          断开连接 / 删除账户
+        </button>
+      </div>
+
+      <div class="auth-grid">
+        <!-- Sign In Card -->
+        <form class="card anim-rise d1" id="login-form">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              已有账号？登录
+            </h2>
+            <span class="badge-soft badge-sage">scrypt 哈希保护</span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="login-username">用户名（Username）</label>
+            <input class="input" id="login-username" placeholder="例如 alex.chen" autocomplete="username" required>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="login-password">密码（Password）</label>
+            <div class="input-wrap">
+              <input class="input with-icon" id="login-password" type="password" placeholder="输入本站登录密码" autocomplete="current-password" required>
+              <button type="button" class="input-eye" data-toggle-pw="login-password" aria-label="显示或隐藏密码">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.25rem;">
+            进入仪表盘 →
+          </button>
+          <p class="form-msg" id="login-msg"></p>
+
+          <div style="margin-top:1.1rem;padding-top:0.9rem;border-top:1px solid var(--border);font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+            <span>连续输错 5 次密码将锁定 5 分钟</span>
+            <button type="button" class="chip" id="btn-demo-signin">一键体验演示账号</button>
+          </div>
+        </form>
+
+        <!-- Visual 3-Step Schoology Onboarding Card -->
+        <form class="card anim-rise d2" id="register-form">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon" style="background:var(--violet-soft);color:var(--violet);">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </span>
+              首次使用？连接 Schoology
+            </h2>
+            <span class="badge-soft badge-violet">3 步可视化绑定</span>
+          </div>
+
+          <div class="stepper" id="onboard-stepper">
+            <button type="button" class="step-tab active" data-step="1">
+              <span class="step-num">1</span>
+              <span class="step-meta"><strong>获取密钥</strong><span>打开 API 页</span></span>
+            </button>
+            <button type="button" class="step-tab" data-step="2">
+              <span class="step-num">2</span>
+              <span class="step-meta"><strong>粘贴 Key</strong><span>Key &amp; Secret</span></span>
+            </button>
+            <button type="button" class="step-tab" data-step="3">
+              <span class="step-num">3</span>
+              <span class="step-meta"><strong>设置账号</strong><span>独立新密码</span></span>
+            </button>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="step-panel" data-step-panel="1">
+            <p style="margin:0 0 0.65rem;font-size:0.88rem;color:var(--text-secondary);">
+              前往 Schoology 个人 API 页面（如需登录，请使用学校 Microsoft 账号）：
+            </p>
+            <button type="button" class="btn btn-primary" id="open-schoology-btn" style="width:100%;">
+              打开 troyschools.schoology.com/api ↗
+            </button>
+            <div class="api-preview-card">
+              <strong>页面上需要复制的两个字段示例：</strong>
+              <div class="api-preview-row"><span>Consumer Key</span><span style="color:var(--accent);">a83f...9c21 (复制)</span></div>
+              <div class="api-preview-row"><span>Consumer Secret</span><span style="color:var(--violet);">•••••••••••• (复制)</span></div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-ghost" data-next-step="2">我已复制，下一步 →</button>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-panel hidden" data-step-panel="2">
+            <div class="field">
+              <label class="field-label" for="reg-key">Consumer Key</label>
+              <input class="input" id="reg-key" placeholder="粘贴 Schoology Consumer Key" autocomplete="off">
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-secret">Consumer Secret</label>
+              <div class="input-wrap">
+                <input class="input with-icon" id="reg-secret" type="password" placeholder="粘贴 Consumer Secret（自动隐藏）" autocomplete="off">
+                <button type="button" class="input-eye" data-toggle-pw="reg-secret" aria-label="显示或隐藏 Secret">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+              <button type="button" class="btn btn-ghost" data-next-step="1">← 上一步</button>
+              <button type="button" class="btn btn-primary" data-next-step="3">继续设置密码 →</button>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-panel hidden" data-step-panel="3">
+            <div class="field">
+              <label class="field-label" for="reg-username">设置用户名</label>
+              <input class="input" id="reg-username" placeholder="例如 alex.chen" autocomplete="username">
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-password">
+                <span>设置密码（8位以上，请勿复用学校密码）</span>
+                <span id="pw-strength-label" class="num" style="color:var(--text-muted);">未输入</span>
+              </label>
+              <div class="input-wrap">
+                <input class="input with-icon" id="reg-password" type="password" minlength="8" autocomplete="new-password" placeholder="输入独立安全密码">
+                <button type="button" class="input-eye" data-toggle-pw="reg-password" aria-label="显示或隐藏密码">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <div class="strength-meter" id="pw-strength-meter"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-password2">再次确认密码</label>
+              <input class="input" id="reg-password2" type="password" minlength="8" autocomplete="new-password" placeholder="再次输入相同密码">
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+              <button type="button" class="btn btn-ghost" data-next-step="2">← 上一步</button>
+              <button type="submit" class="btn btn-primary">完成连接并进入 →</button>
+            </div>
+          </div>
+
+          <p class="form-msg" id="reg-msg"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================
+       MODAL: Guide & Safety Notes (?)
+       ===================================== -->
+  <div class="modal-overlay hidden" id="modal-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="guide-title">连接指南与安全说明</h2>
+          <span style="font-size:0.8rem;color:var(--text-muted);">Schoology API 绑定步骤与隐私保护要点</span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-guide" aria-label="关闭弹窗">✕</button>
+      </div>
+
+      <div class="guide-steps">
+        <div class="guide-step">
+          <span class="step-num" style="background:var(--accent);color:#fff;">1</span>
+          <div><strong>打开 Schoology API 页面</strong><div style="font-size:0.82rem;color:var(--text-muted);">访问 <a href="https://troyschools.schoology.com/api" target="_blank" rel="noopener">troyschools.schoology.com/api</a> 并使用学校 Microsoft 账号登录。</div></div>
+        </div>
+        <div class="guide-step">
+          <span class="step-num" style="background:var(--teal);color:#fff;">2</span>
+          <div><strong>复制 Consumer Key &amp; Secret</strong><div style="font-size:0.82rem;color:var(--text-muted);">若页面提示申请或显示密钥，请先点击按钮，再分别复制两个值。</div></div>
+        </div>
+        <div class="guide-step">
+          <span class="step-num" style="background:var(--sage);color:#fff;">3</span>
+          <div><strong>设置本站独立账号密码</strong><div style="font-size:0.82rem;color:var(--text-muted);">粘贴密钥后创建专属用户名与密码，之后只需使用该账号登录即可。</div></div>
+        </div>
+      </div>
+
+      <div class="safety-grid">
+        <div class="safety-tile">
+          <strong style="color:var(--amber);">🔑 密钥等同于密码</strong>
+          切勿将 Consumer Key 或 Secret 截图、发到群聊或告诉他人。
+        </div>
+        <div class="safety-tile">
+          <strong style="color:var(--sage);">🛡️ 独立密码与锁定</strong>
+          不要复用学校密码。本站仅保存 scrypt 哈希，连续错 5 次锁定 5 分钟。
+        </div>
+        <div class="safety-tile">
+          <strong style="color:var(--coral);">⚠️ 早期原型说明</strong>
+          非 Troy 学区官方站点；服务器端密钥尚未加密，请仅使用信任的部署实例。
+        </div>
+        <div class="safety-tile">
+          <strong style="color:var(--accent);">🚪 公共设备提醒</strong>
+          使用完毕后请点击退出登录，或在账户页随时断开连接并删除密钥。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       MODAL: Assignment Detail
+       ===================================== -->
+  <div class="modal-overlay hidden" id="modal-detail" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modal-detail-body"></div>
+  </div>
+
+  <!-- =====================================
+       MODAL: Disconnect Confirmation (replaces prompt)
+       ===================================== -->
+  <div class="modal-overlay hidden" id="modal-disconnect" role="dialog" aria-modal="true" aria-labelledby="disc-title">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h2 id="disc-title" style="color:var(--coral);">断开 Schoology 连接</h2>
+          <span style="font-size:0.8rem;color:var(--text-muted);">此操作将删除本站保存的账号与 API 密钥</span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-disconnect" aria-label="关闭弹窗">✕</button>
+      </div>
+      <form id="disconnect-form">
+        <div class="field">
+          <label class="field-label" for="disc-password">请输入密码确认删除</label>
+          <input class="input" id="disc-password" type="password" placeholder="输入当前账户密码" required>
+        </div>
+        <p class="form-msg" id="disc-msg"></p>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-disconnect">取消</button>
+          <button type="submit" class="btn btn-danger-ghost" style="background:var(--coral);color:#fff;">确认断开并删除</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       State & Realistic Troy School District Sample Data
+       ========================================= */
+    const SCHOOLOGY_API_PAGE = 'https://troyschools.schoology.com/api';
+    const dayMs = 86400000;
+    const hourMs = 3600000;
+    const now = Date.now();
+
+    const state = {
+      view: 'overview',
+      themeMode: 'light', // 'light' | 'system' | 'dark'
+      layout: 'grid',     // 'grid' | 'compact'
+      statusFilter: 'all',
+      courseFilter: 'all',
+      search: '',
+      onboardStep: 1,
+      user: { name: 'Alex Chen', initials: 'AC', username: 'alex.chen' },
+      courses: [
+        { id: 'c1', code: 'MATH-AP-201', title: 'AP Calculus BC', teacher: 'Mr. Harrison', room: 'B-214', period: 'Period 1', grade: 95.6, letter: 'A', color: '#3b67b0', trend: [91, 93, 94, 96, 95.6] },
+        { id: 'c2', code: 'CS-AP-304', title: 'AP Computer Science A', teacher: 'Ms. Rivera', room: 'Lab-108', period: 'Period 2', grade: 98.2, letter: 'A', color: '#2b8a67', trend: [95, 96, 97.5, 98, 98.2] },
+        { id: 'c3', code: 'PHYS-AP-210', title: 'AP Physics 1', teacher: 'Dr. Patel', room: 'S-302', period: 'Period 3', grade: 89.4, letter: 'B+', color: '#c2781a', trend: [84, 86, 88, 87.5, 89.4] },
+        { id: 'c4', code: 'ENG-11H-105', title: 'Honors American Literature', teacher: 'Mrs. Thompson', room: 'A-119', period: 'Period 4', grade: 92.8, letter: 'A-', color: '#6c60b5', trend: [89, 90, 91.5, 92, 92.8] },
+        { id: 'c5', code: 'HIST-AP-112', title: 'AP U.S. History', teacher: 'Mr. Morales', room: 'A-206', period: 'Period 5', grade: 91.5, letter: 'A-', color: '#2a8599', trend: [88, 90, 89, 91, 91.5] },
+        { id: 'c6', code: 'CHEM-H-208', title: 'Honors Chemistry', teacher: 'Ms. Lin', room: 'S-205', period: 'Period 6', grade: 93.1, letter: 'A', color: '#c45141', trend: [90, 91, 92, 92.4, 93.1] }
+      ],
+      assignments: [
+        { id: 'a1', courseId: 'c1', title: 'Problem Set 14: Taylor Series Convergence', due: now + 5 * hourMs, grade: null, maxPoints: 30, done: false, type: 'Homework', desc: 'Complete exercises 1–12 focusing on ratio test and Lagrange error bound. Show all convergence steps.' },
+        { id: 'a2', courseId: 'c3', title: 'Lab Report: Rotational Inertia Analysis', due: now + 26 * hourMs, grade: null, maxPoints: 50, done: false, type: 'Lab Report', desc: 'Include velocity-time graphs, percent error calculation, and free-body diagrams.' },
+        { id: 'a3', courseId: 'c4', title: 'The Great Gatsby Analytical Essay Draft', due: now + 2.2 * dayMs, grade: null, maxPoints: 100, done: false, type: 'Essay', desc: '1,200–1,500 words examining color symbolism across Chapters 5–7 with MLA citations.' },
+        { id: 'a4', courseId: 'c2', title: 'Binary Search Tree Traversal Project', due: now + 3.4 * dayMs, grade: null, maxPoints: 60, done: false, type: 'Project', desc: 'Implement inorder, preorder, and level-order traversal with JUnit test coverage.' },
+        { id: 'a5', courseId: 'c5', title: 'DBQ Practice: New Deal Policies', due: now + 4.8 * dayMs, grade: null, maxPoints: 40, done: false, type: 'Writing', desc: 'Analyze all 7 primary source documents and construct a thesis with contextualization.' },
+        { id: 'a6', courseId: 'c6', title: 'Equilibrium ICE Table Quiz Prep', due: now + 5.6 * dayMs, grade: null, maxPoints: 20, done: false, type: 'Quiz Prep', desc: 'Review Kc/Kp conversions and Le Chatelier shift predictions.' },
+        { id: 'a7', courseId: 'c2', title: 'Recursion Tracing Worksheet #6', due: now - 1.5 * dayMs, grade: 29, maxPoints: 30, done: true, type: 'Homework', desc: 'Recursive call-stack diagrams and memoization complexity analysis.' },
+        { id: 'a8', courseId: 'c1', title: 'Polar Curves & Area Quiz', due: now - 3.2 * dayMs, grade: 47, maxPoints: 50, done: true, type: 'Quiz', desc: 'Covered r = a + b cos(θ) intersections and arc length integral.' },
+        { id: 'a9', courseId: 'c6', title: 'Calorimetry Virtual Lab Summary', due: now - 5.1 * dayMs, grade: 38, maxPoints: 40, done: true, type: 'Lab', desc: 'Specific heat capacity determination across three unknown metal samples.' },
+        { id: 'a10', courseId: 'c3', title: 'Angular Momentum Exit Ticket', due: now - 6.8 * dayMs, grade: 18, maxPoints: 20, done: true, type: 'Quiz', desc: 'Conservation of angular momentum on rotating platforms.' },
+        { id: 'a11', courseId: 'c4', title: 'Close Reading Seminar Notes (Ch. 4)', due: now - 9.4 * dayMs, grade: 24, maxPoints: 25, done: true, type: 'Seminar', desc: 'Annotated passages with three discussion questions.' }
+      ]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const getCourse = (id) => state.courses.find(c => c.id === id) || state.courses[0];
+
+    /* =========================================
+       Theme Switcher (Light / System / Dark)
+       ========================================= */
+    function resolveEffectiveTheme(mode) {
+      if (mode === 'system') {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      return mode;
+    }
+
+    function applyTheme(mode, silent = false) {
+      state.themeMode = mode;
+      const effective = resolveEffectiveTheme(mode);
+      document.documentElement.setAttribute('data-theme', effective);
+      try { localStorage.setItem('sap_theme_mode', mode); } catch {}
+
+      const opts = [...document.querySelectorAll('.theme-opt')];
+      opts.forEach((btn, idx) => {
+        const isActive = btn.dataset.themeSet === mode;
+        btn.classList.toggle('active', isActive);
+        if (isActive) {
+          $('theme-pill').style.transform = `translateX(${idx * 30}px)`;
+        }
+      });
+
+      if (!silent) {
+        const label = mode === 'light' ? '已切换至浅色舒适模式' : mode === 'dark' ? '已切换至深色护眼模式' : '已设为跟随系统外观';
+        showToast(label);
+      }
+    }
+
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (state.themeMode === 'system') applyTheme('system', true);
+      });
+    }
+
+    /* =========================================
+       Sliding Nav Indicator & View Routing
+       ========================================= */
+    function moveNavIndicator() {
+      const activeBtn = document.querySelector('#main-nav .nav-btn.active');
+      const ind = $('nav-indicator');
+      if (!activeBtn || !ind) return;
+      ind.style.width = activeBtn.offsetWidth + 'px';
+      ind.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
+    }
+
+    function switchView(view) {
+      state.view = view;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const target = $(`view-${view}`);
+      if (target) {
+        target.classList.remove('hidden');
+        // re-trigger gentle entrance animation
+        target.querySelectorAll('.anim-rise').forEach(el => {
+          el.style.animation = 'none';
+          void el.offsetHeight;
+          el.style.animation = '';
+        });
+      }
+      document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === view);
+      });
+      requestAnimationFrame(moveNavIndicator);
+      renderAll();
+    }
+
+    /* =========================================
+       SVG Ring Helper & Date Formatting
+       ========================================= */
+    function makeRingSVG(pct, color, label) {
+      const r = 24;
+      const c = 2 * Math.PI * r;
+      const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+      return `
+        <div class="ring-wrap">
+          <svg viewBox="0 0 60 60" aria-hidden="true">
+            <circle class="ring-track" cx="30" cy="30" r="${r}"/>
+            <circle class="ring-fill" cx="30" cy="30" r="${r}" stroke="${color}"
+              stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
+          </svg>
+          <span class="ring-center num" style="color:${color};">${label}</span>
+        </div>`;
+    }
+
+    function relTime(ts) {
+      const diff = ts - Date.now();
+      const absH = Math.round(Math.abs(diff) / hourMs);
+      if (diff >= 0) {
+        if (absH < 1) return { text: '1小时内截止', cls: 'badge-coral' };
+        if (absH < 24) return { text: `${absH} 小时后截止`, cls: 'badge-coral' };
+        const d = Math.floor(absH / 24);
+        if (d === 1) return { text: '明天截止', cls: 'badge-amber' };
+        return { text: `${d} 天后截止`, cls: 'badge-soft' };
+      } else {
+        const d = Math.max(1, Math.floor(absH / 24));
+        return { text: `${d} 天前已截止`, cls: 'badge-sage' };
+      }
+    }
+
+    function fmtDue(ts) {
+      return new Date(ts).toLocaleString('zh-CN', { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    /* =========================================
+       Render KPIs, Charts, Tasks & Courses
+       ========================================= */
+    function renderKPIs() {
+      const avg = state.courses.reduce((s, c) => s + c.grade, 0) / state.courses.length;
+      const upcoming = state.assignments.filter(a => a.due >= Date.now() && !a.done);
+      const dueSoon = upcoming.filter(a => a.due - Date.now() <= 48 * hourMs);
+      const graded = state.assignments.filter(a => a.grade != null);
+      const totalDone = state.assignments.filter(a => a.done).length;
+      const donePct = Math.round((totalDone / state.assignments.length) * 100);
+      const nextTask = [...upcoming].sort((a, b) => a.due - b.due)[0];
+
+      $('due-soon-pill').textContent = `${dueSoon.length} 项 48 小时内截止`;
+      $('due-soon-pill').className = `badge-soft ${dueSoon.length > 0 ? 'badge-coral' : 'badge-sage'}`;
+      $('avg-badge').textContent = `均分 ${avg.toFixed(1)}%`;
+
+      const soonW = upcoming.length ? (dueSoon.length / upcoming.length) * 100 : 0;
+      const laterW = upcoming.length ? 100 - soonW : 0;
+
+      $('kpi-grid').innerHTML = `
+        <div class="card card-hover kpi-card anim-rise d1">
+          <div>
+            <div class="kpi-label">学期综合均分</div>
+            <div class="kpi-value num">${avg.toFixed(1)}%</div>
+            <div class="kpi-foot">${state.courses.length} 门课程加权估算</div>
+          </div>
+          ${makeRingSVG(avg, 'var(--sage)', avg >= 93 ? 'A' : avg >= 90 ? 'A-' : 'B+')}
+        </div>
+
+        <div class="card card-hover kpi-card anim-rise d2">
+          <div style="width:100%;">
+            <div class="kpi-label">待完成任务</div>
+            <div class="kpi-value num">${upcoming.length}</div>
+            <div class="kpi-foot">含 ${dueSoon.length} 项 48 小时内加急</div>
+            <div class="seg-bar">
+              <span style="width:${soonW}%;background:var(--coral);"></span>
+              <span style="width:${laterW}%;background:var(--accent);"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-hover kpi-card anim-rise d3">
+          <div>
+            <div class="kpi-label">作业完成度</div>
+            <div class="kpi-value num">${totalDone}/${state.assignments.length}</div>
+            <div class="kpi-foot">已出分 ${graded.length} 项</div>
+          </div>
+          ${makeRingSVG(donePct, 'var(--accent)', `${donePct}%`)}
+        </div>
+
+        <div class="card card-hover kpi-card anim-rise d4" style="cursor:pointer;" id="kpi-next-card">
+          <div style="min-width:0;">
+            <div class="kpi-label">最近一项截止</div>
+            <div style="font-weight:700;font-size:0.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${nextTask ? nextTask.title : '全部待办已完成 🎉'}
+            </div>
+            <div class="kpi-foot">
+              ${nextTask ? `<span class="badge-soft ${relTime(nextTask.due).cls}">${relTime(nextTask.due).text}</span>` : '保持好节奏'}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const nextCard = $('kpi-next-card');
+      if (nextCard && nextTask) {
+        nextCard.addEventListener('click', () => openAssignmentModal(nextTask.id));
+      }
+    }
+
+    function renderCharts() {
+      // Weekly workload 7-day bars
+      const days = ['今天', '明天', '+2天', '+3天', '+4天', '+5天', '+6天'];
+      const counts = days.map((_, i) => {
+        const start = Date.now() + i * dayMs;
+        const end = start + dayMs;
+        return state.assignments.filter(a => a.due >= start - (i === 0 ? 12 * hourMs : 0) && a.due < end).length;
+      });
+      // Give a balanced visual baseline if all fall far away
+      const maxC = Math.max(2, ...counts);
+
+      $('weekly-chart').innerHTML = days.map((d, i) => {
+        const c = counts[i];
+        const hPct = c === 0 ? 10 : Math.max(22, Math.round((c / maxC) * 100));
+        return `
+          <div class="bar-col ${i === 0 ? 'today' : ''}" data-day-idx="${i}" title="${d}：${c} 项截止">
+            <div class="bar-track">
+              <span class="bar-count num">${c}</span>
+              <div class="bar-fill" style="height:${hPct}%;animation-delay:${i * 0.05}s;"></div>
+            </div>
+            <span class="bar-day">${d}</span>
+          </div>`;
+      }).join('');
+
+      document.querySelectorAll('#weekly-chart .bar-col').forEach(col => {
+        col.addEventListener('click', () => {
+          state.statusFilter = col.dataset.dayIdx <= 1 ? 'soon' : 'upcoming';
+          switchView('assignments');
+          showToast(`已切换至「${col.title.split('：')[0]}」相关待办视图`);
+        });
+      });
+
+      // Horizontal course grade bars
+      $('course-bars').innerHTML = [...state.courses].sort((a, b) => b.grade - a.grade).map(c => `
+        <div class="h-bar-row" data-course-id="${c.id}">
+          <span class="h-bar-label">${c.title.replace('AP ', '').replace('Honors ', '')}</span>
+          <div class="h-bar-track">
+            <div class="h-bar-fill" style="width:${c.grade}%;background:${c.color};"></div>
+          </div>
+          <span class="h-bar-val num" style="color:${c.color};">${c.grade.toFixed(1)}%</span>
+        </div>`).join('');
+
+      document.querySelectorAll('#course-bars .h-bar-row').forEach(row => {
+        row.addEventListener('click', () => openCourseModal(row.dataset.courseId));
+      });
+    }
+
+    function taskCardHTML(a) {
+      const c = getCourse(a.courseId);
+      const r = relTime(a.due);
+      const pct = a.grade != null && a.maxPoints ? Math.round((a.grade / a.maxPoints) * 100) : null;
+      return `
+        <article class="task-card ${a.done ? 'is-done' : ''}" style="--course-color:${c.color};" data-task-id="${a.id}">
+          <div class="task-top">
+            <button type="button" class="check-circle ${a.done ? 'checked' : ''}" data-toggle-done="${a.id}" aria-label="切换完成状态">
+              ${a.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </button>
+            <div class="task-title">${a.title}</div>
+            ${a.grade != null ? `<span class="badge-soft badge-sage num">${a.grade}/${a.maxPoints}</span>` : `<span class="badge-soft ${r.cls}">${r.text}</span>`}
+          </div>
+          <div class="task-meta">
+            <span><span class="course-dot"></span> ${c.title}</span>
+            <span>·</span>
+            <span>${a.type}</span>
+            <span>·</span>
+            <span class="num">${fmtDue(a.due)}</span>
+          </div>
+          ${pct != null ? `
+            <div class="score-bar-wrap">
+              <div class="score-bar"><div class="score-bar-fill" style="width:${pct}%;"></div></div>
+              <span class="score-text num">${pct}%</span>
+            </div>` : ''}
+        </article>`;
+    }
+
+    function bindTaskEvents(container) {
+      container.querySelectorAll('[data-toggle-done]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const a = state.assignments.find(x => x.id === btn.dataset.toggleDone);
+          if (!a) return;
+          a.done = !a.done;
+          showToast(a.done ? `已完成「${a.title.slice(0, 14)}…」` : '已恢复为待完成');
+          renderAll();
+        });
+      });
+      container.querySelectorAll('.task-card').forEach(card => {
+        card.addEventListener('click', () => openAssignmentModal(card.dataset.taskId));
+      });
+    }
+
+    function renderOverviewLists() {
+      const up = state.assignments.filter(a => a.due >= Date.now()).sort((a, b) => a.due - b.due).slice(0, 4);
+      const rec = state.assignments.filter(a => a.due < Date.now()).sort((a, b) => b.due - a.due).slice(0, 4);
+      $('recent-count-pill').textContent = `${state.assignments.filter(a => a.due < Date.now()).length} 项记录`;
+      $('overview-upcoming').innerHTML = up.map(taskCardHTML).join('');
+      $('overview-recent').innerHTML = rec.map(taskCardHTML).join('');
+      bindTaskEvents($('overview-upcoming'));
+      bindTaskEvents($('overview-recent'));
+    }
+
+    function renderFullAssignments() {
+      // Course filter chips
+      const cf = $('course-filters');
+      cf.innerHTML = `<button class="chip ${state.courseFilter === 'all' ? 'active' : ''}" data-cfilter="all">全部课程</button>` +
+        state.courses.map(c => `<button class="chip ${state.courseFilter === c.id ? 'active' : ''}" data-cfilter="${c.id}"><span class="course-dot" style="background:${c.color};margin-right:4px;"></span>${c.title.replace('AP ', '').replace('Honors ', '')}</button>`).join('');
+      cf.querySelectorAll('[data-cfilter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.courseFilter = btn.dataset.cfilter;
+          renderFullAssignments();
+        });
+      });
+
+      // Status chips sync
+      document.querySelectorAll('#status-filters .chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === state.statusFilter);
+      });
+
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.assignments.filter(a => {
+        const c = getCourse(a.courseId);
+        if (state.courseFilter !== 'all' && a.courseId !== state.courseFilter) return false;
+        if (state.statusFilter === 'upcoming' && a.due < Date.now()) return false;
+        if (state.statusFilter === 'soon' && !(a.due >= Date.now() && a.due - Date.now() <= 48 * hourMs)) return false;
+        if (state.statusFilter === 'recent' && a.due >= Date.now()) return false;
+        if (state.statusFilter === 'done' && !a.done) return false;
+        if (q && !(`${a.title} ${c.title} ${a.type}`.toLowerCase().includes(q))) return false;
+        return true;
+      }).sort((a, b) => a.due - b.due);
+
+      const list = $('full-assignment-list');
+      list.className = `assignment-list ${state.layout === 'compact' ? 'compact' : ''}`;
+      list.innerHTML = filtered.length
+        ? filtered.map(taskCardHTML).join('')
+        : `<div style="grid-column:1/-1;text-align:center;padding:2.2rem;color:var(--text-muted);">没有符合当前筛选条件的作业 ✨</div>`;
+      bindTaskEvents(list);
+    }
+
+    function renderCourses() {
+      $('courses-summary-pill').textContent = `${state.courses.length} 门在修课程`;
+      $('courses-grid').innerHTML = state.courses.map((c, idx) => {
+        const pendingCount = state.assignments.filter(a => a.courseId === c.id && a.due >= Date.now() && !a.done).length;
+        return `
+          <article class="course-card anim-rise" style="--course-color:${c.color};animation-delay:${idx * 0.05}s;" data-course-card="${c.id}">
+            <div class="course-head">
+              <div>
+                <h3 class="course-name">${c.title}</h3>
+                <div class="course-code">${c.code} · ${c.period}</div>
+              </div>
+              ${makeRingSVG(c.grade, c.color, c.letter)}
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
+              <span class="num" style="font-size:1.35rem;font-weight:760;color:${c.color};">${c.grade.toFixed(1)}%</span>
+              <span class="badge-soft" style="background:color-mix(in srgb, ${c.color} 12%, transparent);color:${c.color};">${pendingCount} 项待办</span>
+            </div>
+            <div class="course-foot">
+              <span>${c.teacher}</span>
+              <span>教室 ${c.room}</span>
+            </div>
+          </article>`;
+      }).join('');
+
+      document.querySelectorAll('[data-course-card]').forEach(card => {
+        card.addEventListener('click', () => openCourseModal(card.dataset.courseCard));
+      });
+    }
+
+    function renderAll() {
+      $('greeting-heading').textContent = `你好，${state.user.name.split(' ')[0]} 👋`;
+      $('user-display').textContent = state.user.name;
+      $('user-avatar').textContent = state.user.initials;
+      renderKPIs();
+      renderCharts();
+      renderOverviewLists();
+      renderFullAssignments();
+      renderCourses();
+    }
+
+    /* =========================================
+       Visual Detail Modals (Assignment & Course)
+       ========================================= */
+    function openModal(id) { $(id).classList.remove('hidden'); }
+    function closeModal(id) { $(id).classList.add('hidden'); }
+
+    function openAssignmentModal(taskId) {
+      const a = state.assignments.find(x => x.id === taskId);
+      if (!a) return;
+      const c = getCourse(a.courseId);
+      const r = relTime(a.due);
+      const pct = a.grade != null && a.maxPoints ? Math.round((a.grade / a.maxPoints) * 100) : null;
+
+      $('modal-detail-body').innerHTML = `
+        <div class="modal-head">
+          <div>
+            <span class="badge-soft" style="background:color-mix(in srgb, ${c.color} 14%, transparent);color:${c.color};margin-bottom:0.45rem;">${c.title} · ${a.type}</span>
+            <h2>${a.title}</h2>
+          </div>
+          <button class="modal-close" id="detail-close-x" aria-label="关闭">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;padding:0.85rem 1rem;border-radius:var(--radius-md);background:var(--surface-elevated);border:1px solid var(--border);margin-bottom:1rem;">
+          ${pct != null ? makeRingSVG(pct, c.color, `${pct}%`) : makeRingSVG(a.done ? 100 : 35, a.done ? 'var(--sage)' : c.color, a.done ? '完成' : '待交')}
+          <div>
+            <div style="font-weight:700;font-size:0.95rem;">
+              ${a.grade != null ? `得分：${a.grade} / ${a.maxPoints} 分` : `满分：${a.maxPoints} 分（尚未评分）`}
+            </div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.2rem;">
+              截止：${fmtDue(a.due)} · <span class="badge-soft ${r.cls}">${r.text}</span>
+            </div>
+          </div>
+        </div>
+        <p style="font-size:0.9rem;color:var(--text-secondary);margin:0 0 1.2rem;line-height:1.6;">${a.desc}</p>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <button class="btn ${a.done ? 'btn-ghost' : 'btn-primary'}" id="detail-toggle-done">
+            ${a.done ? '标记为未完成' : '✓ 标记为已完成'}
+          </button>
+          <a href="${SCHOOLOGY_API_PAGE}" target="_blank" rel="noopener" class="btn btn-ghost">在 Schoology 打开 ↗</a>
+        </div>`;
+      openModal('modal-detail');
+      $('detail-close-x').onclick = () => closeModal('modal-detail');
+      $('detail-toggle-done').onclick = () => {
+        a.done = !a.done;
+        renderAll();
+        openAssignmentModal(a.id);
+        showToast(a.done ? '已标记为完成' : '已恢复为待办');
+      };
+    }
+
+    function openCourseModal(courseId) {
+      const c = getCourse(courseId);
+      const items = state.assignments.filter(a => a.courseId === courseId);
+      // Simple SVG sparkline for grade trend
+      const pts = c.trend.map((v, i) => {
+        const x = 16 + i * 72;
+        const y = 78 - ((v - 78) / 22) * 58;
+        return `${x},${Math.max(12, Math.min(72, y))}`;
+      }).join(' ');
+
+      $('modal-detail-body').innerHTML = `
+        <div class="modal-head">
+          <div>
+            <span class="badge-soft" style="background:color-mix(in srgb, ${c.color} 14%, transparent);color:${c.color};margin-bottom:0.4rem;">${c.code} · ${c.period}</span>
+            <h2>${c.title}</h2>
+            <span style="font-size:0.82rem;color:var(--text-muted);">${c.teacher} · 教室 ${c.room}</span>
+          </div>
+          <button class="modal-close" id="detail-close-x" aria-label="关闭">✕</button>
+        </div>
+        <div style="padding:0.9rem 1rem;border-radius:var(--radius-md);background:var(--surface-elevated);border:1px solid var(--border);margin-bottom:1rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <span style="font-size:0.82rem;font-weight:600;color:var(--text-muted);">近期成绩走势（Sparkline）</span>
+            <strong class="num" style="color:${c.color};font-size:1.05rem;">${c.grade.toFixed(1)}% (${c.letter})</strong>
+          </div>
+          <svg viewBox="0 0 320 84" style="width:100%;height:84px;overflow:visible;">
+            <polyline fill="none" stroke="${c.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+            ${c.trend.map((v, i) => {
+              const x = 16 + i * 72;
+              const y = Math.max(12, Math.min(72, 78 - ((v - 78) / 22) * 58));
+              return `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--surface)" stroke="${c.color}" stroke-width="2.5"/>`;
+            }).join('')}
+          </svg>
+        </div>
+        <div style="font-size:0.84rem;font-weight:660;margin-bottom:0.55rem;">关联作业（${items.length} 项）</div>
+        <div style="display:grid;gap:0.5rem;">
+          ${items.map(a => `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:0.58rem 0.78rem;border-radius:var(--radius-sm);background:var(--surface-elevated);border:1px solid var(--border);font-size:0.84rem;">
+              <span style="font-weight:580;">${a.title}</span>
+              <span class="badge-soft ${a.grade != null ? 'badge-sage' : relTime(a.due).cls} num">${a.grade != null ? `${a.grade}/${a.maxPoints}` : relTime(a.due).text}</span>
+            </div>`).join('')}
+        </div>`;
+      openModal('modal-detail');
+      $('detail-close-x').onclick = () => closeModal('modal-detail');
+    }
+
+    /* =========================================
+       Toast Feedback
+       ========================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translate(-50%, 10px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2200);
+    }
+
+    /* =========================================
+       Onboarding Stepper & Password Strength
+       ========================================= */
+    function setOnboardStep(step) {
+      state.onboardStep = step;
+      document.querySelectorAll('#onboard-stepper .step-tab').forEach(btn => {
+        const s = Number(btn.dataset.step);
+        btn.classList.toggle('active', s === step);
+        btn.classList.toggle('done', s < step);
+      });
+      document.querySelectorAll('.step-panel').forEach(p => {
+        p.classList.toggle('hidden', Number(p.dataset.stepPanel) !== step);
+      });
+    }
+
+    function updatePasswordStrength(pw) {
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+      if (/\d/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+      const colors = ['var(--coral)', 'var(--amber)', 'var(--accent)', 'var(--sage)'];
+      const labels = ['未输入', '较弱', '一般', '良好', '很强'];
+      $('pw-strength-label').textContent = pw ? labels[score] : labels[0];
+      $('pw-strength-label').style.color = pw ? colors[Math.max(0, score - 1)] : 'var(--text-muted)';
+      [...$('pw-strength-meter').children].forEach((bar, i) => {
+        bar.style.background = i < score ? colors[Math.max(0, score - 1)] : 'var(--surface-subtle)';
+      });
+    }
+
+    /* =========================================
+       Wire Up All Events
+       ========================================= */
+    function init() {
+      // Restore saved theme
+      let savedTheme = 'light';
+      try { savedTheme = localStorage.getItem('sap_theme_mode') || 'light'; } catch {}
+      applyTheme(savedTheme, true);
+
+      document.querySelectorAll('.theme-opt').forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
+      });
+
+      // Nav tabs
+      document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+      $('brand-home').addEventListener('click', (e) => { e.preventDefault(); switchView('overview'); });
+      $('btn-go-assignments').addEventListener('click', () => switchView('assignments'));
+      $('btn-see-all-upcoming').addEventListener('click', () => { state.statusFilter = 'upcoming'; switchView('assignments'); });
+      $('btn-account').addEventListener('click', () => switchView('auth'));
+      $('btn-open-schoology-top').addEventListener('click', () => window.open(SCHOOLOGY_API_PAGE, '_blank', 'noopener'));
+      $('open-schoology-btn').addEventListener('click', () => {
+        window.open(SCHOOLOGY_API_PAGE, '_blank', 'noopener');
+        setOnboardStep(2);
+      });
+
+      // Refresh animation
+      $('btn-refresh').addEventListener('click', () => {
+        const btn = $('btn-refresh');
+        btn.classList.add('spinning');
+        $('sync-status').textContent = '正在同步最新 Schoology 演示数据…';
+        setTimeout(() => {
+          btn.classList.remove('spinning');
+          $('sync-status').textContent = `刚刚已更新 · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+          renderAll();
+          showToast('数据已刷新 ✨');
+        }, 720);
+      });
+
+      // Help & Disconnect modals
+      $('btn-help').addEventListener('click', () => openModal('modal-guide'));
+      $('btn-disconnect').addEventListener('click', () => { $('disc-msg').textContent = ''; openModal('modal-disconnect'); });
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+      document.querySelectorAll('.modal-overlay').forEach(ov => {
+        ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.add('hidden'); });
+      });
+
+      // Assignment filters & layout
+      document.querySelectorAll('#status-filters .chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.statusFilter = btn.dataset.filter;
+          renderFullAssignments();
+        });
+      });
+      $('assignment-search').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderFullAssignments();
+      });
+      $('layout-grid').addEventListener('click', () => {
+        state.layout = 'grid';
+        $('layout-grid').classList.add('active');
+        $('layout-compact').classList.remove('active');
+        renderFullAssignments();
+      });
+      $('layout-compact').addEventListener('click', () => {
+        state.layout = 'compact';
+        $('layout-compact').classList.add('active');
+        $('layout-grid').classList.remove('active');
+        renderFullAssignments();
+      });
+
+      // Password eye toggles
+      document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const inp = $(btn.dataset.togglePw);
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+      });
+
+      // Stepper buttons
+      document.querySelectorAll('#onboard-stepper .step-tab').forEach(btn => {
+        btn.addEventListener('click', () => setOnboardStep(Number(btn.dataset.step)));
+      });
+      document.querySelectorAll('[data-next-step]').forEach(btn => {
+        btn.addEventListener('click', () => setOnboardStep(Number(btn.dataset.nextStep)));
+      });
+      $('reg-password').addEventListener('input', (e) => updatePasswordStrength(e.target.value));
+
+      // Forms (safe demo mode inside preview)
+      $('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const u = $('login-username').value.trim();
+        if (!u) return;
+        state.user = { name: u, username: u, initials: u.slice(0, 2).toUpperCase() };
+        $('login-msg').className = 'form-msg ok';
+        $('login-msg').textContent = '演示登录成功，正在进入仪表盘…';
+        setTimeout(() => { $('login-msg').textContent = ''; switchView('overview'); showToast(`欢迎回来，${u}`); }, 450);
+      });
+      $('btn-demo-signin').addEventListener('click', () => {
+        $('login-username').value = 'Alex Chen';
+        $('login-password').value = 'demo12345';
+        showToast('已填入演示账号，点击「进入仪表盘」体验');
+      });
+      $('register-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const p1 = $('reg-password').value;
+        const p2 = $('reg-password2').value;
+        const u = $('reg-username').value.trim() || 'New Student';
+        if (p1.length < 8) {
+          $('reg-msg').className = 'form-msg';
+          $('reg-msg').textContent = '请先设置至少 8 位密码。';
+          return;
+        }
+        if (p1 !== p2) {
+          $('reg-msg').className = 'form-msg';
+          $('reg-msg').textContent = '两次输入的密码不一致。';
+          return;
+        }
+        state.user = { name: u, username: u, initials: u.slice(0, 2).toUpperCase() };
+        $('reg-msg').className = 'form-msg ok';
+        $('reg-msg').textContent = '演示绑定成功！正在载入您的课程视图…';
+        setTimeout(() => { $('reg-msg').textContent = ''; switchView('overview'); showToast('Schoology 绑定演示完成 ✨'); }, 550);
+      });
+      $('disconnect-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        $('disc-password').value = '';
+        closeModal('modal-disconnect');
+        showToast('演示模式：已模拟断开连接并清理本地密钥');
+      });
+
+      // Keyboard Escape closes modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.modal-overlay').forEach(ov => ov.classList.add('hidden'));
+        }
+      });
+
+      window.addEventListener('resize', moveNavIndicator);
+      renderAll();
+      requestAnimationFrame(moveNavIndicator);
+    }
+
+    init();
+  </script>
+</body>
+</html>
