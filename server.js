@@ -8,6 +8,7 @@
 //   POST   /api/me/submit   {sectionId, assignmentId, fileIds | text}  turn in homework
 //   DELETE /api/me          {password} (Bearer token)  forget the account and its Schoology key
 // Everything else is served from ./docs (main.html is the page).
+import { ownerKey, workspace, WorkspaceError } from './lib/workspace.js';
 import { buildSummary } from './lib/summary.js';
 import { submitOnce, hasSubmission } from './lib/submission.js';
 import { pathToFileURL } from 'node:url';
@@ -293,6 +294,14 @@ async function api(req, res, url) {
   const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
   if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
 
+  const owner = ownerKey(username, viaSchoology ? username : record.uid);
+  if (route === 'GET /api/me/workspace') return send(res, 200, workspace().read(owner));
+  if (route === 'POST /api/me/workspace') {
+    const body = await readJson(req, 1_000_000);
+    if (!active()) return signedOut();
+    return send(res, 200, workspace().write(owner, body));
+  }
+
   // Summary. /api/me/summary answers once; /api/me/summary/stream sends one JSON line per stage
   // (grades first, then each course's assignments, then the finished summary) so the page can
   // show each part as soon as it arrives.
@@ -525,6 +534,7 @@ async function api(req, res, url) {
     if (limited(username + ':delete', 5)) return send(res,429,{error:'Try again later'});
     if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
     endAllSessions(username);
+    workspace().erase(owner);
     deleteUser(username);
     verified.delete(username);
     removeKeys(username);
@@ -572,6 +582,7 @@ export async function handle(req, res) {
     }
     await api(req, res, url);
   } catch (e) {
+    if (e instanceof WorkspaceError) return send(res, e.status, { code:e.message, error:'Workspace change rejected' });
     const badInput = e instanceof URIError;
     const status = badInput ? 400 : e instanceof SchoologyError
       ? ([401,403].includes(e.status) ? 502 : e.status)

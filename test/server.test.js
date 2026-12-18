@@ -365,3 +365,16 @@ test('cached summaries and verified revisions stay with their owner', async t =>
   assert.equal(mine.user.uid, 9);
   assert.equal(mine.assignments[0].submission, 'confirmed');
 });
+
+test('workspace follows the signed-in student across devices and logout without calling Schoology',async()=>{
+  const url='/api/me/workspace';
+  const second=auth.newSession('fixture-'+caseNumber,creds);
+  assert.equal((await call('GET',url,null,'invalid')).status,401);
+  const body={op:'create',kind:'assignment',version:0,fields:{title:'Revision'}};
+  assert.equal((await call('POST',url,body)).status,200);
+  await call('POST','/api/logout');
+  assert.equal((await call('GET',url)).status,401);
+  assert.equal((await call('GET',url,null,second)).data.items[0].fields.title,'Revision');
+  assert.equal((await call('POST',url,body,second)).status,409);
+  assert.equal(posts,0);
+});

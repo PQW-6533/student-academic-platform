@@ -9,13 +9,14 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 - Keep official snapshots separate from sparse personal changes. Use scoped string identifiers, derive calendar deadlines from assignments, preserve date-only values and reject ambiguous wall times.
 
 ## Checkpoints
+- Added GET and POST /api/me/workspace, owner-scoped revisions, validated SQLite schema v1, deletion guards and account cleanup. Use maintained Node 22.13+ or 24.
 
 - Inspected main, storage, routes, dashboard, test suite and CI. No changes on main since branch creation.
 
 ## Resume
 
-Start with `git status -sb` and `git log -5 --oneline`. Next implement the authenticated SQLite store and database tests, then shared models and adapters, editing and calendar UI, end-to-end tests, CI and documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
+Start with `git status -sb` and `git log -5 --oneline`. Next implement shared models and adapters, editing and calendar UI, end-to-end tests, CI and documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
 
 ## Verification and known issues
 
-No new tests run yet. Existing app stores completion marks per device. No live provider testing or district credentials should be needed.
+Node 24 passed 5 database tests and 26 server tests. Existing app stores completion marks per device. No live provider testing or district credentials should be needed.
