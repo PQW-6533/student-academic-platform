@@ -1,6 +1,6 @@
 # Assignment tools and calendar files
 
-The feature branch `feature/schoology-qol-v2` starts from `e418a6f` and includes the post-Workspace V1 fixes from `5f50ddc`. The new controls are on the main dashboard. Classic retains its existing feature set. This change requires a matching frontend and server. Use `npm install --ignore-scripts` before running the server or tests. The Docker build installs the pinned `ical.js` dependency.
+The feature branch `feature/schoology-qol-v2` starts from `e418a6f` and includes the post-Workspace V1 fixes from `5f50ddc`. The new controls are on the main dashboard. Classic retains its existing feature set. This change requires a matching frontend and server. Use `npm ci --ignore-scripts` before running the server or tests. The Docker build installs the pinned `ical.js` dependency.
 
 ## Assignments
 

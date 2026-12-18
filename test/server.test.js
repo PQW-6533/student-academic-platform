@@ -597,6 +597,14 @@ test('calendar selection, recurrence identity, replay, local edit/delete and iso
   assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:0},other)).status,404);
   const request={action:'export',events:[{...local,id}],version:3};
   assert.match((await send(request)).data.ics,/UID:series/);
+  const privateRequest={...request,mask:true,events:[{...local,id,title:'Private meeting',description:'Private notes'}]};
+  const masked=(await send(privateRequest)).data.ics;
+  assert.match(masked,/SUMMARY:Busy\r\n/);
+  assert.doesNotMatch(masked,/Private|DESCRIPTION|series/);
+  assert.match(masked,/RRULE:/);
+  assert.match(masked,/UID:[a-f0-9]{64}@academic/);
+  assert.match((await send({...privateRequest,language:'zh'})).data.ics,/SUMMARY:忙碌/);
+  assert.equal((await send({...privateRequest,mask:'true'})).status,400);
   assert.doesNotMatch((await send({...request,version:0},other)).data.ics,/UID:series/);
   assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:3})).data.items.length,1);
   assert.equal(posts,0);

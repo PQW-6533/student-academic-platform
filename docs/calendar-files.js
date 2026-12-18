@@ -154,7 +154,7 @@ const CalendarFiles=(()=>{
               $('ics-notes').checked && assignments.get(assignmentKey)?.notes].filter(Boolean).join('\n\n');
             return {id,kind,official,startAt,endAt,allDay,timezone,title:mask?label('busy'):title,description:mask?'':details};
           });
-          const {ics}=await request({action:'export',events:rows,mask,version});
+          const {ics}=await request({action:'export',events:rows,mask,version,language:lang});
           if(leaving || !dialog.open || !go.isConnected) return;
           const link=document.createElement('a');
           link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));
