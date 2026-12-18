@@ -100,7 +100,7 @@ def run(browser, width, classic):
         page.evaluate('document.querySelector(\'[data-view="overview"]\').click()')
         page.click('.bar-col[data-i="3"]')
         assert page.locator('#full-assignment-list .task-card').count()==1
-        page.click('#full-assignment-list .task-card')
+        page.click('#full-assignment-list .task-card .task-title')
         # A partial Schoology sync must not hide the connected Microsoft tools.
         assert page.is_visible('#doc-create')
         page.click('#doc-pick')

@@ -18,7 +18,7 @@ for (const [key,[en,zh]] of Object.entries({
   title:['Title','标题'], description:['Description','说明'], notes:['Personal notes','个人笔记'],
   courseKey:['Course','课程'], assignmentKey:['Linked assignment','关联作业'], type:['Type','类型'],
   dueAt:['Personal deadline','个人截止日期'], startAt:['Start','开始'], endAt:['End (exclusive)','结束（不含）'],
-  priority:['Priority','优先级'], difficulty:['Difficulty','难度'], estimatedMinutes:['Estimated minutes','预计分钟数'],
+  pinned:['Pinned','已置顶'], priority:['Priority','优先级'], difficulty:['Difficulty','难度'], estimatedMinutes:['Estimated minutes','预计分钟数'],
   remainingMinutes:['Remaining minutes','剩余分钟数'], completed:['Personally complete','个人已完成'],
   subtasks:['Checklist','清单'], add:['+ Subtask','＋子任务'], remove:['Remove','移除'],
   color:['Color','颜色'], order:['Display order','显示顺序'], importance:['Importance','重要性'],
@@ -92,13 +92,13 @@ const Workspace = (() => {
   const fields = {
     course:['title','color','description','order','importance','target','estimate','notes','archived'],
     assignment:['title','courseKey','type','description','dueAt','startAt','priority','difficulty',
-      'estimatedMinutes','remainingMinutes','completed','notes','subtasks','archived'],
+      'estimatedMinutes','remainingMinutes','completed','pinned','notes','subtasks','archived'],
     event:['title','courseKey','assignmentKey','type','description','allDay','startAt','endAt','color','completed'],
     preferences:['view','weekStart','timezone'],
   };
   const scale = ['normal','low','high'];
   const choices = { importance:scale, priority:scale, difficulty:scale, view:['month','week','day'] };
-  const checks = ['archived','completed','allDay'];
+  const checks = ['archived','completed','pinned','allDay'];
   const numbers = ['order','target','estimate','estimatedMinutes','remainingMinutes'];
   const dates = ['startAt','endAt','dueAt'];
   const option = (v,name,selected) => `<option value="${esc(v)}" ${selected?'selected':''}>${esc(name)}</option>`;
@@ -180,6 +180,7 @@ const Workspace = (() => {
     dialog.innerHTML = `<form id="ws-form">
       <div class="modal-head"><h2 id="edit-heading">${label(id && kind!=='preferences' ? (imported?'customize':'edit') : 'new'+kind)}</h2>
       ${button('cancel','ws-cancel')}</div>
+      ${row.ical?`<p class="hint">${CalendarFiles.badge(row)} · ${t('ics.local')}</p>`:''}
       ${imported?`<p>${label('official')} · ${esc(row.original.title)} ${kind==='assignment' ? esc(date(row.original.dueAt)) : ''}</p>
         <p class="hint">${label('localOnly')}</p>${warning(row)}`:''}
       ${['assignment','event'].includes(kind)?`<p class="hint">${esc(tz)} · ${kind==='assignment'? label('dateHint'):label('endAt')}</p>`:''}
@@ -302,5 +303,5 @@ const Workspace = (() => {
     $('workspace-warning').classList.toggle('hidden',!!data.snapshot);
     for (const kind of ['course','assignment']) $('new-'+kind).disabled = $('archive-'+kind).disabled = !data.snapshot;
   }
-  return {init,render,mark,details,grades,bind,date,warning,edit};
+  return {write,init,render,mark,details,grades,bind,date,warning,edit};
 })();

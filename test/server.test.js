@@ -563,3 +563,62 @@ test('signing in an old plain-text account removes the key from the backup too',
   assert.equal((await call('POST', '/api/login', { username: 'veteran', password: 'temporary' })).status, 200);
   assert.ok(!fs.readFileSync('data/users.json.migrated', 'utf8').includes('PLAIN'));
 });
+
+test('calendar selection, recurrence identity, replay, local edit/delete and isolation',async()=>{
+  const path='/api/me/calendar', ws='/api/me/workspace';
+  const vevent=lines=>'BEGIN:VEVENT\nUID:series\nSUMMARY:Quiz\n'+lines+'\nEND:VEVENT\n';
+  const first=vevent('DTSTART;VALUE=DATE:20260901\nRRULE:FREQ=DAILY;COUNT=3');
+  const moved=vevent('DTSTART;VALUE=DATE:20260905\nRECURRENCE-ID;VALUE=DATE:20260902');
+  const source='BEGIN:VCALENDAR\nVERSION:2.0\n'+first+first+moved+'END:VCALENDAR';
+  const preview={action:'preview',source};
+  const send=(body,session)=>call('POST',path,body,session);
+  assert.equal((await send(preview,'bad')).status,401);
+  assert.equal((await send({...preview,source:'private-data'})).status,400);
+  const result=await send(preview);
+  assert.deepEqual(result.data.events.map(e=>e.duplicate),[false,true,false]);
+  assert.equal((await call('GET',ws)).data.items.length,0);
+  const commit={action:'import',source,selected:[0,1],version:0};
+  const saved=await send(commit);
+  assert.equal(saved.data.changed,1);
+  assert.equal((await send(commit)).status,409);
+  assert.equal((await send({...commit,version:1})).data.changed,0);
+  const more=await send({...commit,version:1,selected:[0,2]});
+  assert.equal(more.data.changed,1);
+  assert.equal(more.data.items.length,2);
+  const {id,fields}=saved.data.items[0];
+  const {ical,...local}=fields;
+  const update={op:'save',kind:'event',id,version:2,fields};
+  assert.equal((await call('POST',ws,update)).status,400);
+  const edit=await call('POST',ws,{...update,fields:{...local,title:'Changed'}});
+  assert.deepEqual(edit.data.items.find(i=>i.id===id).fields.ical,ical);
+  store.putUser('other-calendar',{uid:8});
+  const other=auth.newSession('other-calendar',creds);
+  assert.equal((await send(preview,other)).data.events[0].duplicate,false);
+  assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:0},other)).status,404);
+  const request={action:'export',events:[{...local,id}],version:3};
+  assert.match((await send(request)).data.ics,/UID:series/);
+  const privateRequest={...request,mask:true,events:[{...local,id,title:'Private meeting',description:'Private notes'}]};
+  const masked=(await send(privateRequest)).data.ics;
+  assert.match(masked,/SUMMARY:Busy\r\n/);
+  assert.doesNotMatch(masked,/Private|DESCRIPTION|series/);
+  assert.match(masked,/RRULE:/);
+  assert.match(masked.replace(/\r\n[ \t]/g,''),/UID:[a-f0-9]{64}@academic\.invalid/);
+  assert.match((await send({...privateRequest,language:'zh'})).data.ics,/SUMMARY:忙碌/);
+  assert.equal((await send({...privateRequest,mask:'true'})).status,400);
+  assert.doesNotMatch((await send({...request,version:0},other)).data.ics,/UID:series/);
+  assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:3})).data.items.length,1);
+  assert.equal(posts,0);
+});
+
+test('deadline exports reject stale clients, label conflicts and suppress self-import',async()=>{
+  const send=body=>call('POST','/api/me/calendar',body);
+  const events=[true,false].map(official=>({id:JSON.stringify(['deadline','task',official]),official,
+    kind:'deadline',startAt:official?'2026-12-10':'2026-12-11',timezone:'America/Detroit',title:'Quiz',allDay:true}));
+  const request={action:'export',events,version:0};
+  assert.equal((await send({...request,version:1})).status,409);
+  const {data:{ics:source}}=await send(request);
+  assert.match(source,/CATEGORIES:Official deadline/);
+  assert.match(source,/CATEGORIES:Personal deadline/);
+  const preview=await send({action:'preview',source,deadlines:events.map(e=>e.id)});
+  assert.deepEqual(preview.data.events.map(e=>e.duplicate),[true,true]);
+});

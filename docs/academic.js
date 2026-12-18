@@ -16,7 +16,7 @@ const Academic = (() => {
   const instant = v => Number.isSafeInteger(v) && Number.isFinite(new Date(v).getTime());
 
   // Sample offsets on either side of any DST transition, then round trip.
-  function fromWall(value, zone = schoolZone) {
+  function fromWall(value, zone = schoolZone, repeated = 'reject') {
     const iso = value.length === 16 ? value + ':00' : value;
     const base = Date.parse(iso + 'Z');
     if (!Number.isFinite(base) || new Date(base).toISOString().slice(0,19) !== iso) throw Error('range');
@@ -25,6 +25,7 @@ const Academic = (() => {
       return time - Date.parse(wall(time,zone) + 'Z');
     }));
     const matches = [...offsets].map(o => base + o).filter(t => wall(t,zone) === iso);
+    if (matches.length && repeated === 'first') return Math.min(...matches);
     if (matches.length !== 1) throw Error('range');
     return matches[0];
   }
@@ -64,6 +65,10 @@ const Academic = (() => {
     const manual = kind => items.filter(i => i.kind === kind && i.id.startsWith('local:')).map(i => ({
       ...i.fields, kind, key:i.id, id:i.id, provider:'personal', manual:true, modified:i.modified,
       account:null, externalId:null, original:null, overrides:{}, sync:{local:true}, capabilities:personal,
+      ...(i.fields.ical ? {provider:'ical',externalId:i.fields.ical.uid,occurrence:i.fields.ical.occurrence,
+        sync:{snapshot:true,at:i.fields.ical.importedAt},
+        recurrence:i.fields.ical.extra.find(p=>p[0]==='rrule')?.[3] ?? null,
+        exceptions:i.fields.ical.extra.filter(p=>['exdate','rdate','recurrence-id'].includes(p[0]))} : {}),
     }));
     const rows = kind => [...records.filter(r=>r.kind===kind).map(imported),...manual(kind)];
     const courses = rows('course');
@@ -79,7 +84,7 @@ const Academic = (() => {
     const deadline = event.kind === 'deadline';
     const isTime = allDay ? validDay : instant;
     if (!present(event.provider) || !present(event.title) || !present(event.id) || !present(timezone) || typeof allDay !== 'boolean' ||
-        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt <= startAt)) throw Error('range');
+        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt < startAt || (endAt === startAt && (allDay || !event.ical)))) throw Error('range');
     wall(0,timezone);
     return {description:'', courseKey:null, assignmentKey:null, color:null, completed:null,
       recurrence:null, exceptions:[], capabilities:readOnly, modified:null, sync:{}, ...event,
@@ -128,8 +133,11 @@ const Academic = (() => {
   }
   function span(event,zone) {
     const first = day(event.startAt,zone);
-    const last = event.endAt == null ? first : event.allDay ? advance(event.endAt,-1) : day(event.endAt-1,zone);
+    const last = event.endAt == null || event.endAt === event.startAt ? first : event.allDay ? advance(event.endAt,-1) : day(event.endAt-1,zone);
     return {first,last};
   }
   return {schoolZone,wall,day,advance,validDay,fromWall,cutoff,reference,merge,project,normalize,applyChanges,calendar,span};
 })();
+
+// The Node calendar adapter uses the same validation and timezone conversion as the dashboard.
+if (typeof document === 'undefined') globalThis.Academic = Academic;
