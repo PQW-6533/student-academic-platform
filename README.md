@@ -9,13 +9,23 @@ Not an official Troy School District or Schoology site.
 ## Features
 
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
-- **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle marks an assignment done on this device only.
+- **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle saves personal completion across devices. Only **Turn in** sends work to Schoology.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
 - **Courses / grades** shows overall grades, grading periods, category averages, individual scores, exceptions and teacher comments. After a schedule change, a previous gradebook can appear under a uniquely matching current course without its own gradebook. An assignment can inherit a grade from past sections only when all copies agree. The overview averages numeric current course grades without weighting.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
-- **Documents on assignments:** each assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
+- **Documents on assignments:** each Schoology assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
 - **Stays signed in** on each device for a year, renewed on every visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
+
+## Academic Workspace V1
+
+On the main dashboard, use **+ Assignment** or **+ Course** for personal work. Open a card to edit, duplicate an assignment, or customize an imported record. **Reset** removes one override when saved. **Restore originals** clears all personal fields on that item, including notes. **Archived** lets you reopen hidden items and clear their archive checkbox. Reassign linked work before deleting a personal course.
+
+Open **Calendar** for month, week and day views. Select a day, add a personal event or study session, or open an assignment and change its personal deadline. Conflicting deadlines appear together. All-day events end on the first day outside the event. Use **Calendar settings** for the display timezone, first weekday and default view.
+
+Personal work persists in `data/workspace.sqlite`. Refresh another device to pick up changes. If edits conflict, copy the unsaved text, refresh and review the latest version. Previously saved device-only checks stay in their original browser storage and are not imported.
+
+See [architecture, provider contracts and recovery](ACADEMIC-WORKSPACE.md) and [development handoff](DEVELOPMENT-PROGRESS.md). The classic page remains a Schoology view.
 
 ## Signing in
 
@@ -25,7 +35,7 @@ Not an official Troy School District or Schoology site.
 2. They paste it into the site once and pick a **username and password** for the site.
 3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
 4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last a year, renewed on every visit. Legacy sessions without a hard expiration require sign-in again.
-5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account and its key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
+5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account, personal workspace, document links and key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ### "Sign in with Schoology" (built, waiting for an official app key)
 
@@ -59,7 +69,7 @@ Other environment variables: `PORT` (3000), `HOST`, `ALLOWED_ORIGINS` (pages all
 
 ## Run it
 
-Needs Node 18 or newer, no packages to install.
+Use a maintained Node 22 release (22.13 or later) or Node 24. The server uses built-in `node:sqlite` and needs no package installation.
 
 ```sh
 npm start                          # http://127.0.0.1:3000
@@ -74,7 +84,7 @@ sudo chown 1000:1000 /DATA/AppData/student-academic-platform   # container runs 
 sudo docker compose up -d --build                               # http://<server>:3000
 ```
 
-Accounts, key files and sessions are kept in `/DATA/AppData/student-academic-platform` (set `DATA_DIR` to change it), so rebuilding or updating the container keeps them. Update by copying in the new code and running `sudo docker compose up -d --build` again; `.env` and the data folder are left alone.
+Accounts, key files, workspace database, document links and sessions are kept in `/DATA/AppData/student-academic-platform` (set `DATA_DIR` to change it), so rebuilding or updating the container keeps them. Update by copying in the new code and running `sudo docker compose up -d --build` again; `.env` and the data folder are left alone.
 
 The team server is made public with **Tailscale Funnel** (the Tailscale container on the server: `tailscale funnel --bg 3000`), which gives the HTTPS address `https://zimaos-1.tail78c82d.ts.net`.
 
@@ -87,9 +97,9 @@ The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub 
 
 ## Verification and configuration
 
-GitHub Actions runs the Node suite on Node 22 and 24 in UTC, America/Detroit and Asia/Shanghai on every push and pull request. A separate browser job checks both dashboards at mobile and desktop widths.
+GitHub Actions runs the Node suite on Node 22 and 24 in UTC, America/Detroit and Asia/Shanghai on every push and pull request. A browser job checks both dashboards at mobile and desktop widths. A Docker job runs `sh scripts/check-workspace-container.sh` against a temporary, network-disabled container.
 
-Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's built-in test runner, temporary stores, synthetic records and a loopback HTTP smoke test. No district account is needed. The optional `python test/browser.py` requires Python Playwright and its Chromium installation or a `CHROMIUM_PATH` executable. All page requests in that suite are intercepted.
+Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's built-in test runner, temporary stores, synthetic records and a loopback HTTP smoke test. No district account is needed. The optional `python test/browser.py` requires Python Playwright and its Chromium installation or a `CHROMIUM_PATH` executable. All page requests in that suite are intercepted. Also run `python test/workspace_browser.py` to exercise the real workspace routes and SQLite on loopback using temporary accounts and mocked Schoology data.
 
 - The summary includes `provider`, `sync.complete`, `sync.errors`, and assignments with `sectionId`, `id`, `dueAt` (epoch milliseconds or null), `invalidDue`, `status`, and `submission`. Preserve the provider, user, section and assignment identifiers together. Unknown submission state does not prove non-submission.
 - Offset-free times use America/Detroit. Ambiguous or nonexistent local times need review. Course totals prefer the `final` period and fall back to period 0 or unscoped totals. Conflicting totals are excluded. Confirm these conventions with sanitized district examples.
@@ -123,7 +133,9 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
 | `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links (`data/links/`) |
 | `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
-| `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (all English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
+| `lib/workspace.js` | SQLite schema, owner checks, validation and transactions |
+| `docs/academic.js`, `docs/workspace.js`, `docs/calendar.js` | Shared models, personal editors, calendar and their bilingual labels |
+| `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (shared English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
 | `docs/classic/` | The previous, plain version of the page (also on branch `backup-old-ui`), at `/classic/main.html` |
 | `Dockerfile`, `docker-compose.yml` | Container setup for the server |
 
@@ -136,6 +148,8 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it encrypted, set the password, sign in. Same username + key of the same Schoology user again = reset password |
 | POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
 | POST | `/api/logout` | | End this session |
+| GET | `/api/me/workspace` | | Read this account's version and personal items |
+| POST | `/api/me/workspace` | `{op, version, kind, id?, fields?}` | Apply one change and return the new snapshot |
 | GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments (cached 60 s, `?refresh=1` to skip) |
 | POST | `/api/me/upload` | raw file, `X-Filename` header | Upload one file to Schoology's temporary storage, returns `{id}` (max 25 MB) |
 | GET | `/api/me/submission?sectionId=…&assignmentId=…` | | Check for an existing submitted revision |
@@ -150,6 +164,6 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | POST | `/api/me/ms/disconnect` | | Forget this device's Microsoft sign-in |
 | GET | `/api/me/ms/files?folder=ID` or `?q=text` | | OneDrive folder contents or search |
 | POST | `/api/me/ms/create` | `{sectionId, assignmentId, title, course}` | Create a Word document for the assignment and link it |
-| DELETE | `/api/me` | `{password}` | Delete the account, its saved key file and its document links |
+| DELETE | `/api/me` | `{password}` | Delete the account, its saved key file, workspace and document links |
 
 Calls after sign-in send `Authorization: Bearer <token>`.

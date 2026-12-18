@@ -1,27 +1,44 @@
 # Academic Workspace V1 handoff
 
-Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open a PR to main after testing and reconciling concurrent changes. Do not merge, deploy, change Schoology SSO, or add Microsoft permissions. Use synthetic records.
-
-## Design and integration boundaries
-
-- The live UI is docs/main.html, app.js and the English/Chinese dictionaries. Preserve the teammate's Microsoft Graph handoff, Word creation, OneDrive picker, document links, theme and partial-sync handling. Leave the classic and uploaded demo pages separate.
-- Keep existing users, encrypted vault, sessions and links intact. Add a versioned SQLite database under data/ using built-in node:sqlite on maintained Node 22/24. Bind every workspace request to the authenticated account, with revision checks for concurrent devices.
-- Keep official snapshots separate from sparse personal changes. Use scoped string identifiers, derive calendar deadlines from assignments, preserve date-only values and reject ambiguous wall times.
+**Current state** — Implementation and local verification are complete on `feature/academic-workspace-v1`. The branch targets `main`. Base inspected and rechecked before publication at `a6df63333c55b30c35a0e78d2ff6cea2d76d988a`. No newer main commits required reconciliation. The remaining work is PR review, hosted CI verification and external validation. Keep the branch separate. Do not merge, deploy, change Schoology SSO or add Microsoft permissions as part of this assignment.
 
 ## Checkpoints
-- The local Node 22 Alpine drill initially found unreadable root-owned source under a restrictive host umask. Fixed runtime permissions and validated anonymous-volume SQLite backup and recovery as UID 1000. Reproduce with sh scripts/check-workspace-container.sh.
-- Reviewed dashboard and calendar screenshots, removed duplicate banners, preserved plain Schoology due dates, and isolated the current summary mapping from the provider-neutral project() function. Date, overlay and dashboard unit tests pass. All 115 tests passed across all six local matrix jobs. Both browser suites passed at both widths, including simulated upstream outage.
-- Built month, week and day views plus settings, event editing, filters, rescheduling and incomplete coverage warnings. Playwright workspace suite passed navigation and editing on desktop and mobile, using a Shanghai client with Detroit deadlines.
-- Integrated assignment and course editing, progress, archives and sparse resets into the dashboard. Node 24 passed 16 dashboard tests. Both browser suites passed at 1280 and 390 pixels including the SQLite-backed two-session scenario. Run both test/browser.py and test/workspace_browser.py.
-- Added docs/academic.js with stable references, overlay projection, derived deadlines, scoped event changes and timezone conversions. Four model tests passed on both Node 22 and 24, including synthetic adapters in examples/calendar-fixtures.js.
-- Added GET and POST /api/me/workspace, owner-scoped revisions, validated SQLite schema v1, deletion guards and account cleanup. Use maintained Node 22.13+ or 24.
 
-- Inspected main, storage, routes, dashboard, test suite and CI. No changes on main since branch creation.
+| Commit | Completed work |
+| --- | --- |
+| `bd51a2e` | Reviewed authentication, storage, teammate's Microsoft work, frontends and CI. Established recovery plan. |
+| `5044c61` | Authenticated GET and POST workspace routes, SQLite v1, account isolation, revision checks, linked-record guards and tests. |
+| `aa2539c` | Reference model, personal overlays, derived deadlines, event normalization, provider simulations and timezone tests. |
+| `40b30b6` | Bilingual editing, archive, duplication, personal completion, cross-device conflicts and browser CI. |
+| `4c490a2` | Calendar month, week and day views, event editing, filters, settings and accessible rescheduling. |
+| `c92dde8` | Separated provider projection, retained date-only Schoology values, consolidated partial-sync warnings and tested outage behavior. |
+| `8c05090` | Fixed unreadable root-owned source in the non-root image and added a Docker SQLite restore drill to CI. |
 
-## Resume
+The README and [technical guide](ACADEMIC-WORKSPACE.md) describe controls, storage, backup, capability contracts, future integration procedures and limitations. Only the current dashboard at `docs/main.html` hosts the new workspace. The classic page still shows Schoology and respects date-only deadlines. The uploaded demo is independent.
 
-Start with `git status -sb` and `git log -5 --oneline`. Next finish documentation and verify GitHub Actions. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
+## Decisions and known limits
 
-## Verification and known issues
+- Keep the teammate's Microsoft Graph handoff, OneDrive picker, Word creation, encrypted sessions, account files and document links in their existing stores. Use built-in SQLite for personal fields only. Require maintained Node 22.13+ or 24.
+- Keep official data in the latest summary, with sparse overrides in a separate owner scope. Old device-only progress marks are untouched and are not imported. Personal edits never submit work. Reopening or refreshing fetches changes from another device. Concurrent stale saves fail with HTTP 409.
+- Use plain dates or instants with explicit zones. Calendar deadlines derive from assignments. Conflicting personal and official dates stay visible. Ambiguous local times require another time. Recurrence is represented without rule expansion. Outlook and Google are synthetic examples only.
+- Workspace data needs protected storage and encrypted backups. The application does not encrypt academic notes. Docker uses a single persistent volume. Test with synthetic data only. No live account credentials are needed.
 
-Node 24 passed 5 database tests and 26 server tests. Old device-only marks are left untouched. New marks save to the authenticated workspace. No live provider testing or district credentials should be needed.
+## Verification and resumption
+
+1. Run `git status -sb`, `git fetch origin` and `git log --oneline HEAD..origin/main`. If needed, switch to `feature/academic-workspace-v1` and reconcile new commits with the Microsoft developer. Preserve any local work.
+2. Run the loop below once on Node 22 and once on Node 24, then both Playwright scripts with Python Playwright 1.56.0 and Chromium. Set `CHROMIUM_PATH` to the installed executable if necessary. Run the Docker check from the checkout root.
+
+   ```sh
+   for zone in UTC America/Detroit Asia/Shanghai
+   do
+     TZ="$zone" npm test || exit 1
+   done
+   python test/browser.py
+   python test/workspace_browser.py
+   sh scripts/check-workspace-container.sh
+   ```
+
+   Local results on Node 22.24.0 and 24.22.3 were 115 passes, zero failures and zero skips per configuration. Both browser suites passed at 1280 and 390 pixels. The network-disabled Docker drill passed under UID 1000 on Node 22.24.0, including backup, integrity and foreign key checks, owner isolation and a post-restore update.
+
+3. Locate the PR with `gh pr list --head feature/academic-workspace-v1`. If publication was interrupted and no PR exists, push this branch and open it against main. Check `gh pr checks feature/academic-workspace-v1` and `gh run list --branch feature/academic-workspace-v1`. Fix any failures in new commits and repeat affected checks. Leave the PR open for teammate review.
+4. Before any future deployment, separately validate a complete volume restoration in an isolated environment, approved district examples, physical mobile and keyboard interaction, data retention and administrator approvals. Do not use live student records in fixtures or CI.
