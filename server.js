@@ -268,7 +268,7 @@ async function api(req, res, url) {
       if (limited(username + ':summary', 12)) return send(res,429,{error:'Refresh limit reached'});
       const client = clientFor(session.creds, record.uid);
       client.deadline = Date.now() + 50_000;
-      job = buildSummary(client);
+      job = buildSummary(client, viaSchoology ? null : { uid: record.uid, name: record.name });
       requests.set(username, job);
     }
     try {
