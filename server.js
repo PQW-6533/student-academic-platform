@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Schoology, SchoologyError, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
+import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
@@ -109,8 +109,10 @@ async function readJson(req, max = 30_000) {
   }
 }
 
-function clientFor(creds) {
-  return creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
+function clientFor(creds, expectedUid) {
+  const client = creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
+  client.expectedUid = expectedUid;
+  return client;
 }
 
 // Only send sign-in tokens back to this site or to pages allowed in ALLOWED_ORIGINS.
@@ -262,7 +264,7 @@ async function api(req, res, url) {
     let job = requests.get(username);
     if (!job) {
       if (limited(username + ':summary', 12)) return send(res,429,{error:'Refresh limit reached'});
-      const client = clientFor(session.creds);
+      const client = clientFor(session.creds, record.uid);
       client.deadline = Date.now() + 50_000;
       job = buildSummary(client);
       requests.set(username, job);
@@ -291,7 +293,10 @@ async function api(req, res, url) {
       const bytes = await readBytes(req, MAX_UPLOAD);
       if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
       if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
-      const id = await clientFor(session.creds).uploadFile(name, bytes, req.headers['content-type']);
+      const client = clientFor(session.creds, record.uid);
+      await client.me();
+      if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
+      const id = await client.uploadFile(name, bytes, req.headers['content-type']);
       return send(res, 200, { id, name });
     } finally {
       uploading.delete(username);
@@ -301,9 +306,9 @@ async function api(req, res, url) {
   if (route === 'GET /api/me/submission') {
     const section = url.searchParams.get('sectionId');
     const assignment = url.searchParams.get('assignmentId');
-    if (!/^\d+$/.test(section) || !/^\d+$/.test(assignment)) return send(res,400,{error:'Missing assignment'});
+    if (!validId(section) || !validId(assignment)) return send(res,400,{error:'Missing assignment'});
     if (limited(username + ':verify', 20)) return send(res,429,{error:'Check limit reached'});
-    const confirmed = await hasSubmission(clientFor(session.creds), section, assignment);
+    const confirmed = await hasSubmission(clientFor(session.creds, record.uid), section, assignment);
     if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
     const item = section + ':' + assignment;
     if (confirmed) remember(username, item);
@@ -314,12 +319,14 @@ async function api(req, res, url) {
   // Homework, step 2: turn in the uploaded files, or typed text, for one assignment.
   if (route === 'POST /api/me/submit') {
     const { sectionId, assignmentId, fileIds, text } = await readJson(req, 900_000);
-    if (!/^\d+$/.test(String(sectionId)) || !/^\d+$/.test(String(assignmentId))) return send(res, 400, { error: 'Missing assignment' });
-    const sgy = clientFor(session.creds);
+    if (!validId(sectionId) || !validId(assignmentId)) return send(res, 400, { error: 'Missing assignment' });
+    if (fileIds !== undefined && !Array.isArray(fileIds)) return send(res, 400, { error: 'Invalid file list' });
+    if (fileIds?.length && text != null && text !== '') return send(res, 400, { error: 'Choose files or text' });
+    const sgy = clientFor(session.creds, record.uid);
     if (limited(username + ':submit', 10)) return send(res,429,{error:'Submission limit reached'});
     let write;
     if (Array.isArray(fileIds) && fileIds.length) {
-      if (!fileIds.every(f => /^\d+$/.test(String(f)))) return send(res,400,{error:'Bad file id'});
+      if (!fileIds.every(validId)) return send(res,400,{error:'Bad file id'});
       write = () => sgy.submitFiles(sectionId, assignmentId, fileIds);
     } else if (typeof text === 'string' && text.trim()) {
       write = () => sgy.submitText(sectionId, assignmentId, text);

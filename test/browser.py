@@ -1,6 +1,6 @@
 """Optional end-to-end suite. All networking intercepted with synthetic fixtures."""
 import os
-import time
+from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -14,7 +14,10 @@ def run(browser, width, classic):
     page = ctx.new_page()
     errors, writes = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    now = int(time.time() * 1000)
+    # Keep the chart's three-day offset stable across midnight and DST.
+    instant = datetime(2026, 12, 18, 17, tzinfo=timezone.utc)
+    page.clock.set_fixed_time(instant)
+    now = int(instant.timestamp() * 1000)
     tasks = [dict(id=i, sectionId=1, title='Demo '+str(i), dueAt=None, grade=None, canSubmit=True)
              for i in range(155)]
     tasks[0].update(dueAt=now-3600000, status='Missing', grade=0)
@@ -78,7 +81,7 @@ def run(browser, width, classic):
     if not classic:
         page.keyboard.press('Escape')
         page.click('#btn-lang')
-        assert page.get_attribute('html','lang')=='zh'
+        assert page.get_attribute('html','lang')=='zh-CN'
         page.click('#full-assignment-list [data-toggle-done]')
         assert page.evaluate("localStorage.getItem('sap_done:schoology:1')")=='["1:1"]'
         data['user']['uid']=2

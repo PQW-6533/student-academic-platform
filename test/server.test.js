@@ -192,3 +192,46 @@ test('reconnect revokes earlier sessions, delete removes encrypted key',async()=
   assert.equal(vault.hasKeys(user.username),false);
   assert.equal((await call('GET','/api/me/summary',null,next)).status,401);
 });
+
+test('a changed Schoology identity blocks summaries, homework and receipt checks', async t => {
+  const upstream = t.mock.method(global, 'fetch', async () => Response.json({ uid: 10 }));
+  const requests = [
+    ['GET', '/api/me/summary'],
+    ['GET', '/api/me/submission?sectionId=1&assignmentId=2'],
+    ['POST', '/api/me/submit', { sectionId: 1, assignmentId: 2, text: 'sample' }],
+    ['POST', '/api/me/upload', [Buffer.from('sample')]],
+  ];
+  const statuses = [];
+  for (const args of requests) statuses.push((await call(...args)).status);
+  assert.deepEqual(statuses, [409, 409, 409, 409]);
+  assert.deepEqual(upstream.mock.calls.map(c => new URL(c.arguments[0]).pathname),
+    requests.map(() => '/v1/users/me'));
+});
+
+test('malformed IDs and ambiguous submissions make no upstream request', async t => {
+  const upstream = t.mock.method(global, 'fetch', async () => Response.json({ uid: 9 }));
+  for (const fields of [
+    { sectionId: [1], text: 'sample' }, { assignmentId: 2 ** 53, text: 'sample' },
+    { fileIds: [[1]] }, { fileIds: '1', text: 'sample' }, { fileIds: [1], text: 'sample' },
+  ]) {
+    const response = await call('POST', '/api/me/submit', { sectionId: 1, assignmentId: 2, ...fields });
+    assert.equal(response.status, 400);
+  }
+  assert.equal(upstream.mock.callCount(), 0);
+});
+
+test('an upload checks the saved student before sending the file', async t => {
+  const bytes = Buffer.from('demo');
+  const upstream = t.mock.method(global, 'fetch', async (url, options) => {
+    if (url.endsWith('/me')) return Response.json({ uid: '9' });
+    if (url.endsWith('/upload')) return Response.json({ id: 7, upload_location: 'https://api.schoology.com/v1/slot' });
+    assert.equal(options.method, 'PUT');
+    assert.deepEqual(options.body, bytes);
+    return new Response(null, { status: 204 });
+  });
+  const response = await call('POST', '/api/me/upload', [bytes]);
+  assert.equal(response.status, 200);
+  assert.equal(response.data.id, '7');
+  assert.deepEqual(upstream.mock.calls.map(c => new URL(c.arguments[0]).pathname),
+    ['/v1/users/me', '/v1/upload', '/v1/slot']);
+});

@@ -106,3 +106,10 @@ test('conflicting period grades never pick a winner by order',async()=>{
   assert.equal(d.assignments[0].grade,null);
   assert.equal(d.sync.errors[0].scope,'gradeConflict');
 });
+
+test('a later page without a total cannot hide a truncated collection', async () => {
+  const client = new Schoology('demo', 'demo');
+  const pages = [{ total: '3', assignment: [{ id: 1 }] }, { assignment: [{ id: 2 }] }, { assignment: [] }];
+  client.get = async () => pages.shift();
+  await assert.rejects(client.assignments(1), /Incomplete page/);
+});

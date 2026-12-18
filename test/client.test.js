@@ -67,3 +67,19 @@ test('revoked session blocks write',async()=>{
   assert.equal(writes,0);
   assert.equal(result.ok,false);
 });
+
+test('array-shaped identity and receipt fields cannot confirm a submission', async () => {
+  const c = new Schoology('demo', 'demo');
+  c.get = async () => ({uid: [9]});
+  await assert.rejects(c.me(), /identity/);
+  let sent = false;
+  const bad = { ...rev, revision_id: [7] };
+  const result = await submitOnce({
+    me: async () => ({uid: 9}),
+    submissions: async () => sent ? [rev] : [],
+  }, '1', '2', async () => {
+    sent = true;
+    return {revision: [bad]};
+  }, () => true);
+  assert.equal(result.ok, false);
+});
