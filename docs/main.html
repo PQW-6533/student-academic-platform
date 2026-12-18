@@ -21,8 +21,15 @@
 
   <main>
     <section id="login-view">
+      <div id="sgy-card" class="card" hidden>
+        <h2>Sign in with Schoology</h2>
+        <p class="hint">Uses your normal Troy school login (Microsoft). You type your school email and password on Schoology/Microsoft's own pages, never here. Nothing to copy, no extra password.</p>
+        <button type="button" id="sgy-signin">Sign in with Schoology</button>
+        <p id="sgy-msg" class="msg"></p>
+      </div>
+
       <form id="login-form" class="card">
-        <h2>Sign in</h2>
+        <h2 id="login-title">Sign in</h2>
         <label>Username <input id="login-username" autocomplete="username" required></label>
         <label>Password <input id="login-password" type="password" autocomplete="current-password" required></label>
         <button type="submit">Sign in</button>
@@ -67,7 +74,9 @@
 
   <dialog id="guide">
     <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
-    <h2>How to link Schoology</h2>
+    <h2>How to sign in</h2>
+    <p><b>Easiest: Sign in with Schoology.</b> Tap the button, sign in with your school Microsoft account on the real Schoology/Microsoft page, and tap <b>Approve</b> or <b>Allow</b>. You come straight back to your dashboard. Your school password never goes through this site, and no key is saved here.</p>
+    <h2>Other way: link with an API key</h2>
     <ol>
       <li>Tap <b>Open Schoology API page</b>. It opens <a href="https://troyschools.schoology.com/api" target="_blank" rel="noopener">troyschools.schoology.com/api</a>.</li>
       <li>Sign in with your Troy school Microsoft account if Schoology asks.</li>
@@ -79,6 +88,7 @@
 
     <h2>Safety notes</h2>
     <ul>
+      <li><b>Only type your school email and password on Schoology or Microsoft pages</b> (check the address bar says schoology.com or microsoftonline.com). This site will never ask for them.</li>
       <li><b>Your key and secret work like a password to your Schoology account.</b> Anyone who has them can read your classes and grades and act as you in Schoology. Only paste them into this site, never into chats, screenshots, or messages.</li>
       <li><b>Use a new password here.</b> Don't reuse your Microsoft/school password. This site stores only a scrambled hash of it, not the password itself.</li>
       <li><b>Your key is saved in its own locked file</b> on the server, encrypted with your username + password. The server can't open it without your password, so <b>if you forget your password, just connect again</b> with your Schoology key. Still, only use a copy of this site run by people you trust: this is an early student-made project.</li>

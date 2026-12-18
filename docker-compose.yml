@@ -6,6 +6,10 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    # SCHOOLOGY_APP_KEY / SCHOOLOGY_APP_SECRET / PUBLIC_URL for "Sign in with Schoology" (see README)
+    env_file:
+      - path: .env
+        required: false
     environment:
       # pages that may call this API from the browser (comma-separated)
       ALLOWED_ORIGINS: https://pqw-6533.github.io

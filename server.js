@@ -1,4 +1,5 @@
 // Student Academic Platform: zero-dependency Node server.
+//   GET    /api/oauth/start?return=URL  "Sign in with Schoology" -> Schoology -> /api/oauth/callback -> URL#sap_token=...
 //   POST   /api/users       {username, key, secret, password}  connect Schoology + set password -> {token}
 //   POST   /api/login       {username, password}               -> {token}
 //   POST   /api/logout      (Bearer token)
@@ -8,7 +9,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Schoology, SchoologyError } from './lib/schoology.js';
+import { Schoology, SchoologyError, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
 import { lockKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
@@ -18,6 +19,14 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.resolve('docs'); // also the GitHub Pages folder
 const CACHE_MS = 60_000;
 const cache = new Map(); // username -> { at, data }
+
+// "Sign in with Schoology": the site's own Schoology API key acts as the app key.
+// Keep it in the server's environment (.env), never in the repo.
+const APP_KEY = process.env.SCHOOLOGY_APP_KEY || '';
+const APP_SECRET = process.env.SCHOOLOGY_APP_SECRET || '';
+const SCHOOLOGY_DOMAIN = process.env.SCHOOLOGY_DOMAIN || 'troyschools.schoology.com';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, ''); // e.g. https://zimaos-1.tail78c82d.ts.net
+const pendingLogins = new Map(); // request token -> { tokenSecret, returnTo, exp }
 // Pages hosted elsewhere (GitHub Pages) may call this API from the browser.
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://pqw-6533.github.io').split(',').map((o) => o.trim()).filter(Boolean);
 
@@ -53,8 +62,27 @@ async function readJson(req) {
   }
 }
 
-async function buildSummary(record) {
-  const s = new Schoology(record.key, record.secret);
+function clientFor(creds) {
+  return creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
+}
+
+// Only send sign-in tokens back to this site or to pages allowed in ALLOWED_ORIGINS.
+function safeReturn(req, raw) {
+  try {
+    const u = new URL(raw);
+    const self = PUBLIC_URL || `http://${req.headers.host}`;
+    if (u.origin === new URL(self).origin || ALLOWED_ORIGINS.includes(u.origin)) return u.origin + u.pathname;
+  } catch {}
+  return (PUBLIC_URL || '') + '/main.html';
+}
+
+function backTo(res, returnTo, params) {
+  res.writeHead(302, { Location: returnTo + '#' + new URLSearchParams(params), 'Cache-Control': 'no-store' });
+  res.end();
+}
+
+async function buildSummary(creds) {
+  const s = clientFor(creds);
   const me = await s.me();
   const uid = me.uid || me.id;
   const [sections, gradeSections] = await Promise.all([s.sections(uid), s.grades(uid).catch(() => [])]);
@@ -100,6 +128,43 @@ async function buildSummary(record) {
 
 async function api(req, res, url) {
   const route = `${req.method} ${url.pathname.replace(/\/+$/, '')}`;
+
+  if (route === 'GET /api/config') {
+    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN });
+  }
+
+  // "Sign in with Schoology", step 1: get a request token and send the browser to Schoology.
+  // Schoology itself handles the school Microsoft login; this site never sees that password.
+  if (route === 'GET /api/oauth/start') {
+    const returnTo = safeReturn(req, url.searchParams.get('return') || '');
+    if (!APP_KEY || !APP_SECRET) return backTo(res, returnTo, { sap_error: 'Sign in with Schoology is not set up on this server yet' });
+    const now = Date.now();
+    for (const [k, v] of pendingLogins) if (v.exp < now) pendingLogins.delete(k);
+    const rt = await requestToken(APP_KEY, APP_SECRET);
+    pendingLogins.set(rt.token, { tokenSecret: rt.tokenSecret, returnTo, exp: now + 15 * 60_000 });
+    const callback = (PUBLIC_URL || `http://${req.headers.host}`) + '/api/oauth/callback';
+    res.writeHead(302, { Location: authorizeUrl(SCHOOLOGY_DOMAIN, rt.token, callback), 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+
+  // Step 2: Schoology sends the browser back here after the student approves.
+  if (route === 'GET /api/oauth/callback') {
+    const rtoken = url.searchParams.get('oauth_token') || '';
+    const pending = pendingLogins.get(rtoken);
+    pendingLogins.delete(rtoken);
+    if (!pending || pending.exp < Date.now()) return backTo(res, safeReturn(req, ''), { sap_error: 'Sign-in took too long or was cancelled. Please try again.' });
+    try {
+      const at = await accessToken(APP_KEY, APP_SECRET, rtoken, pending.tokenSecret);
+      const creds = { token: at.token, tokenSecret: at.tokenSecret };
+      const me = await clientFor(creds).me();
+      const username = `schoology:${me.uid || me.id}`;
+      cache.delete(username);
+      return backTo(res, pending.returnTo, { sap_token: newSession(username, creds), sap_user: username, sap_name: me.name_display || '' });
+    } catch (e) {
+      console.error(e);
+      return backTo(res, pending.returnTo, { sap_error: 'Schoology sign-in failed. Please try again.' });
+    }
+  }
 
   // Connect (or reconnect) a Schoology key and set the account password.
   if (route === 'POST /api/users') {
@@ -162,7 +227,8 @@ async function api(req, res, url) {
   // Everything below needs a signed-in user.
   const session = sessionUser(req);
   const username = session?.username;
-  const record = username && getUser(username);
+  const viaSchoology = Boolean(session?.creds?.token); // signed in with Schoology: no saved account
+  const record = username && (viaSchoology ? { schoology: true } : getUser(username));
   if (!record) return send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
 
   if (route === 'GET /api/me/summary') {
@@ -175,6 +241,7 @@ async function api(req, res, url) {
 
   // Disconnect: forget the Schoology key and the account. Needs the password again.
   if (route === 'DELETE /api/me') {
+    if (viaSchoology) return send(res, 400, { error: 'Signed in with Schoology: nothing is saved here. Tap Sign out to end the session.' });
     const { password } = await readJson(req);
     if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
     deleteUser(username);

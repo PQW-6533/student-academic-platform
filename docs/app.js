@@ -81,6 +81,7 @@ async function load(refresh = false) {
   try {
     const data = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
     current = localStorage.getItem('username');
+    $('disconnect').hidden = (current || '').startsWith('schoology:');
     $('login-view').hidden = true;
     $('dash-view').hidden = false;
     $('who').hidden = false;
@@ -157,5 +158,33 @@ $('disconnect').onclick = async () => {
   }
 };
 
-$('login-username').value = localStorage.getItem('username') || '';
-if (localStorage.getItem('token')) load();
+// "Sign in with Schoology": the server sends us to Schoology and back with #sap_token=...
+$('sgy-signin').onclick = () => {
+  location.href = `${API}/api/oauth/start?return=${encodeURIComponent(location.origin + location.pathname)}`;
+};
+
+function takeSignInFromHash() {
+  if (!location.hash.includes('sap_')) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search); // drop the token from the address bar
+  if (h.get('sap_error')) $('sgy-msg').textContent = h.get('sap_error');
+  if (h.get('sap_token')) {
+    localStorage.setItem('token', h.get('sap_token'));
+    localStorage.setItem('username', h.get('sap_user') || '');
+  }
+}
+
+async function init() {
+  takeSignInFromHash();
+  call('GET', '/api/config')
+    .then((c) => {
+      if (!c.schoologySignIn) return;
+      $('sgy-card').hidden = false;
+      $('login-title').textContent = 'Or sign in with a username';
+    })
+    .catch(() => {});
+  const u = localStorage.getItem('username') || '';
+  if (!u.startsWith('schoology:')) $('login-username').value = u;
+  if (localStorage.getItem('token')) load();
+}
+init();
