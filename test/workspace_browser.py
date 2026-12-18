@@ -34,6 +34,18 @@ def run(browser, width, origin, token, second, oauth):
         if not r.request.url.startswith(origin+'/'):
             errors.append('external request')
             return r.abort()
+        if '/api/public/calendar' in r.request.url:
+            assert not r.request.headers.get('authorization')
+            def feed(key, rows):
+                return dict(id=key, enabled=key!='troy-board', page='https://www.troy.k12.mi.us/resources/calendars-schedules',
+                            checkedAt=1797609600000, syncedAt=1797609600000, stale=False, partial=not rows,
+                            events=[dict(id=key+uid, provider=key, externalId=uid, occurrence='', title=title, category='event',
+                                         description='<img src=x>', original=dict(status=None), allDay=True,
+                                         startAt='2026-12-19', endAt='2026-12-20', timezone='America/Detroit',
+                                         capabilities=dict(edit=False,writeExternal=False)) for uid,title in rows])
+            board=('b','TSD Board Workshop')
+            return r.fulfill(json=dict(feeds=[feed('troy-district',[board,('d','District event')]),feed('troy-board',[board]),
+                                             feed('troy-high',[]),feed('troy-activities',[('a','School concert')])]))
         if '/api/me/summary' in r.request.url:
             if unavailable:
                 return r.fulfill(status=503, json=dict(error='Fixture outage'))
@@ -178,6 +190,26 @@ def run(browser, width, origin, token, second, oauth):
     assert page.input_value('#cal-date') == '2027-01-19'
     page.click('#cal-prev')
     page.click('[data-day="2026-12-19"]')
+    board='[data-school="troy-board"]'
+    page.wait_for_selector(board)
+    assert not page.is_checked(board)
+    assert page.is_checked('[data-school="troy-activities"]')
+    assert 'No published events' in page.inner_text('#public-calendars')
+    assert 'TSD Board Workshop' not in page.inner_text('#calendar-body')
+    page.click('.cal-entry:has-text("School concert")')
+    assert '<img src=x>' in page.inner_text('#public-detail')
+    assert not page.locator('#public-detail img').count()
+    assert not page.is_visible('#editor')
+    page.click('#school-close')
+    page.check(board)
+    page.wait_for_selector('.cal-agenda .cal-entry:has-text("TSD Board Workshop")')
+    assert page.locator('.cal-agenda .cal-entry:has-text("TSD Board Workshop")').count()==1
+    page.select_option('#cal-provider','troy-board')
+    assert 'District event' not in page.inner_text('#calendar-body')
+    assert 'TSD Board Workshop' in page.inner_text('#calendar-body')
+    page.select_option('#cal-provider','troy-activities')
+    assert 'School concert' in page.inner_text('#calendar-body')
+    page.select_option('#cal-provider','')
     page.click('.cal-agenda .cal-entry:has-text("Portfolio")')
     page.click('#ws-edit')
     page.click('#ws-later')
@@ -276,6 +308,8 @@ END:VCALENDAR"""
     assert page.input_value('#cal-date') == page.evaluate("Academic.day(Date.now(),'Asia/Shanghai')")
     page.click('#btn-lang')
     assert '日历' in page.inner_text('#view-calendar')
+    assert '特洛伊学区' in page.inner_text('#public-calendars')
+    assert page.is_checked(board)
     assert page.evaluate("document.querySelector('#calendar-body').getBoundingClientRect().right <= innerWidth")
     unavailable = True
     page.reload()

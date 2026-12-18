@@ -41,10 +41,11 @@ const PlannerCalendar = (() => {
     const period = monthly ? monthTitle(selected) : view==='week' ?
       format(first,{dateStyle:'medium'})+' – '+format(shift(first,6),{dateStyle:'medium'}) : full(selected);
     const calendar = Academic.calendar({courses:data.allCourses, assignments:data.assignments, events:data.events});
-    const sources = new Set(calendar.map(e=>e.provider));
+    const publicSources=SchoolCalendars.render();
+    const sources = new Set([...calendar.map(e=>e.provider),...publicSources]);
     if (!sources.has(source)) source = '';
     if (!data.allCourses.some(c=>c.key===course)) course = '';
-    const records = calendar.filter(e=>(!source || source===e.provider) && (!course || course===e.courseKey))
+    const records = [...calendar,...SchoolCalendars.entries(source)].filter(e=>(!source || source===e.provider) && (!course || course===e.courseKey))
       .map(e=>({...e, ...Academic.span(e,tz)}))
       .sort((a,b)=>Number(b.allDay)-Number(a.allDay) || (a.allDay?a.startAt.localeCompare(b.startAt):a.startAt-b.startAt));
     const names = new Map(data.allCourses.map(c=>[c.key,c.name]));
@@ -63,7 +64,7 @@ const PlannerCalendar = (() => {
       const late = deadline && !e.completed && Academic.cutoff(e.startAt)<now();
       const status = e.completed ? '✓ ' : late ? t('cal.overdue')+' · ' : '';
       const personalMark = deadline && e.completed && e.overrides?.completed && !e.verified;
-      const detail = [names.get(e.courseKey),e.ical?CalendarFiles.badge(e):'',deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
+      const detail = e.publicSources ? SchoolCalendars.detail(e) : [names.get(e.courseKey),e.ical?CalendarFiles.badge(e):'',deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
         personalMark ? t('w.completed') : '',
         e.conflict ? '⚠ '+t(e.official?'w.official':'w.personal') : ''].filter(Boolean).join(' · ');
       const color = /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : 'var(--accent)';
@@ -117,7 +118,7 @@ const PlannerCalendar = (() => {
         <div class="ws-actions">
           <select class="input" id="cal-provider" aria-label="${t('cal.provider')}">
             ${option('',t('cal.provider'),source)}
-            ${[...sources].map(p=>option(p,p==='personal'?t('w.personal'):p==='schoology'?'Schoology':p==='ical'?t('ics.snapshot'):p,source)).join('')}
+            ${[...sources].map(p=>option(p,p==='personal'?t('w.personal'):p==='schoology'?'Schoology':p==='ical'?t('ics.snapshot'):SchoolCalendars.label(p),source)).join('')}
           </select>
           <select class="input" id="cal-course" aria-label="${t('w.course')}">
             ${option('',t('as.allCourses'),course)}
@@ -154,7 +155,9 @@ const PlannerCalendar = (() => {
     $('cal-course').onchange=e=>{ course=e.target.value; redraw('#cal-course'); };
     body.querySelectorAll('[data-entry]').forEach(b=>b.onclick=()=>{
       const event=records[b.dataset.entry];
-      if (event.kind==='deadline') {
+      if (event.publicSources) {
+        SchoolCalendars.show(event);
+      } else if (event.kind==='deadline') {
         const row=data.assignments.find(a=>a.key===event.assignmentKey);
         if (row) openAssignment(row.id);
       } else if (event.capabilities.edit) {

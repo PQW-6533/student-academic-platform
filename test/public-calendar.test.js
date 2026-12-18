@@ -122,3 +122,23 @@ test('Detroit days use explicit dates and exclusive ends. Timed or tentative eve
   assert.equal(day('2026-03-10').status,'unknown');
   assert.equal(day('2026-03-10').emergencyFeedVerified,false);
 });
+
+test('four verified source identities, an empty THS calendar, and no duplicated board meetings',()=>{
+  const feeds=sources.map(source=>{
+    const rows=source.id==='troy-high'?[]:source.id==='troy-activities'?[event('c','Concert')]:[event('b','TSD Board Workshop')];
+    const parsed=publicEvents(source,calendar(...rows).replace(sources[0].name,source.name),1234);
+    return {...source,...parsed,syncedAt:1234};
+  });
+  const active=feeds.filter(f=>f.enabled).map(f=>f.id);
+  assert.deepEqual(active,['troy-district','troy-high','troy-activities']);
+  assert.ok(feeds.find(f=>f.id==='troy-high').partial);
+  const entries=globalThis.Academic.publicEntries;
+  assert.deepEqual(entries(feeds,active).map(e=>e.title),['Concert']);
+  assert.equal(entries(feeds,['troy-board']).length,1);
+  const selected=[...active,'troy-board'];
+  const combined=entries(feeds,selected);
+  assert.equal(combined.length,2);
+  assert.deepEqual(combined[0].publicSources,['troy-district','troy-board']);
+  assert.equal(entries(feeds,selected,'troy-activities')[0].title,'Concert');
+  assert.throws(()=>publicEvents(sources[1],calendar(event('bad','Wrong source')),1),/calendar/);
+});

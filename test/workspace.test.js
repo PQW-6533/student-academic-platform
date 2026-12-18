@@ -118,3 +118,13 @@ test('named filters survive restart and calendar settings stay separate across a
   assert.deepEqual(db.read(b).items,[]);
   assert.throws(()=>db.write(b,{...save,fields:{filters:[{...filter,sort:'bad'}]}}),/invalid/);
 });
+
+test('school source selection is account-scoped, persistent and rejects arbitrary URLs',t=>{
+  const f=fixture(t);
+  const settings={kind:'preferences',id:'preferences',op:'save',version:0,fields:{publicSources:['troy-board']}};
+  f.store.write(a,settings);
+  const db=f.restart();
+  assert.deepEqual(db.read(a).items[0].fields,settings.fields);
+  assert.equal(db.read(b).items.length,0);
+  assert.throws(()=>db.write(b,{...settings,fields:{publicSources:['https://invalid.example/test.ics']}}),/invalid/);
+});
