@@ -5,7 +5,7 @@ for (const [key,[en,zh]] of Object.entries({
   series:['Series show their start and explicit exceptions. Rules are preserved, not expanded. Date filters select whole entries.',
     '仅显示系列起始日和明确的例外日程。保留重复规则，不展开重复日程。日期筛选会选中完整条目。'],
   file:['UTF-8 .ics file · up to 512 KiB and 200 events','UTF-8 .ics 文件 · 最多 512 KiB 和 200 个日程'],
-  zone:['Times without a zone use','未指定时区的时间使用'], duplicate:['Already included','已包含'],
+  zone:['Default time zone if the file has none ·','未指定时区的时间使用'], duplicate:['Already included','已包含'],
   all:['Select all','全选'], clear:['Clear selection','取消选择'], selected:['selected','项已选'],
   error:['Check the file, dates, time zones and selection. Limit 200 events and 512 KiB per file.',
     '请检查文件、日期、时区和所选条目。每个文件最多 200 个日程和 512 KiB。'],
@@ -55,7 +55,9 @@ const CalendarFiles=(()=>{
       <button class="btn btn-primary" id="ics-go" disabled>${label(mode)}</button>`;
     const go=$('ics-go'), list=$('ics-list'), error=$('ics-error'), count=$('ics-count');
     const chosen=new Set();
-    let visible=[],source,version,busy=false;
+    let visible=[],source,version=data.snapshot.version,busy=false;
+    const deadlines=events.filter(e=>e.kind==='deadline').slice(0,1000).map(e=>e.id);
+    const selection=new Map();
     function refresh() {
       count.textContent=chosen.size+' '+label('selected');
       go.disabled=busy || !chosen.size || chosen.size>200;
@@ -69,7 +71,7 @@ const CalendarFiles=(()=>{
           ' ',e.allDay?t('w.allDay'):importing?e.timezone:tz].join('');
         const info=importing?[e.recurring?label('recurring'):'',e.cancelled?label('cancelled'):'',e.duplicate?label('duplicate'):'']:
           [courses.get(e.courseKey),e.ical?badge(e):label(category(e))];
-        if (!e.duplicate && !importing && rows.length<=200) chosen.add(i);
+        if (!importing && (selection.get(e.id) ?? rows.length<=200)) chosen.add(i);
         return `<label><input type="checkbox" value="${i}" ${e.duplicate?'disabled':''} ${chosen.has(i)?'checked':''}>
           <span><strong>${esc(e.title)}</strong><small>${esc(when)}</small><small>${esc(info.filter(Boolean).join(' · '))}</small>
           ${importing?`<small>${esc(e.description)}</small>`:''}</span></label>`;
@@ -78,6 +80,7 @@ const CalendarFiles=(()=>{
     }
     list.onchange=e=>{
       const i=Number(e.target.value);
+      if (!importing) selection.set(visible[i].id,e.target.checked);
       if (e.target.checked) chosen.add(i); else chosen.delete(i);
       refresh();
     };
@@ -85,6 +88,7 @@ const CalendarFiles=(()=>{
       chosen.clear();
       list.querySelectorAll('input:enabled').forEach(b=>{
         b.checked=id==='all';
+        if(!importing) selection.set(visible[b.value].id,b.checked);
         if(b.checked) chosen.add(Number(b.value));
       });
       refresh();
@@ -101,7 +105,7 @@ const CalendarFiles=(()=>{
         try {
           if(file.size>524288) throw Error();
           source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-          const result=await request({action:'preview',source,timezone:tz});
+          const result=await request({action:'preview',source,timezone:tz,deadlines});
           version=result.version;
           draw(result.events);
         } catch { error.textContent=label('error'); refresh(); }
@@ -137,7 +141,7 @@ const CalendarFiles=(()=>{
       refresh();
       try {
         if(importing) {
-          const result=await request({action:'import',selected:[...chosen],version,source,timezone:tz});
+          const result=await request({action:'import',deadlines,selected:[...chosen],version,source,timezone:tz});
           if(leaving || !data) return;
           if(!(data.snapshot?.version>result.version)) data=shape(data.raw,result);
           renderAll();
@@ -145,12 +149,12 @@ const CalendarFiles=(()=>{
         } else {
           const mask=$('ics-private').checked;
           const rows=[...chosen].map(i=>{
-            const {id,kind,title,description,startAt,endAt,allDay,timezone,assignmentKey}=visible[i];
+            const {id,kind,official,title,description,startAt,endAt,allDay,timezone,assignmentKey}=visible[i];
             const details=[$('ics-descriptions').checked && description,
               $('ics-notes').checked && assignments.get(assignmentKey)?.notes].filter(Boolean).join('\n\n');
-            return {id,kind,startAt,endAt,allDay,timezone,title:mask?label('busy'):title,description:mask?'':details};
+            return {id,kind,official,startAt,endAt,allDay,timezone,title:mask?label('busy'):title,description:mask?'':details};
           });
-          const {ics}=await request({action:'export',events:rows,mask});
+          const {ics}=await request({action:'export',events:rows,mask,version});
           if(leaving || !dialog.open || !go.isConnected) return;
           const link=document.createElement('a');
           link.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));

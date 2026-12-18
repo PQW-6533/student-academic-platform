@@ -93,7 +93,8 @@ const AssignmentTools = (() => {
       const found=saved.find(f=>f.name===e.target.value);
       if(!found) return showTasks('all');
       if(found.course!=='all' && !data.allCourses.some(c=>c.id===found.course)) {
-        e.target.value=savedName;
+        savedName=found.name;
+        $('q-remove').disabled=false;
         return showToast(label('unavailable'));
       }
       const {name,query,status,course,day,...rest}=found;

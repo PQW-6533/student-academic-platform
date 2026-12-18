@@ -16,7 +16,7 @@ const Academic = (() => {
   const instant = v => Number.isSafeInteger(v) && Number.isFinite(new Date(v).getTime());
 
   // Sample offsets on either side of any DST transition, then round trip.
-  function fromWall(value, zone = schoolZone) {
+  function fromWall(value, zone = schoolZone, repeated = 'reject') {
     const iso = value.length === 16 ? value + ':00' : value;
     const base = Date.parse(iso + 'Z');
     if (!Number.isFinite(base) || new Date(base).toISOString().slice(0,19) !== iso) throw Error('range');
@@ -25,6 +25,7 @@ const Academic = (() => {
       return time - Date.parse(wall(time,zone) + 'Z');
     }));
     const matches = [...offsets].map(o => base + o).filter(t => wall(t,zone) === iso);
+    if (matches.length && repeated === 'first') return Math.min(...matches);
     if (matches.length !== 1) throw Error('range');
     return matches[0];
   }

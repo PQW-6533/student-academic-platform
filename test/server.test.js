@@ -595,9 +595,22 @@ test('calendar selection, recurrence identity, replay, local edit/delete and iso
   const other=auth.newSession('other-calendar',creds);
   assert.equal((await send(preview,other)).data.events[0].duplicate,false);
   assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:0},other)).status,404);
-  const request={action:'export',events:[{...local,id}]};
+  const request={action:'export',events:[{...local,id}],version:3};
   assert.match((await send(request)).data.ics,/UID:series/);
-  assert.doesNotMatch((await send(request,other)).data.ics,/UID:series/);
+  assert.doesNotMatch((await send({...request,version:0},other)).data.ics,/UID:series/);
   assert.equal((await call('POST',ws,{op:'delete',id,kind:'event',version:3})).data.items.length,1);
   assert.equal(posts,0);
+});
+
+test('deadline exports reject stale clients, label conflicts and suppress self-import',async()=>{
+  const send=body=>call('POST','/api/me/calendar',body);
+  const events=[true,false].map(official=>({id:JSON.stringify(['deadline','task',official]),official,
+    kind:'deadline',startAt:official?'2026-12-10':'2026-12-11',timezone:'America/Detroit',title:'Quiz',allDay:true}));
+  const request={action:'export',events,version:0};
+  assert.equal((await send({...request,version:1})).status,409);
+  const {data:{ics:source}}=await send(request);
+  assert.match(source,/CATEGORIES:Official deadline/);
+  assert.match(source,/CATEGORIES:Personal deadline/);
+  const preview=await send({action:'preview',source,deadlines:events.map(e=>e.id)});
+  assert.deepEqual(preview.data.events.map(e=>e.duplicate),[true,true]);
 });

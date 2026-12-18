@@ -56,3 +56,12 @@ test('malformed, over-limit, ambiguous and invalid calendar data fails closed',(
     calendar('DTSTART:20260601T120000Z\nUID:another'),calendar('BEGIN:VEVENT')])
     assert.throws(()=>parseCalendar(source),{message:'calendar'});
 });
+
+test('calendar timezone, first fall-back occurrence and cancellation without DTSTART',()=>{
+  const source=calendar('DTSTART:20261101T013000').replace('VERSION:2.0','VERSION:2.0\nX-WR-TIMEZONE:America/Detroit');
+  assert.equal(parseCalendar(source)[0].fields.startAt,Date.parse('2026-11-01T05:30:00Z'));
+  const cancel=calendar('RECURRENCE-ID:20260601T130000Z\nSTATUS:CANCELLED');
+  const [record]=parseCalendar(cancel);
+  assert.equal(record.ical.occurrence,Date.parse('2026-06-01T13:00Z'));
+  assert.ok(record.ical.extra.some(p=>p[0]==='status' && p[3]==='CANCELLED'));
+});
