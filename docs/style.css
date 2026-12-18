@@ -39,3 +39,20 @@ textarea { display:block; width:100%; margin-top:.25rem; padding:.55rem .65rem; 
 button.small { padding:.2rem .6rem; font-size:.82rem; margin-top:.35rem; }
 .ok { color:#2e7d32; font-size:.85rem; }
 @media (prefers-color-scheme: dark) { .ok { color:#81c784; } }
+.grades-card { margin-top:1rem; }
+.course { border-top:1px solid var(--line); }
+.course:first-of-type { border-top:0; }
+.course > summary { cursor:pointer; padding:.7rem 0; list-style:none; display:flex; justify-content:space-between; gap:1rem; align-items:baseline; }
+.course > summary::-webkit-details-marker { display:none; }
+.course > summary::before { content:'▸'; color:var(--muted); margin-right:.4rem; }
+.course[open] > summary::before { content:'▾'; }
+.course > summary .name { flex:1; }
+.course .big { font-weight:700; font-variant-numeric:tabular-nums; }
+.period { margin:0 0 1rem 1.1rem; }
+.period h3 { font-size:.92rem; margin:.25rem 0 .4rem; display:flex; justify-content:space-between; }
+.chips { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.5rem; }
+.chip { font-size:.78rem; padding:.15rem .5rem; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
+.status { font-size:.78rem; padding:.05rem .4rem; border-radius:4px; margin-left:.35rem; background:var(--bg); }
+.status.Missing { color:var(--bad); border:1px solid var(--bad); }
+.comment { font-size:.82rem; color:var(--muted); font-style:italic; margin-top:.15rem; }
+.past { color:var(--muted); font-size:.78rem; margin-left:.35rem; }

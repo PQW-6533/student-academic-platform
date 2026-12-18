@@ -114,12 +114,14 @@ async function buildSummary(creds) {
   const perSection = await Promise.allSettled(sections.map((sec) => s.assignments(sec.id)));
   const courses = [];
   const assignments = [];
+  const titles = new Map(); // assignment id -> { title, url }
   sections.forEach((sec, i) => {
     const course = [sec.course_title, sec.section_title].filter(Boolean).join(' · ');
     const r = perSection[i];
-    courses.push({ id: sec.id, title: course, grade: finals.get(String(sec.id)) ?? null, error: r.status === 'rejected' ? r.reason.message : null });
+    courses.push({ id: sec.id, title: course, grade: finals.get(String(sec.id)) ?? null, error: r.status === 'rejected' ? r.reason.message : null, current: true });
     if (r.status !== 'fulfilled') return;
     for (const a of r.value) {
+      titles.set(String(a.id), { title: a.title, url: a.web_url || null });
       const g = grades.get(String(a.id));
       assignments.push({
         id: a.id,
@@ -135,6 +137,69 @@ async function buildSummary(creds) {
       });
     }
   });
+
+  // Courses that only appear in the gradebook (e.g. last semester): look up their names.
+  const known = new Set(courses.map((c) => String(c.id)));
+  const extra = gradeSections.filter((gs) => !known.has(String(gs.section_id)));
+  const extraInfo = await Promise.allSettled(extra.map((gs) => s.get(`/sections/${gs.section_id}`)));
+  extra.forEach((gs, i) => {
+    const info = extraInfo[i].status === 'fulfilled' ? extraInfo[i].value : {};
+    const title = [info.course_title, info.section_title].filter(Boolean).join(' · ') || `Course ${gs.section_id}`;
+    courses.push({ id: gs.section_id, title, grade: finals.get(String(gs.section_id)) ?? null, error: null, current: false });
+  });
+
+  // Grades kept under an older section of the same course (e.g. after a schedule change)
+  // belong to the current course of that name, so show them there.
+  const courseName = (t) => t.split(' · ')[0].trim().toLowerCase();
+  for (const old of courses.filter((c) => !c.current)) {
+    const cur = courses.find((c) => c.current && !c.mergedFrom && courseName(c.title) === courseName(old.title) && !gradeSections.some((g) => String(g.section_id) === String(c.id)));
+    if (!cur) continue;
+    cur.mergedFrom = old.id;
+    if (cur.grade == null) cur.grade = old.grade;
+    old.mergedInto = cur.id;
+  }
+
+  // Full gradebook per course: grading periods, category averages, every graded item.
+  const STATUS = { 1: 'Excused', 2: 'Incomplete', 3: 'Missing' };
+  const TYPE = { assignment: 'Assignment', discussion: 'Discussion', assessment: 'Test/Quiz', assessment_v2: 'Test/Quiz', document: 'Document' };
+  const empty = (v) => v === null || v === undefined || v === '';
+  for (const c of courses) {
+    const gs = gradeSections.find((x) => String(x.section_id) === String(c.mergedFrom ?? c.id));
+    if (!gs) {
+      c.gradebook = null;
+      continue;
+    }
+    const cats = new Map((gs.grading_category || []).map((g) => [String(g.id), g.title]));
+    const finalsBy = new Map((gs.final_grade || []).map((f) => [String(f.period_id), f]));
+    c.gradebook = (gs.period || []).map((p) => {
+      const f = finalsBy.get(String(p.period_id));
+      return {
+        title: p.period_title || 'Grading period',
+        grade: f && !empty(f.grade) ? f.grade : null,
+        categories: ((f && f.grading_category) || [])
+          .filter((g) => !empty(g.grade))
+          .map((g) => ({ title: cats.get(String(g.category_id)) || 'Category', grade: g.grade })),
+        items: (p.assignment || [])
+          .map((a) => {
+            const t = titles.get(String(a.assignment_id));
+            return {
+              title: t?.title || `${TYPE[a.type] || 'Item'} (title hidden by Schoology)`,
+              url: t?.url || null,
+              grade: empty(a.grade) ? null : a.grade,
+              max: empty(a.max_points) ? null : Number(a.max_points),
+              status: STATUS[a.exception] || (a.pending ? 'Pending' : null),
+              category: cats.get(String(a.category_id)) || null,
+              comment: a.comment || null,
+              when: a.timestamp ? a.timestamp * 1000 : null,
+            };
+          })
+          .sort((x, y) => (y.when || 0) - (x.when || 0)),
+      };
+    });
+  }
+  for (let i = courses.length - 1; i >= 0; i--) if (courses[i].mergedInto) courses.splice(i, 1);
+  // newest grading period first (titles like "Quarter 2: 11/..."), catch-all "other" last
+  for (const c of courses) c.gradebook?.sort((a, b) => (a.title === 'other') - (b.title === 'other') || b.title.localeCompare(a.title, undefined, { numeric: true }));
 
   return {
     user: { name: me.name_display || [me.name_first, me.name_last].filter(Boolean).join(' '), uid, picture: me.picture_url || null },

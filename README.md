@@ -60,7 +60,7 @@ GitHub Pages only serves static files, and Schoology's API can't be called strai
 | POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it, set the password, sign in. Same username + key of the same Schoology user again = reset password |
 | POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
 | POST | `/api/logout` | | End this session |
-| GET | `/api/me/summary` | | Courses, assignments, grades (cached 60 s, `?refresh=1` to skip) |
+| GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments, grades (cached 60 s, `?refresh=1` to skip) |
 | POST | `/api/me/upload` | raw file, `X-Filename` header | Upload one file to Schoology's temporary storage, returns `{id}` (max 25 MB) |
 | POST | `/api/me/submit` | `{sectionId, assignmentId, fileIds}` or `{..., text}` | Turn in homework (a new Schoology submission revision) |
 | DELETE | `/api/me` | `{password}` | Delete the account and its saved key |

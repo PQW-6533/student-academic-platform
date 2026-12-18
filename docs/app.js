@@ -118,6 +118,48 @@ function fill(ul, rows, empty) {
   ul.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement('li'), { className: 'empty', textContent: empty })]));
 }
 
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  return e;
+};
+const pct = (g) => (g === null || g === undefined ? '' : typeof g === 'number' || /^\d+(\.\d+)?$/.test(g) ? `${Math.round(Number(g) * 10) / 10}%` : String(g));
+const pts = (i) => (i.grade === null ? '' : i.max ? `${i.grade}/${i.max}` : String(i.grade));
+
+function renderGrades(courses) {
+  const list = [...courses].sort((a, b) => (b.current - a.current) || a.title.localeCompare(b.title));
+  const out = list.map((c) => {
+    const d = el('details', { className: 'course' });
+    d.append(el('summary', {}, el('span', { className: 'name', textContent: c.title }, !c.current && el('span', { className: 'past', textContent: 'past' })), el('span', { className: 'big', textContent: pct(c.grade) })));
+    if (c.error) d.append(el('p', { className: 'meta', textContent: 'Could not load assignments for this course.' }));
+    if (!c.gradebook || !c.gradebook.length) {
+      d.append(el('p', { className: 'meta period', textContent: 'No grades yet.' }));
+      return d;
+    }
+    for (const p of c.gradebook) {
+      const box = el('div', { className: 'period' });
+      box.append(el('h3', {}, el('span', { textContent: p.title }), el('span', { className: 'big', textContent: pct(p.grade) })));
+      if (p.categories.length) box.append(el('div', { className: 'chips' }, ...p.categories.map((k) => el('span', { className: 'chip', textContent: `${k.title}: ${pct(k.grade)}` }))));
+      const ul = el('ul', { className: 'list' });
+      for (const i of p.items) {
+        const title = i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: i.title }) : document.createTextNode(i.title);
+        ul.append(el('li', {},
+          el('span', { className: 'grade', textContent: pts(i) }),
+          title,
+          i.status && el('span', { className: `status ${i.status}`, textContent: i.status }),
+          el('div', { className: 'meta', textContent: [i.category, i.when && new Date(i.when).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ') }),
+          i.comment && el('div', { className: 'comment', textContent: `“${i.comment}”` }),
+        ));
+      }
+      if (!p.items.length) ul.append(el('li', { className: 'empty', textContent: 'No graded items.' }));
+      box.append(ul);
+      d.append(box);
+    }
+    return d;
+  });
+  $('courses').replaceChildren(...(out.length ? out : [el('p', { className: 'empty', textContent: 'No courses found.' })]));
+}
+
 function render(data) {
   $('who-name').textContent = data.user.name || '';
   const now = Date.now();
@@ -126,13 +168,7 @@ function render(data) {
   const recent = all.filter((a) => a.dueDate && a.dueDate < now && now - a.dueDate < 14 * 864e5).sort((x, y) => y.dueDate - x.dueDate);
   fill($('upcoming'), upcoming.map(item), 'Nothing due.');
   fill($('recent'), recent.map(item), 'Nothing in the last two weeks.');
-  fill($('courses'), data.courses.map((c) => {
-    const li = document.createElement('li');
-    if (c.grade != null) li.append(Object.assign(document.createElement('span'), { className: 'grade', textContent: c.grade }));
-    li.append(c.title);
-    if (c.error) li.append(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'Could not load assignments' }));
-    return li;
-  }), 'No courses found.');
+  renderGrades(data.courses);
 }
 
 function showLogin() {
