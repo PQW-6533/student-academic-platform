@@ -1,3 +1,15 @@
+# Quality of life V2 handoff
+
+See [QOL-V2.md](QOL-V2.md) for the implementation, limits and external test plan. The feature branch is `feature/schoology-qol-v2`, based on `e418a6f`. Keep this branch separate for review. The merge instructions below are historical and apply only to V1.
+
+| Commit | Completed work |
+| --- | --- |
+| `f77de2c` | Personal assignment patches, saved filters, validation and dependency setup |
+| `b2bfbbf` and `e22ae88` | Bilingual assignment tools and independent navigation controls |
+| `211d9b8` | Authenticated iCalendar adapter and local snapshots |
+| `ac56dbd` | Import, selection, export, privacy and browser checks |
+| `9793dab` | Time zone, cancellation, selection and deadline round-trip checks |
+
 # Academic Workspace V1 handoff
 
 **Current state** — Final review of [PR #3](https://github.com/PQW-6533/student-academic-platform/pull/3) covers deletion for both sign-in methods, trusted identity resolution, cross-device conflicts, calendar accuracy and Microsoft compatibility. The original base was `a6df633`. The release procedure is a squash merge after successful CI, followed by verification of main CI and the automatic Pages build. The team server and Schoology authorization flow are outside this change.
