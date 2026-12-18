@@ -10,45 +10,36 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          ref: 45e7f1fae271efc64f2cacb5d7690e2c38b9e991
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Inspect public metadata
         run: |
-          python3 - <<'PY'
-          import urllib.request,re,collections
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*args):
-                  return None
-          opener=urllib.request.build_opener(NoRedirect)
-          feeds=[]
-          for host,id in [('www.troycolts.org',45),('www.troycolts.org',33),('www.troycolts.org',1),('www.troy.k12.mi.us',1)]:
-              url='https://'+host+'/fs/calendar-manager/events.ics?calendar_ids='+str(id)
-              req=urllib.request.Request(url,headers={'Accept':'text/calendar','User-Agent':'AcademicCalendar/1.0 (public calendar)'})
-              try:
-                  with opener.open(req,timeout=10) as r:
-                      body=r.read(2097153).decode('utf-8-sig')
-                      print('result',host,id,r.status,r.headers.get('Content-Type'),r.headers.get('Content-Disposition'),len(body),len(body.splitlines()))
-                      if 'BEGIN:VCALENDAR' not in body:
-                          print('nonfeed',re.findall(r'<title>([^<]+)',body)[:1])
-                          continue
-                      body=re.sub(r'\r?\n[ \t]','',body)
-                      print('metadata',re.findall(r'^X-WR-CALNAME:([^\r\n]+)',body,re.M)[:1])
-                      events=body.split('BEGIN:VEVENT')[1:]
-                      print('count',len(events),'recurrence',body.count('RRULE:'),'excluded',body.count('EXDATE'),'types',collections.Counter(re.findall('^DTSTART([^:]*):',body,re.M)).most_common(8))
-                      rows=[]
-                      for e in events:
-                          def prop(name):
-                              m=re.search('^'+name+'(?:;[^:]*)?:([^\r\n]+)',e,re.M)
-                              return m[1] if m else ''
-                          rows.append((prop('DTSTART'),prop('SUMMARY'),prop('UID'),prop('DTEND')))
-                      rows.sort()
-                      if not rows: continue
-                      print('range',id,rows[0][0],rows[-1][0],max(r[3] for r in rows))
-                      if id!=1: print('patterns',[(d,t[:110]) for d,t,_,_ in rows if re.search(r'break|holiday|recess|no (school|class)|closed|clos(ure|ing)|snow day|emergency|half|1/2|early release|dismissal|end of|day off|semester|quarter|marking period|exam|memorial|thanksgiving|labor day|first day|last day|professional|records day',t,re.I)][:130])
-                      print('scope',collections.Counter(t for _,t,_,_ in rows).most_common(12))
-                      feeds.append((host+str(id),rows))
-              except Exception as e: print('failed',id,str(e)[:120])
-          for i,(name,a) in enumerate(feeds):
-              for other,b in feeds[i+1:]:
-                  ids=lambda rows:set(x[2] for x in rows)
-                  times=lambda rows:set((x[0],x[1].lower(),x[3]) for x in rows)
-                  print('overlap',name,other,'UID',len(ids(a)&ids(b)),'same title and time',len(times(a)&times(b)),'identical rows',len(set(a)&set(b)))
-          PY
+          npm ci --ignore-scripts --no-fund --no-audit
+          node --input-type=module <<'JS'
+          import {publicCalendars,sources,publicEvents} from './lib/public-calendar.js';
+          import assert from 'node:assert/strict';
+          const c=publicCalendars({request:async(url,options)=>{
+            const response=await fetch(url,options);
+            const text=await response.clone().text();
+            const src=sources.find(s=>s.url===url);
+            console.log('result',src.id,response.status,response.headers.get('content-type'));
+            try {
+              const {events}=publicEvents(src,text,Date.now());
+              console.log('normalized',src.id,events.length,events.reduce((a,e)=>({...a,[e.category]:(a[e.category]||0)+1}),{}));
+              console.log('unclassified',events.filter(e=>/no school|half day|1\/2 day/i.test(e.title)&&!e.effect).map(e=>e.title).slice(0,12));
+              const local=e=>globalThis.Academic.span(e,'America/Detroit');
+              console.log('range',src.id,events.map(e=>local(e).first).sort()[0],events.map(e=>local(e).last).sort().at(-1));
+            } catch (e) {console.log('error',src.id,e.name,e.message);}
+            return response;
+          }});
+          await c.refresh();
+          const {feeds,complete}=c.snapshot();
+          console.log('cached',feeds.map(f=>[f.id,f.stale,f.events.length]));
+          const [district,...others]=feeds;
+          for (const other of others) console.log('overlap',other.id,other.events.filter(x=>district.events.some(y=>x.externalId===y.externalId&&x.startAt===y.startAt&&x.endAt===y.endAt&&x.title===y.title)).length);
+          console.log('days',c.day('2026-12-22').status,c.day('2027-01-21').status);
+          assert.ok(feeds.every(f=>f.syncedAt && !f.stale));
+          JS
