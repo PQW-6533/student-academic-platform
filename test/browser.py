@@ -40,6 +40,8 @@ def run(browser, width, classic):
             return request.fulfill(json=data)
         if path == '/api/me/submit':
             writes.append(request.request.post_data_json)
+            if len(writes) == 1:
+                return request.fulfill(status=503, json=dict(status='not_sent', ok=False))
             return request.fulfill(status=202, json=dict(status='unverified', ok=False))
         if path == '/api/logout':
             return request.fulfill(json=dict(ok=True))
@@ -75,9 +77,18 @@ def run(browser, width, classic):
         assert page.locator('#full-assignment-list .task-card').count()==1
         page.click('#full-assignment-list .task-card')
     page.fill('#ti-text','中文🙂')
+    page.set_input_files('#ti-files', {'name': 'demo.txt', 'mimeType': 'text/plain', 'buffer': b'demo'})
+    page.click('#ti-send')
+    assert 'Choose either' in page.inner_text('#ti-msg')
+    assert not writes
+    page.set_input_files('#ti-files', [])
+    page.click('#ti-send')
+    page.wait_for_function("document.getElementById('ti-msg').textContent.includes('Nothing was sent')")
+    assert len(writes) == 1 and page.input_value('#ti-text') == '中文🙂'
     page.click('#ti-send')
     page.wait_for_function("document.getElementById('ti-msg').textContent.includes('unconfirmed')")
-    assert len(writes)==1 and str(writes[0]['assignmentId'])=='1' and writes[0]['text']=='中文🙂'
+    assert len(writes) == 2 and writes[0] == writes[1]
+    assert str(writes[0]['assignmentId']) == '1' and writes[0]['text'] == '中文🙂'
     if not classic:
         page.keyboard.press('Escape')
         page.click('#btn-lang')

@@ -1,5 +1,5 @@
 # student-academic-platform
-Academic managment platform for Troy School District students
+Academic management platform for Troy School District students
 
 One page that shows a student's work from every school site, so nobody has to jump between them. Schoology is connected first; more sites (College Board, etc.) come later.
 
@@ -75,12 +75,14 @@ The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub 
 
 ## Verification and configuration
 
+GitHub Actions runs the Node suite on Node 22 and 24 in UTC, America/Detroit and Asia/Shanghai on every push and pull request. A separate browser job checks both dashboards at mobile and desktop widths.
+
 Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's built-in test runner, temporary stores, synthetic records and a loopback HTTP smoke test. No district account is needed. The optional `python test/browser.py` requires Python Playwright and its Chromium installation or a `CHROMIUM_PATH` executable. All page requests in that suite are intercepted.
 
 - The summary includes `provider`, `sync.complete`, `sync.errors`, and assignments with `sectionId`, `id`, `dueAt` (epoch milliseconds or null), `invalidDue`, `status`, and `submission`. Preserve the provider, user, section and assignment identifiers together. Unknown submission state does not prove non-submission.
 - Offset-free times use America/Detroit. Ambiguous or nonexistent local times need review. Only a unique unscoped or period 0 total is displayed as an overall grade. Confirm these conventions with sanitized district examples.
 - An upload host outside the API origin requires an explicitly approved HTTPS origin in `SCHOOLOGY_UPLOAD_ORIGINS` (comma separated). External uploads never receive the OAuth header. Leave this empty until the upload contract is confirmed.
-- A submission needs a fresh non-draft receipt and matching student revision to display success. HTTP 202 with `status: unverified` means check Schoology before retrying. A historical revision alone cannot confirm a new write. Verified evidence is cached in memory for up to one hour. This server uses single-process file storage and in-memory limits.
+- If the revision history is unavailable, malformed or incomplete, HTTP 503 with `status: not_sent` means the server stopped before submitting. A first submission requires an explicit empty history. A submission needs a fresh non-draft receipt and matching student revision to display success. HTTP 202 with `status: unverified` means check Schoology before retrying. A historical revision alone cannot confirm a new write. Verified evidence is cached in memory for up to one hour. This server uses single-process file storage and in-memory limits.
 
 ## Layout
 

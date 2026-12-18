@@ -441,6 +441,7 @@ async function turnIn(a) {
   const files = [...$('ti-files').files];
   const text = $('ti-text').value;
   msg.className = 'form-msg';
+  if (files.length && text.trim()) return (msg.textContent = t('ti.choose'));
   if (!files.length && !text.trim()) return (msg.textContent = t('ti.pick'));
   const big = files.find((f) => f.size > 25 * 1024 * 1024);
   if (big) return (msg.textContent = t('ti.big', { name: big.name }));
@@ -559,15 +560,6 @@ function updatePasswordStrength(pw) {
   [...$('pw-strength-meter').children].forEach((bar, i) => (bar.style.background = i < score ? col : 'var(--surface-subtle)'));
 }
 
-function signedIn(r) {
-  tabToken = r.token;
-  localStorage.setItem('token', r.token);
-  localStorage.setItem('username', r.username);
-  load();
-}
-
-// Signed in = this device has a session token. Only the server saying the session is over
-// (signed_out) brings the sign-in screen back; other errors keep the dashboard with a message.
 let loading = false;
 async function load(refresh = false, quiet = false) {
   if (loading) return;
@@ -581,17 +573,14 @@ async function load(refresh = false, quiet = false) {
     $('dash-error').classList.add('hidden');
     renderAll();
   } catch (e) {
-    if (e.code === 'signed_out') {
-      clearIdentity();
-    } else {
-      if (data) { data.complete = false; renderOverview(); }
-      $('dash-error').textContent = t('err.retry', { msg: e.message });
-      $('dash-error').classList.remove('hidden');
-      $('sync-status').textContent = '';
-    }
+    if (leaving) return;
+    if (data) { data.complete = false; renderOverview(); }
+    $('dash-error').textContent = t('err.retry', { msg: e.message });
+    $('dash-error').classList.remove('hidden');
+    $('sync-status').textContent = '';
   } finally {
     loading = false;
-    $('btn-refresh').classList.remove('spinning');
+    if (!leaving) $('btn-refresh').classList.remove('spinning');
   }
 }
 
@@ -643,7 +632,7 @@ $('disconnect-form').addEventListener('submit', async (e) => {
     if (doneKey) localStorage.removeItem(doneKey);
     clearIdentity();
   } catch (err) {
-    $('disc-msg').textContent = err.message;
+    if (!leaving) $('disc-msg').textContent = err.message;
   }
 });
 

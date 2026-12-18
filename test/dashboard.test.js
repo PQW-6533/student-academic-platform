@@ -115,3 +115,41 @@ test('partial payloads cannot establish a login or dashboard',async()=>{
   await assert.rejects(run("call('POST','/api/login',{})"));
   await assert.rejects(run("call('GET','/api/me/summary')"));
 });
+
+for (const classic of [false, true]) {
+  test('submission distinguishes a blocked write from a lost receipt, classic=' + classic, async () => {
+    const {run, context} = page(classic);
+    const submit = () => run("call('POST', '/api/me/submit', {})");
+    context.fetch = async () => Response.json({status:'not_sent'}, {status:503});
+    await assert.rejects(submit(), /Nothing was sent/);
+    context.fetch = async () => Response.json({status:'unverified'}, {status:202});
+    await assert.rejects(submit(), /unconfirmed/);
+    context.fetch = async () => Response.json({status:'confirmed', ok:'false', revisionId:7});
+    await assert.rejects(submit(), /unconfirmed/);
+    context.fetch = async () => { throw new Error('network'); };
+    await assert.rejects(submit(), /unconfirmed/);
+  });
+
+  test('expiry on a homework operation clears the current login, classic=' + classic, async () => {
+    const {run, context} = page(classic);
+    let reloads = 0;
+    context.location.reload = () => reloads++;
+    run("localStorage.setItem('token', tabToken='old'); localStorage.setItem('username', 'student')");
+    context.fetch = async () => Response.json({code:'signed_out'}, {status:401});
+    await assert.rejects(run("call('POST','/api/me/submit',{})"));
+    assert.equal(context.localStorage.getItem('token'), null);
+    assert.equal(context.localStorage.getItem('username'), null);
+    assert.equal(reloads, 1);
+  });
+}
+
+test('a late signed_out response cannot erase the replacement account', async () => {
+  const {run,context} = page();
+  run("localStorage.setItem('token', tabToken='old')");
+  context.fetch = async () => {
+    context.localStorage.setItem('token', 'new');
+    return Response.json({code:'signed_out'}, {status:401});
+  };
+  await assert.rejects(run("call('GET','/api/me/submission')"));
+  assert.equal(context.localStorage.getItem('token'), 'new');
+});

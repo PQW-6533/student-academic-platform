@@ -147,11 +147,15 @@ test('confirmed file revision, manual check and no duplicate concurrent writes',
     }
     return Response.json({revision:wrote?[revision]:[]});
   });
-  const submit=()=>call('POST','/api/me/submit',{sectionId:5,assignmentId:8,fileIds:[7]});
+  store.putUser('alias', {uid:'9'});
+  const alias = auth.newSession('alias', creds);
+  const submit=owner=>call('POST','/api/me/submit',{sectionId:5,assignmentId:8,fileIds:[7]},owner);
   const first=submit();
   await new Promise(resolve=>setImmediate(resolve));
   const second=await submit();
+  const otherLogin=await submit(alias);
   release();
+  assert.equal(otherLogin.status,409);
   assert.equal(second.status,409);
   assert.equal((await first).data.status,'confirmed');
   assert.deepEqual(writes,[{'file-attachment':{id:['7']}}]);
@@ -234,4 +238,124 @@ test('an upload checks the saved student before sending the file', async t => {
   assert.equal(response.data.id, '7');
   assert.deepEqual(upstream.mock.calls.map(c => new URL(c.arguments[0]).pathname),
     ['/v1/users/me', '/v1/upload', '/v1/slot']);
+});
+
+test('unavailable history reports nothing sent, releases the lock and allows a deliberate retry', async t => {
+  let offline = true;
+  const original = global.fetch;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (offline && new URL(url).pathname.endsWith('/9')) return new Response('private-marker', { status: 503 });
+    return original(url, options);
+  });
+  const submit = () => call('POST', '/api/me/submit', { sectionId: 1, assignmentId: 2, text: 'demo' });
+  const blocked = await submit();
+  assert.equal(posts, 0);
+  assert.equal(blocked.status, 503);
+  assert.equal(blocked.data.status, 'not_sent');
+  assert.doesNotMatch(JSON.stringify(blocked), /private-marker/);
+  offline = false;
+  assert.equal((await submit()).status, 202);
+  assert.equal(posts, 1);
+});
+
+test('logout during revision lookup prevents submission', async t => {
+  const original = global.fetch;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (url.includes('/submissions/')) await call('POST', '/api/logout');
+    return original(url, options);
+  });
+  const r = await call('POST', '/api/me/submit', {sectionId:1, assignmentId:2, text:'demo'});
+  assert.equal(posts, 0);
+  assert.equal(r.status, 401);
+  assert.equal(r.data.code, 'signed_out');
+});
+
+test('logout while an upload slot is pending prevents file transfer', async t => {
+  const spy = t.mock.method(global, 'fetch', async url => {
+    if (url.endsWith('/me')) return Response.json({uid:9});
+    await call('POST', '/api/logout');
+    return Response.json({id:7, upload_location:'https://api.schoology.com/v1/slot'});
+  });
+  const response = await call('POST','/api/me/upload',[Buffer.from('demo')]);
+  assert.equal(spy.mock.callCount(), 2);
+  assert.equal(response.status, 401);
+  assert.equal(response.data.code, 'signed_out');
+});
+
+test('logout is idempotent and only revokes its own session', async () => {
+  const sibling = auth.newSession('fixture-' + caseNumber, creds);
+  await call('POST', '/api/logout');
+  await call('POST', '/api/logout');
+  assert.equal((await call('GET','/api/me/summary')).status, 401);
+  assert.equal((await call('GET','/api/me/summary', null, sibling)).status, 200);
+});
+
+test('legacy and malformed session expirations fail closed and are pruned', () => {
+  const file = 'data/sessions.json';
+  const sessions = JSON.parse(fs.readFileSync(file));
+  const legacy = Object.values(sessions).find(s => s.username === 'fixture-' + caseNumber);
+  delete legacy.until;
+  sessions.invalid = null;
+  fs.writeFileSync(file, JSON.stringify(sessions));
+  assert.equal(auth.sessionUser({headers:{authorization:'Bearer ' + token}}), null);
+  auth.newSession('valid', creds);
+  const kept = JSON.parse(fs.readFileSync(file));
+  assert.equal(kept.invalid, undefined);
+  assert.ok(!Object.values(kept).some(s => s.username === legacy.username));
+});
+
+test('a malformed username cannot sign in or replace another account', async () => {
+  const user = {username:'student', password:'temporary', ...creds};
+  const first = await call('POST','/api/users',user);
+  assert.equal(first.status,201);
+  const malformed = {...user, username:['student']};
+  assert.equal((await call('POST','/api/login',malformed)).status,401);
+  assert.equal((await call('POST','/api/users',malformed)).status,400);
+  assert.equal((await call('GET','/api/me/summary',null,first.data.token)).status,200);
+});
+
+test('reconnection requires an existing account with a matching student ID', async () => {
+  for (const uid of [null, 10, [9]]) {
+    store.putUser('retained', {uid});
+    const r = await call('POST','/api/users',{username:'retained', password:'temporary', ...creds});
+    assert.equal(r.status,409);
+    assert.deepEqual(store.getUser('retained'),{uid});
+  }
+});
+
+test('legacy personal keys migrate without invalidating the existing password', async () => {
+  const user = {username:'legacy', password:'temporary'};
+  store.putUser(user.username, {uid:9, ...creds, pw:auth.hashPassword(user.password)});
+  const login = await call('POST','/api/login',user);
+  assert.equal(login.status,200);
+  assert.deepEqual(vault.unlockKeys(user.username,user.password),creds);
+  const saved = store.getUser(user.username);
+  assert.equal(saved.secret,undefined);
+  assert.equal(saved.key,undefined);
+  assert.equal((await call('POST','/api/login',user)).status,200);
+});
+
+test('cached summaries and verified revisions stay with their owner', async t => {
+  store.putUser('different', {uid:10});
+  const other = auth.newSession('different', {key:'other-fixture',secret:'demo'});
+  t.mock.method(global,'fetch',async (url, options) => {
+    const uid = options.headers.Authorization.includes('other-fixture') ? 10 : 9;
+    const path = new URL(url).pathname;
+    if (path.endsWith('/me')) return Response.json({uid});
+    if (path.endsWith('/sections')) return Response.json({section:[{id:1}]});
+    if (path.endsWith('/grades')) return Response.json({section:[]});
+    if (path.endsWith('/assignments')) return Response.json({assignment:[{id:2}]});
+    if (path.endsWith('/9')) return Response.json({revision:[{uid,revision_id:1,draft:0}]});
+    throw Error('Unexpected route');
+  });
+  const summary = async owner => (await call('GET','/api/me/summary',null,owner)).data;
+  await summary(token);
+  const check = await call('GET','/api/me/submission?sectionId=1&assignmentId=2');
+  assert.equal(check.data.confirmed, true);
+  const theirs = await summary(other);
+  const mine = await summary(token);
+  assert.equal(theirs.user.uid, 10);
+  assert.equal(theirs.assignments[0].submission, 'unknown');
+  assert.equal(mine.user.uid, 9);
+  assert.equal(mine.assignments[0].submission, 'confirmed');
 });

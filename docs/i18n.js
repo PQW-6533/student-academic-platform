@@ -6,6 +6,8 @@ window.I18N = {
     invalidDue: 'Deadline unclear',
     'ti.check': 'Check previous submissions', 'ti.found': 'Schoology has a submitted revision. Check Schoology for its contents.', 'ti.none': 'No submitted revision found.',
     partial: 'Some data is missing. Counts may be incomplete. Refresh or check Schoology.',
+    'ti.blocked': 'Could not check previous submissions. Nothing was sent.',
+    'ti.choose': 'Choose either files or a typed answer.',
     'ti.unknown': 'Submission unconfirmed. Check Schoology before retrying.',
     'logout.warn': 'Signed out locally. Remote sign-out could not be confirmed.',
     'nav.label': 'Main navigation', 'nav.overview': 'Overview', 'nav.assignments': 'Assignments', 'nav.courses': 'Courses', 'nav.account': 'Account',
@@ -40,7 +42,7 @@ window.I18N = {
     'm.due': 'Due {when}', 'm.markDone': '✓ Mark done', 'm.markUndone': 'Mark not done', 'm.open': 'Open in Schoology ↗', 'm.doneLabel': 'Done', 'm.todoLabel': 'To do',
 
     'ti.title': 'Turn in', 'ti.files': 'Files (up to 25 MB each)', 'ti.text': 'Or type your answer', 'ti.send': 'Turn in to Schoology',
-    'ti.note': 'This is a real submission: your teacher will see it. If you add files, the typed answer isn\'t sent.',
+    'ti.note': 'This is a real submission: your teacher will see it. Choose either files or a typed answer.',
     'ti.pick': 'Pick a file or type your answer first.', 'ti.big': '{name} is bigger than 25 MB.', 'ti.confirm': 'Turn this in to Schoology for "{title}"?\nYour teacher will see it.',
     'ti.uploading': 'Uploading {i}/{n}: {name}…', 'ti.sending': 'Turning in…', 'ti.ok': 'Turned in! ✓', 'ti.late': 'Turned in (marked late by Schoology).', 'ti.again': 'Turned in ✓ (you can send another)',
 
@@ -92,6 +94,8 @@ window.I18N = {
     invalidDue: '截止时间待核实',
     'ti.check': '查看历史提交', 'ti.found': 'Schoology 已有提交记录，请前往核对具体内容。', 'ti.none': '未查到已提交的版本。',
     partial: '部分数据未能同步，统计可能不完整。请刷新或查看 Schoology。',
+    'ti.blocked': '无法核对历史提交，本次未提交作业。',
+    'ti.choose': '请选择上传文件或输入答案，不能同时提交。',
     'ti.unknown': '尚未确认提交，请先在 Schoology 核实，再决定是否重试。',
     'logout.warn': '已在本机退出，无法确认服务器是否已注销此次登录。',
     'nav.label': '主导航', 'nav.overview': '总览', 'nav.assignments': '作业清单', 'nav.courses': '课程中心', 'nav.account': '账户',
@@ -126,7 +130,7 @@ window.I18N = {
     'm.due': '截止：{when}', 'm.markDone': '✓ 标记为已完成', 'm.markUndone': '标记为未完成', 'm.open': '在 Schoology 打开 ↗', 'm.doneLabel': '完成', 'm.todoLabel': '待交',
 
     'ti.title': '提交作业', 'ti.files': '文件（每个最大 25 MB）', 'ti.text': '或直接输入答案', 'ti.send': '提交到 Schoology',
-    'ti.note': '这是真实提交，老师会看到。如果添加了文件，输入的文字不会发送。',
+    'ti.note': '这是真实提交，老师会看到。请选择上传文件或输入答案，不能同时提交。',
     'ti.pick': '请先选择文件或输入答案。', 'ti.big': '{name} 超过 25 MB。', 'ti.confirm': '确定把「{title}」提交到 Schoology 吗？\n老师会看到。',
     'ti.uploading': '正在上传 {i}/{n}：{name}…', 'ti.sending': '正在提交…', 'ti.ok': '已提交！✓', 'ti.late': '已提交（Schoology 标记为迟交）。', 'ti.again': '已提交 ✓（可以再交一份）',
 

@@ -205,7 +205,7 @@ async function api(req, res, url) {
     // The username stays with the Schoology account that made it: reconnecting
     // (e.g. forgot password) only works with a key for that same Schoology user.
     const existing = getUser(username);
-    if (existing && existing.uid != null && String(existing.uid) !== uid) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
+    if (existing && (!validId(existing.uid) || String(existing.uid) !== uid)) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
     const pw = hashPassword(password);
     endAllSessions(username);
     saveAccountKeys(username, password, creds, () =>
@@ -224,6 +224,7 @@ async function api(req, res, url) {
     if (!validUsername(username) || typeof password !== 'string')
       return send(res,401,{error:'Wrong username or password'});
     const record = getUser(username);
+    if (record && !validId(record.uid)) return send(res, 409, { error: 'Account identity unavailable' });
     if (record && !record.pw) return send(res, 403, { error: 'This account has no password yet. Connect again below with your Schoology key and secret to set one.', code: 'no_password' });
     if (!record || !checkPassword(password, record.pw)) {
       if (record) noteFail(username);
@@ -244,18 +245,19 @@ async function api(req, res, url) {
   }
 
   if (route === 'POST /api/logout') {
-    const closing = sessionUser(req);
-    endSession(req);
-    if (closing) invalidate(closing.username);
+    const closing = endSession(req);
+    if (closing) invalidate(closing);
     return send(res, 200, { ok: true });
   }
 
   // Everything below needs a signed-in user.
   const session = sessionUser(req);
   const username = session?.username;
+  const active = () => sessionUser(req)?.username === username;
   const viaSchoology = Boolean(session?.creds?.token); // signed in with Schoology: no saved account
   const record = username && (viaSchoology ? { schoology: true } : getUser(username));
-  if (!record) return send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
+  const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
+  if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
 
   if (route === 'GET /api/me/summary') {
     const hit = cache.get(username);
@@ -273,7 +275,7 @@ async function api(req, res, url) {
       const data = await job;
       if (record.uid != null && String(data.user.uid) !== String(record.uid))
         return send(res,409,{error:'Account identity changed'});
-      if (!sessionUser(req)) return send(res,401,{code:'signed_out', error:'Session ended'});
+      if (!active()) return signedOut();
       if (requests.get(username) === job && data.sync.complete) cache.set(username, {at: Date.now(), data});
       return send(res, 200, withReceipts(username, data.sync.complete ? data : {
         ...data, sync: {...data.sync, lastSuccess: hit?.data.fetchedAt ?? null}
@@ -291,12 +293,13 @@ async function api(req, res, url) {
     uploading.add(username);
     try {
       const bytes = await readBytes(req, MAX_UPLOAD);
-      if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
+      if (!active()) return signedOut();
       if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
       const client = clientFor(session.creds, record.uid);
       await client.me();
-      if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
-      const id = await client.uploadFile(name, bytes, req.headers['content-type']);
+      if (!active()) return signedOut();
+      const id = await client.uploadFile(name, bytes, req.headers['content-type'], active);
+      if (!id || !active()) return signedOut();
       return send(res, 200, { id, name });
     } finally {
       uploading.delete(username);
@@ -309,7 +312,7 @@ async function api(req, res, url) {
     if (!validId(section) || !validId(assignment)) return send(res,400,{error:'Missing assignment'});
     if (limited(username + ':verify', 20)) return send(res,429,{error:'Check limit reached'});
     const confirmed = await hasSubmission(clientFor(session.creds, record.uid), section, assignment);
-    if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
+    if (!active()) return signedOut();
     const item = section + ':' + assignment;
     if (confirmed) remember(username, item);
     else verified.get(username)?.delete(item);
@@ -325,22 +328,25 @@ async function api(req, res, url) {
     const sgy = clientFor(session.creds, record.uid);
     if (limited(username + ':submit', 10)) return send(res,429,{error:'Submission limit reached'});
     let write;
-    if (Array.isArray(fileIds) && fileIds.length) {
+    if (fileIds?.length) {
       if (!fileIds.every(validId)) return send(res,400,{error:'Bad file id'});
       write = () => sgy.submitFiles(sectionId, assignmentId, fileIds);
     } else if (typeof text === 'string' && text.trim()) {
       write = () => sgy.submitText(sectionId, assignmentId, text);
     } else return send(res,400,{ error:'Add a file or type your answer first' });
     const item = sectionId + ':' + assignmentId;
-    const key = username + '/' + item;
+    // Different local usernames can refer to the same Schoology student.
+    const key = (record.uid == null ? username : 'schoology:' + record.uid) + '/' + item;
     if (submitting.has(key)) return send(res,409,{error:'Submission in progress'});
     submitting.add(key);
     try {
-      const result = await submitOnce(sgy, String(sectionId), String(assignmentId), write, () => sessionUser(req));
-      if (sessionUser(req)) {
-        if (result.ok) remember(username, item);
-        invalidate(username);
+      const result = await submitOnce(sgy, String(sectionId), String(assignmentId), write, active);
+      if (!active()) return signedOut();
+      if (result.status === 'not_sent') {
+        return send(res, 503, { ...result, error: 'Could not check previous submissions. Nothing was sent.' });
       }
+      if (result.ok) remember(username, item);
+      invalidate(username);
       return send(res, result.ok ? 200 : 202, result);
     } finally {
       submitting.delete(key);
@@ -352,7 +358,7 @@ async function api(req, res, url) {
     if (viaSchoology) return send(res, 400, { error: 'Signed in with Schoology: nothing is saved here. Tap Sign out to end the session.' });
     const { password } = await readJson(req);
     if (typeof password !== 'string') return send(res,400,{error:'Password required'});
-    if (!sessionUser(req)) return send(res,401,{code:'signed_out',error:'Session ended'});
+    if (!active()) return signedOut();
     if (limited(username + ':delete', 5)) return send(res,429,{error:'Try again later'});
     if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
     endAllSessions(username);

@@ -83,3 +83,53 @@ test('array-shaped identity and receipt fields cannot confirm a submission', asy
   }, () => true);
   assert.equal(result.ok, false);
 });
+
+test('failed or malformed revision history prevents the write', async () => {
+  for (const history of [null, {}, [null], [{}], [{ revision_id: [1] }], new Error('offline')]) {
+    let writes = 0;
+    const result = await submitOnce({
+      me: async () => ({ uid: 9 }),
+      submissions: async () => {
+        if (history instanceof Error) throw history;
+        return history;
+      },
+    }, '1', '2', () => { writes++; }, () => true);
+    assert.equal(writes, 0);
+    assert.equal(result.status, 'not_sent');
+  }
+});
+
+test('failed readback after a successful write is unverified and never retried', async () => {
+  let writes = 0;
+  const result = await submitOnce({
+    me: async () => ({ uid: 9 }),
+    submissions: async () => {
+      if (writes) throw new Error('readback failed');
+      return [];
+    },
+  }, '1', '2', async () => { writes++; return { revision: [rev] }; }, () => true);
+  assert.equal(writes, 1);
+  assert.equal(result.status, 'unverified');
+});
+
+test('revision history distinguishes explicit zero from missing or incomplete data', async () => {
+  const c = new Schoology('demo', 'demo');
+  for (const payload of [{}, {revision:[rev], total:2}, {revision:[], links:{next:'/next'}},
+      {revision:[{...rev,uid:10}]}, {revision:[rev,rev], total:2}]) {
+    c.get = async () => payload;
+    await assert.rejects(c.submissions('1','2',9));
+  }
+  for (const payload of [{total:'0'}, {revision:[]}]) {
+    c.get = async () => payload;
+    assert.deepEqual(await c.submissions('1','2',9), []);
+  }
+});
+
+test('the first typed submission accepts string IDs and a confirmed non-draft revision', async t => {
+  const entry = {revision_id:'9007199254740993', uid:'9', section_id:'1', grade_item_id:'2', draft:'0'};
+  const responses = [{id:9}, {total:0}, {revision:[entry]}, {revision:[entry], total:'1'}];
+  const requests = t.mock.method(global, 'fetch', async () => Response.json(responses.shift()));
+  const result = await submitOnce(client,'1','2',() => client.submitText(1,2,'demo'),() => true);
+  assert.deepEqual(result, {ok:true, status:'confirmed', revisionId:entry.revision_id, late:null});
+  assert.deepEqual(requests.mock.calls.map(c => c.arguments[1].method), ['GET','GET','POST','GET']);
+});

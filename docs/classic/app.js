@@ -1,7 +1,5 @@
 const $ = (id) => document.getElementById(id);
 const SCHOOLOGY_API_PAGE = 'https://troyschools.schoology.com/api';
-let current = null; // username while signed in
-
 
 const fmtDue = (d) => d.toLocaleString(undefined, { timeZone: "America/Detroit", timeZoneName: "short", weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -16,7 +14,7 @@ function item(a) {
   const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + fmtDue(a.dueDate)].filter(Boolean).join(' · ') });
   li.append(meta);
   if (a.canSubmit) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: (a.submission === 'confirmed' || submittedNow.has(a.sectionId + ':' + a.id)) ? 'Turned in ✓ (again?)' : 'Turn in' });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: a.submission === 'confirmed' ? 'Turned in ✓ (again?)' : 'Turn in' });
     b.onclick = () => openTurnIn(a);
     li.append(b);
   }
@@ -24,10 +22,14 @@ function item(a) {
 }
 
 // --- Turn in homework ---
-const submittedNow = new Set(); // assignments turned in during this visit
+let sending = false;
 let turnInFor = null;
 
 function openTurnIn(a) {
+  if (sending) {
+    $('turnin').showModal();
+    return;
+  }
   turnInFor = a;
   $('ti-title').textContent = a.title;
   $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + fmtDue(a.dueDate) : '');
@@ -43,6 +45,10 @@ $('ti-send').onclick = async () => {
   const a = turnInFor;
   const files = [...$('ti-files').files];
   const text = $('ti-text').value;
+  if (files.length && text.trim()) {
+    $('ti-msg').textContent = 'Choose either files or a typed answer.';
+    return;
+  }
   if (!files.length && !text.trim()) {
     $('ti-msg').textContent = 'Pick a file or type your answer first.';
     return;
@@ -53,23 +59,28 @@ $('ti-send').onclick = async () => {
     return;
   }
   if (!confirm(`Turn this in to Schoology for "${a.title}"?\nYour teacher will see it.`)) return;
+  sending = true;
   $('ti-send').disabled = true;
   try {
     const fileIds = [];
     for (const [i, f] of files.entries()) {
+      if (leaving) return;
       $('ti-msg').textContent = `Uploading ${i + 1}/${files.length}: ${f.name}…`;
       fileIds.push(await uploadOne(f));
     }
+    if (leaving) return;
     $('ti-msg').textContent = 'Turning in…';
     const r = await call('POST', '/api/me/submit', { sectionId: a.sectionId, assignmentId: a.id, fileIds, text: fileIds.length ? undefined : text });
-    submittedNow.add(a.sectionId + ':' + a.id);
     $('ti-msg').className = 'ok';
     $('ti-msg').textContent = r.late ? 'Turned in (marked late by Schoology).' : 'Turned in! ✓';
     load(true);
   } catch (e) {
+    if (leaving) return;
     $('ti-msg').className = 'msg';
     $('ti-msg').textContent = e.message;
     $('ti-send').disabled = false;
+  } finally {
+    sending = false;
   }
 };
 
@@ -131,30 +142,19 @@ function render(data) {
 }
 
 function showLogin() {
-  current = null;
   $('dash-view').hidden = true;
   $('who').hidden = true;
   $('login-view').hidden = false;
 }
 
-function signedIn(r) {
-  tabToken = r.token;
-  localStorage.setItem('token', r.token);
-  localStorage.setItem('username', r.username);
-  load();
-}
-
 function showDashboard() {
-  current = localStorage.getItem('username');
+  const current = localStorage.getItem('username');
   $('disconnect').hidden = (current || '').startsWith('schoology:');
   $('login-view').hidden = true;
   $('dash-view').hidden = false;
   $('who').hidden = false;
 }
 
-// Signed in = this device has a session token. Only the server saying the session is
-// over (signed_out) brings the sign-in screen back; other errors (Schoology or the
-// server down, no internet) keep the dashboard and show the error there.
 async function load(refresh = false) {
   showDashboard();
   $('dash-msg').textContent = 'Loading…';
@@ -163,11 +163,7 @@ async function load(refresh = false) {
     $('dash-msg').textContent = data.sync?.complete ? '' : 'Partial results. Refresh to check for missing data.';
     render(data);
   } catch (e) {
-    if (e.code === 'signed_out') {
-      clearIdentity();
-    } else {
-      $('dash-msg').textContent = e.message + ' Tap Refresh to try again.';
-    }
+    if (!leaving) $('dash-msg').textContent = e.message + ' Tap Refresh to try again.';
   }
 }
 
@@ -216,7 +212,7 @@ $('disconnect').onclick = async () => {
     await call('DELETE', '/api/me', { password: pw });
     clearIdentity();
   } catch (err) {
-    alert(err.message);
+    if (!leaving) alert(err.message);
   }
 };
 
