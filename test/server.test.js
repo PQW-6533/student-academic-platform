@@ -622,3 +622,14 @@ test('deadline exports reject stale clients, label conflicts and suppress self-i
   const preview=await send({action:'preview',source,deadlines:events.map(e=>e.id)});
   assert.deepEqual(preview.data.events.map(e=>e.duplicate),[true,true]);
 });
+
+test('public calendars need no account and expose no configurable proxy or attendance assumption',async()=>{
+  const get=p=>call('GET','/api/public/'+p,null,'');
+  assert.equal((await get('calendar')).status,200);
+  assert.equal((await get('calendar?url=other')).status,400);
+  assert.equal((await get('school-day?date=2026-02-30')).status,400);
+  const day=await get('school-day?date=2026-12-23');
+  assert.equal(day.data.status,'unknown');
+  assert.equal(day.data.complete,false);
+  assert.equal(day.data.emergencyFeedVerified,false);
+});

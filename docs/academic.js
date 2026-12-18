@@ -84,7 +84,7 @@ const Academic = (() => {
     const deadline = event.kind === 'deadline';
     const isTime = allDay ? validDay : instant;
     if (!present(event.provider) || !present(event.title) || !present(event.id) || !present(timezone) || typeof allDay !== 'boolean' ||
-        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt < startAt || (endAt === startAt && (allDay || !event.ical)))) throw Error('range');
+        !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt < startAt || (endAt === startAt && (allDay || (!event.ical && !event.point))))) throw Error('range');
     wall(0,timezone);
     return {description:'', courseKey:null, assignmentKey:null, color:null, completed:null,
       recurrence:null, exceptions:[], capabilities:readOnly, modified:null, sync:{}, ...event,

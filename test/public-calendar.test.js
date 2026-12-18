@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { sources, publicCalendars, publicEvents, classify, schoolDay } from '../lib/public-calendar.js';
+
+const calendar=(...rows)=>['BEGIN:VCALENDAR','VERSION:2.0','METHOD:PUBLISH','X-WR-CALNAME:'+sources[0].name,...rows,'END:VCALENDAR'].join('\r\n');
+const response=(text,headers={})=>new Response(text,{headers:{'Content-Type':'text/calendar; charset=utf-8',...headers}});
+const event=(id,title,start='20261220',extra=[])=>[
+  'BEGIN:VEVENT','UID:'+id,'SUMMARY:'+title,'DTSTART;VALUE=DATE:'+start,...extra,'END:VEVENT'
+].join('\r\n');
+const sixHours=21600000;
+function fixture(t) {
+  const db=new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE records(collection TEXT,id TEXT,value TEXT,PRIMARY KEY(collection,id))');
+  t.after(()=>db.close());
+  let time=Date.UTC(2026,11,1);
+  const calls=[];
+  const feeds=new Map(sources.map(s=>[s.url,()=>response(calendar(event('a','Winter Break')).replace(sources[0].name,s.name),{ETag:'"v1"'})]));
+  const options={database:()=>db,now:()=>time,request:async(url,opts)=>{
+    assert.equal(opts.credentials,'omit');
+    assert.equal(opts.redirect,'error');
+    assert.ok(opts.signal);
+    assert.ok(!opts.headers.Authorization && !opts.headers.Cookie);
+    calls.push([url,opts]);
+    return feeds.get(url)();
+  }};
+  return {options,calls,feeds,advance:n=>time+=n,service:publicCalendars(options)};
+}
+
+test('a single shared refresh per source, six-hour cache, conditional checks and restart',async t=>{
+  const {service,options,calls,feeds,advance}=fixture(t);
+  assert.equal(service.snapshot().complete,false);
+  await Promise.all([service.refresh(),service.refresh()]);
+  assert.equal(calls.length,2);
+  assert.equal(service.snapshot().complete,true);
+  const afterRestart=publicCalendars(options);
+  advance(sixHours-1);
+  await afterRestart.refresh();
+  assert.equal(calls.length,2);
+  assert.equal(afterRestart.snapshot().feeds[0].events.length,1);
+  const old=service.snapshot().feeds[0];
+  advance(1);
+  feeds.set(sources[0].url,()=>new Response(null,{status:304}));
+  await afterRestart.refresh();
+  assert.equal(calls.length,4);
+  assert.equal(calls[2][1].headers['If-None-Match'],'"v1"');
+  const latest=service.snapshot().feeds[0];
+  assert.ok(latest.syncedAt>old.syncedAt);
+  assert.equal(old.changedAt,latest.changedAt);
+  assert.equal(latest.events[0].id,old.events[0].id);
+});
+test('full refresh deduplicates by UID and instance, handles edits, cancellations and deletions',async t=>{
+  const {service,feeds,advance}=fixture(t);
+  const url=sources[0].url;
+  feeds.set(url,()=>response(calendar(event('a','Latest','20261220',['SEQUENCE:2']),event('a','Older'),
+    event('a','Moved','20261225',['RECURRENCE-ID;VALUE=DATE:20261222']),event('b','Other'))));
+  await service.refresh();
+  const first=service.snapshot().feeds[0].events;
+  assert.equal(first.length,3);
+  assert.equal(first[0].title,'Latest');
+  assert.equal(first[0].capabilities.edit,false);
+  assert.equal(first[0].capabilities.writeExternal,false);
+  feeds.set(url,()=>response(calendar(event('a','Updated'),event('b','Cancelled','20261220',['STATUS:CANCELLED']))));
+  advance(sixHours);
+  await service.refresh();
+  const updated=service.snapshot().feeds[0].events;
+  assert.equal(updated.length,1);
+  assert.equal(updated[0].id,first[0].id);
+  assert.equal(updated[0].title,'Updated');
+});
+test('failed or incomplete downloads retain cached rows and revoke school-day certainty',async t=>{
+  const {service,feeds,advance}=fixture(t);
+  const url=sources[0].url;
+  feeds.set(url,()=>response(calendar(event('a','No School'))));
+  await service.refresh();
+  const first=service.snapshot().feeds[0];
+  assert.equal(service.day('2026-12-20').status,'closed');
+  for(const failure of [()=>new Response('blocked',{status:403}),()=>new Response('<html>Challenge</html>'),
+    ()=>new Response('a'.repeat(2097153)),()=>response(calendar()),()=>response(calendar(event('a','Changed')).slice(0,-10)),
+    ()=>{throw Error('offline');}]) {
+    feeds.set(url,failure);
+    advance(sixHours);
+    await service.refresh();
+    const {feeds:[failed,other],complete}=service.snapshot();
+    assert.equal(complete,false);
+    assert.equal(other.stale,false);
+    assert.equal(failed.stale,true);
+    assert.deepEqual(failed.events,first.events);
+    assert.equal(failed.syncedAt,first.syncedAt);
+    assert.equal(service.day('2026-12-20').status,'unknown');
+  }
+});
+
+test('district wording is interpreted conservatively for high school students',()=>{
+  for(const title of ['NO SCHOOL / WINTER BREAK','NO SCHOOL / MID-WINTER BREAK','Thanksgiving Break - NO SCHOOL',
+    'NO SCHOOL - SPRING BREAK','NO SCHOOL PK-21, Good Friday','MLK Day of Service; NO SCHOOL',
+    'NO SCHOOL (Staff PD)','NO SCHOOL, Staff PD, Diwali, End of Quarter 1','NO SCHOOL - Memorial Day'])
+    assert.equal(classify(title).effect,'closed',title);
+  for(const title of ['1/2 DAY - PK-12 (9-12 Exams)','Conferences (1/2 DAY PK-12)',
+    'First Day of School, Half Day PK-12, Staff PD','Half Day PK-12, Conferences'])
+    assert.equal(classify(title).effect,'half',title);
+  for(const title of ['Possibility of snow','Possible snow day','Snow Day Make-up','Forecast: School Closed',
+    'Preschool & Kdg Half Day ONLY','No School for Elementary','Thanksgiving Day','Winter Break Ends','No School?'])
+    assert.equal(classify(title).effect,null,title);
+  assert.equal(classify('End of Semester 1 / Quarter 2').category,'grading');
+  assert.equal(classify('NO SCHOOL / WINTER BREAK').category,'break');
+  assert.equal(classify('Thanksgiving Day').category,'holiday');
+});
+test('Detroit days use explicit dates and exclusive ends. Timed or tentative events cannot establish a closure',()=>{
+  const {events}=publicEvents(sources[0],calendar(
+    event('a','No School','20260307',['DTEND;VALUE=DATE:20260309']),
+    event('b','No School','20260309',['STATUS:TENTATIVE']),
+    event('c','No School').replace('VALUE=DATE:20261220','TZID=America/New_York:20260309T090000'),
+    event('d','Half Day','20260307')
+  ),1);
+  const day=date=>schoolDay({complete:true,feeds:[{id:sources[0].id,events,syncedAt:1}]},date);
+  assert.equal(day('2026-03-07').conflict,true);
+  assert.equal(day('2026-03-07').status,'unknown');
+  assert.equal(day('2026-03-08').timezone,'America/Detroit');
+  assert.equal(day('2026-03-08').status,'closed');
+  assert.equal(day('2026-03-09').status,'unknown');
+  assert.equal(day('2026-03-10').status,'unknown');
+  assert.equal(day('2026-03-10').emergencyFeedVerified,false);
+});

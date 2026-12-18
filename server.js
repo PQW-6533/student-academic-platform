@@ -10,6 +10,7 @@
 //   DELETE /api/me          {password} or OAuth {confirm:"DELETE"}  erase site data
 // Everything else is served from ./docs (main.html is the page).
 import { resolveAccount } from './lib/account.js';
+import { publicCalendar, startPublicCalendars } from './lib/public-calendar.js';
 import { calendarRequest } from './lib/ical.js';
 import { workspace, WorkspaceError } from './lib/workspace.js';
 import { buildSummary } from './lib/summary.js';
@@ -176,6 +177,15 @@ async function readBytes(req, max) {
 async function api(req, res, url) {
   const route = `${req.method} ${url.pathname.replace(/\/+$/, '')}`;
 
+  if (route === 'GET /api/public/calendar') {
+    if (url.searchParams.size) return send(res,400,{error:'Unexpected calendar parameters'});
+    return send(res,200,publicCalendar.snapshot());
+  }
+  if (route === 'GET /api/public/school-day') {
+    const date=url.searchParams.get('date');
+    if (url.searchParams.size!==1 || !globalThis.Academic.validDay(date)) return send(res,400,{error:'Invalid school date'});
+    return send(res,200,publicCalendar.day(date));
+  }
   if (route === 'GET /api/config') {
     return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock } });
   }
@@ -727,5 +737,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Log unexpected errors without details from requests; a crash restarts the container.
   process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e?.name || 'Error', e?.message?.slice(0, 200)));
   process.on('uncaughtException', (e) => { console.error('Uncaught exception:', e?.name, e?.message?.slice(0, 200)); process.exit(1); });
-  server.listen(PORT, HOST, () => console.log('Student Academic Platform listening on port',PORT));
+  server.listen(PORT, HOST, () => {
+    console.log('Student Academic Platform listening on port',PORT);
+    startPublicCalendars();
+  });
 }
