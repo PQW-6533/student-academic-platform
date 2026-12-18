@@ -40,7 +40,7 @@ Signing out alone preserves workspace data. The two sign-in methods have separat
 
 1. The student gets their own API key at <https://troyschools.schoology.com/api> (Microsoft school login) and copies the **Consumer Key** and **Secret**.
 2. They paste it into the site once and pick a **username and password** for the site.
-3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
+3. The server checks the key with Schoology, then saves it **encrypted in its own box** (table `keyfiles` in `data/app.sqlite`). The box's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. The account record only holds the username, Schoology user id, name and a scrypt hash of the password.
 4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last a year, renewed on every visit. Legacy sessions without a hard expiration require sign-in again.
 5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Delete site data** deletes the account, personal workspace, document links and key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
@@ -128,6 +128,20 @@ The partial-sync banner describes failed operations in English or Chinese. Only 
 
 The past-14-days percentage requires the assignment lists, trustworthy deadlines, at least one recent item and reliable completion evidence for those items. A failed submission check outside that window does not block the percentage. A gradebook outage can also hide completion because grades and exceptions affect whether work is done. A failed refresh preserves the last snapshot and its timestamp.
 
+## Safety checks
+
+Every request goes through `lib/guard.js` before anything else happens:
+
+- **Requests:** only GET/HEAD/POST/DELETE/OPTIONS; addresses up to 2 KB; headers up to 16 KB; malformed HTTP gets 400 and the connection is closed; slow clients are cut off (20 s for headers, 3 min per request).
+- **Bodies:** JSON only (other content types get 415), size-capped per route, at most 8 levels deep, no `__proto__`/`constructor` keys. Each route accepts **only its own fields**, each with a type, length and format rule (IDs digits only, no control characters, passwords up to 200, links up to 2000...). Unknown fields are refused.
+- **Sign-in:** a malformed login gets the same answer as a wrong password; 5 wrong passwords lock the account for 5 minutes; per-client limits on sign-up/login.
+- **Uploads:** up to 25 MB; names cleaned and capped; programs and scripts are refused by extension (`.exe .bat .ps1 .js .vbs .msi .sh .apk ...`) and by content (Windows/Linux/Mac programs and `#!` scripts, even when renamed).
+- **Rate limits:** 600 API requests a minute per client (the real client behind Tailscale Funnel, from the proxy's `X-Forwarded-For`), plus tighter limits per action.
+- **Responses:** `Content-Security-Policy` (no inline scripts on the main page), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, HSTS over https; hidden files are never served.
+- **Crashes:** each request's errors are caught; anything unexpected is logged without request details and the container restarts.
+
+`test/guard.test.js` sends hostile requests of each kind.
+
 ## Layout
 
 | Path | What |
@@ -136,12 +150,13 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | `lib/schoology.js` | Schoology REST client: OAuth 1.0a (two-legged personal keys and three-legged sign-in), file upload, submissions |
 | `lib/summary.js`, `lib/schoology-model.js`, `lib/time.js` | Bounded collection, provider field mapping and school calendar |
 | `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
-| `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
-| `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
+| `lib/db.js`, `lib/records.js` | SQLite store `data/app.sqlite` (owner-only, WAL): accounts, sessions, document links, encrypted key boxes. Old JSON files / `.enc` key files are imported on first use and kept as `*.migrated` backups |
+| `lib/store.js` | Account list (uid, name, password hash; no keys) |
+| `lib/vault.js` | Per-user encrypted key boxes and per-session sealing |
 | `lib/materials.js` | Course folders/files and personal Schoology resources |
-| `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links (`data/links/`) |
+| `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links |
 | `lib/account.js` | Resolve the trusted provider identity and isolated workspace owner from server records and the active session |
-| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
+| `lib/auth.js` | Password hashing, sessions (1 year, renewed on each visit), wrong-password lockout |
 | `lib/workspace.js` | SQLite schema, owner checks, validation and transactions |
 | `docs/academic.js`, `docs/workspace.js`, `docs/calendar.js` | Shared models, personal editors, calendar and their bilingual labels |
 | `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (shared English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |

@@ -16,6 +16,9 @@ const {handle}=await import('../server.js');
 const auth=await import('../lib/auth.js');
 const vault=await import('../lib/vault.js');
 const store=await import('../lib/store.js');
+const records=await import('../lib/records.js');
+const {appDb}=await import('../lib/db.js');
+const keyBox=(u)=>appDb().prepare('SELECT box FROM keyfiles WHERE username=?').get(u)?.box;
 const creds={key:'synthetic',secret:'synthetic'};
 let caseNumber = 0;
 beforeEach(() => {
@@ -65,7 +68,7 @@ test('registration, encrypted vault, login and logout',async()=>{
   assert.equal(r.status,201);
   assert.deepEqual(vault.unlockKeys('sample',user.password),creds);
   assert.equal(vault.unlockKeys('sample','wrong'),null);
-  assert.ok(!fs.readFileSync('data/keys/sample.enc','utf8').includes(creds.key));
+  assert.ok(keyBox('sample') && !keyBox('sample').includes(creds.key));
   token=r.data.token;
   await call('POST','/api/logout');
   assert.equal((await call('GET','/api/me/summary')).status,401);
@@ -105,10 +108,9 @@ test('newer failed sync leaves the previous snapshot stale',async()=>{
 });
 test('failed account update restores encrypted bytes',()=>{
   vault.lockKeys('sample','original',creds);
-  const file='data/keys/sample.enc';
-  const previous=fs.readFileSync(file);
+  const previous=keyBox('sample');
   assert.throws(()=>vault.saveAccountKeys('sample','new-password',creds,()=>{throw Error('write failed');}));
-  assert.deepEqual(fs.readFileSync(file),previous);
+  assert.equal(keyBox('sample'),previous);
 });
 test('unused for a year: signed out',t=>{
   const req={headers:{authorization:'Bearer '+auth.newSession('demo',creds)}};
@@ -176,15 +178,16 @@ test('late summary discarded after logout',async t=>{
   assert.equal((await pending).status,401);
   assert.ok(auth.sessionUser({headers:{authorization:'Bearer '+owner}}));
 });
-test('corrupt records are never overwritten',t=>{
-  for(const [name,write] of [['users',()=>store.putUser('demo',{})],['sessions',()=>auth.newSession('demo',creds)]]) {
-    const file='data/'+name+'.json';
-    const prior=fs.readFileSync(file);
-    t.after(()=>fs.writeFileSync(file,prior));
-    fs.writeFileSync(file,'{invalid');
-    assert.throws(write);
-    assert.equal(fs.readFileSync(file,'utf8'),'{invalid');
-  }
+test('a damaged old JSON store is never imported or overwritten',()=>{
+  const file='data/old-store.json';
+  fs.writeFileSync(file,'{invalid');
+  assert.throws(()=>records.readRecords(file));
+  assert.throws(()=>records.writeRecords(file,{a:1}));
+  assert.equal(fs.readFileSync(file,'utf8'),'{invalid');
+  fs.writeFileSync(file,JSON.stringify({a:{n:1}}));
+  assert.deepEqual({...records.readRecords(file)},{a:{n:1}},'a good file is imported once');
+  assert.ok(!fs.existsSync(file) && fs.existsSync(file+'.migrated'),'and kept as a backup');
+  assert.throws(()=>appDb().prepare("INSERT INTO records VALUES ('x','y','{bad')").run(),'the database refuses invalid JSON');
 });
 test('reconnect revokes earlier sessions, delete removes encrypted key',async()=>{
   const user={username:'renew',password:'temporary',...creds};
@@ -298,14 +301,14 @@ test('logout is idempotent and only revokes its own session', async () => {
 
 test('legacy and malformed session expirations fail closed and are pruned', () => {
   const file = 'data/sessions.json';
-  const sessions = JSON.parse(fs.readFileSync(file));
+  const sessions = records.readRecords(file);
   const legacy = Object.values(sessions).find(s => s.username === 'fixture-' + caseNumber);
   delete legacy.until;
   sessions.invalid = null;
-  fs.writeFileSync(file, JSON.stringify(sessions));
+  records.writeRecords(file, sessions);
   assert.equal(auth.sessionUser({headers:{authorization:'Bearer ' + token}}), null);
   auth.newSession('valid', creds);
-  const kept = JSON.parse(fs.readFileSync(file));
+  const kept = records.readRecords(file);
   assert.equal(kept.invalid, undefined);
   assert.ok(!Object.values(kept).some(s => s.username === legacy.username));
 });
@@ -399,7 +402,10 @@ test('OAuth deletion requires explicit confirmation and erases only the authenti
     assert.equal((await call('DELETE','/api/me',body,first)).status,400);
   }
   assert.equal((await call('GET',space,null,second)).data.items.length,2);
-  const deleted=await call('DELETE','/api/me',{confirm:'DELETE',username:'schoology:10',uid:10},first);
+  // Naming another student in the body is refused outright (unknown fields), and changes nothing.
+  assert.equal((await call('DELETE','/api/me',{confirm:'DELETE',username:'schoology:10',uid:10},first)).status,400);
+  assert.equal((await call('GET',space,null,second)).data.items.length,2);
+  const deleted=await call('DELETE','/api/me',{confirm:'DELETE'},first);
   assert.deepEqual(deleted.data,{deleted:'schoology:9'});
   for (const session of [first,second]) {
     assert.equal((await call('GET',space,null,session)).status,401);

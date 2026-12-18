@@ -24,6 +24,7 @@ import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
 import { courseFolder, myResources } from './lib/materials.js';
+import { InputError, clientIp, checkRequestLine, checkJsonType, checkJsonShape, fields, rules, uploadName, uploadType, uploadBytes, securityHeaders } from './lib/guard.js';
 import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -106,21 +107,33 @@ function cors(req, res) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
 function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...securityHeaders(res.req) });
   res.end(JSON.stringify(body));
 }
 
 async function readJson(req, max = 30_000) {
+  checkJsonType(req);
   const bytes = await readBytes(req, max);
+  let value;
   try {
     const raw = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-    const value = JSON.parse(raw || '{}');
+    value = JSON.parse(raw || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
-    return value;
   } catch {
     throw new SchoologyError(400, 'Body must be JSON');
   }
+  return checkJsonShape(value);
 }
+
+// Field rules for request bodies (see lib/guard.js). Unknown fields are refused.
+const F = {
+  username: [rules.text(80, { min: 1 }), true],
+  password: [rules.text(200, { min: 1 }), true],
+  key: [rules.text(100, { min: 8, pattern: /^\s*[A-Za-z0-9]+\s*$/ }), true],
+  secret: [rules.text(100, { min: 8, pattern: /^\s*[A-Za-z0-9]+\s*$/ }), true],
+  section: [rules.id(), true],
+  assignment: [rules.id(), true],
+};
 
 function clientFor(creds, expectedUid) {
   const client = creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
@@ -226,14 +239,15 @@ async function api(req, res, url) {
   }
 
   // Connect (or reconnect) a Schoology key and set the account password.
-  if (['POST /api/users','POST /api/login'].includes(route) && limited(req.socket.remoteAddress + route, 30))
+  if (['POST /api/users','POST /api/login'].includes(route) && limited(clientIp(req) + route, 30))
     return send(res, 429, {error:'Try again later'});
   if (route === 'POST /api/users') {
-    const { username: rawName, key, secret, password } = await readJson(req);
+    const { username: rawName, key, secret, password } = fields(await readJson(req), { username: F.username, key: F.key, secret: F.secret, password: F.password });
     const username = normalize(rawName);
     if (!validUsername(username)) return send(res, 400, { error: 'Username: 2-40 letters, numbers, . _ -' });
     if (typeof key !== 'string' || typeof secret !== 'string' || !key.trim() || !secret.trim()) return send(res, 400, { error: 'Consumer key and secret are both required' });
     if (typeof password !== 'string' || password.length < MIN_PASSWORD) return send(res, 400, { error: `Password must be at least ${MIN_PASSWORD} characters` });
+    if (password.length > 200) return send(res, 400, { error: 'Password is too long (200 characters at most)' });
     const creds = { key: key.trim(), secret: secret.trim() };
     let me;
     try {
@@ -257,7 +271,9 @@ async function api(req, res, url) {
   }
 
   if (route === 'POST /api/login') {
-    const { username: rawName, password } = await readJson(req);
+    let rawName, password;
+    try { ({ username: rawName, password } = fields(await readJson(req), { username: F.username, password: F.password })); }
+    catch (e) { if (e instanceof InputError && e.status === 400) return send(res, 401, { error: 'Wrong username or password' }); throw e; }
     const username = normalize(rawName);
     const wait = lockedFor(username);
     if (wait) return send(res, 429, { error: `Too many wrong passwords. Try again in ${Math.ceil(wait / 60)} min.` });
@@ -359,17 +375,18 @@ async function api(req, res, url) {
   // Homework, step 1: upload one file (raw body; name in X-Filename) to Schoology's temporary storage.
   if (route === 'POST /api/me/upload') {
     if (limited(username + ':upload', 20)) return send(res,429,{error:'Upload limit reached'});
-    const name = decodeURIComponent(String(req.headers['x-filename'] || 'file')).replace(/[\\/\r\n]/g, '_').slice(0, 200);
+    const name = uploadName(req.headers['x-filename'] || 'file'); // refuses programs/scripts and odd names
+    const type = uploadType(req.headers['content-type']);
     if (uploading.has(username) || uploading.size >= 4) return send(res,429,{error:'Upload in progress'});
     uploading.add(username);
     try {
       const bytes = await readBytes(req, MAX_UPLOAD);
       if (!active()) return signedOut();
-      if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
+      uploadBytes(bytes); // empty files and executables are refused
       const client = clientFor(session.creds, record.uid);
       await client.me();
       if (!active()) return signedOut();
-      const id = await client.uploadFile(name, bytes, req.headers['content-type'], active);
+      const id = await client.uploadFile(name, bytes, type, active);
       if (!id || !active()) return signedOut();
       return send(res, 200, { id, name });
     } finally {
@@ -392,7 +409,8 @@ async function api(req, res, url) {
 
   // Homework, step 2: turn in the uploaded files, or typed text, for one assignment.
   if (route === 'POST /api/me/submit') {
-    const { sectionId, assignmentId, fileIds, text } = await readJson(req, 900_000);
+    const { sectionId, assignmentId, fileIds, text } = fields(await readJson(req, 900_000), {
+      sectionId: F.section, assignmentId: F.assignment, fileIds: [rules.ids(20), false], text: [rules.text(200_000, { multiline: true }), false] });
     if (!validId(sectionId) || !validId(assignmentId)) return send(res, 400, { error: 'Missing assignment' });
     if (fileIds !== undefined && !Array.isArray(fileIds)) return send(res, 400, { error: 'Invalid file list' });
     if (fileIds?.length && text != null && text !== '') return send(res, 400, { error: 'Choose files or text' });
@@ -465,7 +483,7 @@ async function api(req, res, url) {
   if (route === 'POST /api/me/ms/start') {
     if (!MS.enabled) return send(res, 400, { error: 'Microsoft is not set up on this server yet' });
     if (limited(username + ':ms', 10)) return send(res, 429, { error: 'Try again later' });
-    const { returnTo } = await readJson(req);
+    const { returnTo } = fields(await readJson(req), { returnTo: [rules.text(2000), false] });
     if (!active()) return signedOut();
     sweepMs();
     const state = crypto.randomBytes(18).toString('base64url');
@@ -475,7 +493,7 @@ async function api(req, res, url) {
     return send(res, 200, { url: target });
   }
   if (route === 'POST /api/me/ms/finish') {
-    const { handoff } = await readJson(req);
+    const { handoff } = fields(await readJson(req), { handoff: [rules.text(64, { pattern: /^[\w-]+$/ }), true] });
     if (!active()) return signedOut();
     sweepMs();
     const h = msHandoffs.get(String(handoff || ''));
@@ -508,7 +526,7 @@ async function api(req, res, url) {
     const g = graph();
     if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
     if (limited(username + ':mscreate', 10)) return send(res, 429, { error: 'Try again later' });
-    const b = await readJson(req);
+    const b = fields(await readJson(req), { sectionId: F.section, assignmentId: F.assignment, title: [rules.text(300), false], course: [rules.text(200), false] });
     if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key) return send(res, 400, { error: 'Bad assignment' });
@@ -525,7 +543,7 @@ async function api(req, res, url) {
   }
   if (route === 'POST /api/me/links') {
     if (limited(username + ':links', 30)) return send(res, 429, { error: 'Try again later' });
-    const b = await readJson(req);
+    const b = fields(await readJson(req), { sectionId: F.section, assignmentId: F.assignment, url: [rules.text(2000), false], name: [rules.text(200), false], itemId: [rules.text(200, { min: 1, pattern: /^[\w!.-]+$/ }), false] });
     if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key) return send(res, 400, { error: 'Bad assignment' });
@@ -554,7 +572,7 @@ async function api(req, res, url) {
     }
   }
   if (route === 'DELETE /api/me/links') {
-    const b = await readJson(req);
+    const b = fields(await readJson(req), { sectionId: F.section, assignmentId: F.assignment, linkId: [rules.text(40, { pattern: /^[0-9a-f]+$/ }), true] });
     if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key || typeof b.linkId !== 'string') return send(res, 400, { error: 'Bad link' });
@@ -563,7 +581,7 @@ async function api(req, res, url) {
 
   // Disconnect only this site's account. Never delete or revoke provider data.
   if (route === 'DELETE /api/me') {
-    const body = await readJson(req);
+    const body = fields(await readJson(req), { password: [rules.text(200), false], confirm: [rules.text(20), false] });
     if (!active()) return signedOut();
     if (limited(username + ':delete', 5)) return send(res,429,{error:'Try again later'});
     if (viaSchoology) {
@@ -608,9 +626,11 @@ async function serveStatic(req, res, url) {
     if (!inside(root,file)) return send(res,403,{error:'Forbidden'});
     if ((await fs.promises.stat(file)).isDirectory()) file = await fs.promises.realpath(path.join(file,'main.html'));
     if (!inside(root,file)) return send(res,403,{error:'Forbidden'});
+    if (path.relative(root, file).split(path.sep).some((part) => part.startsWith('.'))) return send(res, 404, { error: 'Not found' });
     const buf = await fs.promises.readFile(file);
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-      'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-cache' });
+    const html = path.extname(file) === '.html';
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control':'no-cache',
+      ...securityHeaders(req, { html, legacyInline: html && path.relative(root, file) !== 'main.html' }) });
     res.end(buf);
   } catch {
     send(res,404,{error:'Not found'});
@@ -619,10 +639,15 @@ async function serveStatic(req, res, url) {
 
 export async function handle(req, res) {
   try {
+    checkRequestLine(req);
     let url;
     try { url = new URL(req.url, 'http://localhost'); }
     catch { return send(res,400,{error:'Invalid URL'}); }
-    if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url);
+    if (!url.pathname.startsWith('/api/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
+      return await serveStatic(req, res, url);
+    }
+    if (url.searchParams.size > 20 || limited('ip:' + clientIp(req), 600)) return send(res, 429, { error: 'Too many requests. Slow down a little.' });
     cors(req, res);
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -630,6 +655,7 @@ export async function handle(req, res) {
     }
     await api(req, res, url);
   } catch (e) {
+    if (e instanceof InputError) return send(res, e.status, { error: e.message });
     if (e instanceof WorkspaceError) return send(res, e.status, { code:e.message, error:'Workspace change rejected' });
     const badInput = e instanceof URIError;
     const status = badInput ? 400 : e instanceof SchoologyError
@@ -643,5 +669,19 @@ export async function handle(req, res) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  http.createServer(handle).listen(PORT, HOST, () => console.log('Student Academic Platform listening on port',PORT));
+  const server = http.createServer({ maxHeaderSize: 16 * 1024 }, handle);
+  server.requestTimeout = 180_000;   // whole request (25 MB uploads on slow phones)
+  server.headersTimeout = 20_000;    // slow-header attacks
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 60;
+  server.maxRequestsPerSocket = 200;
+  // Malformed HTTP: answer 400 and drop the connection instead of crashing.
+  server.on('clientError', (err, socket) => {
+    if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+    else socket.destroy();
+  });
+  // Log unexpected errors without details from requests; a crash restarts the container.
+  process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e?.name || 'Error', e?.message?.slice(0, 200)));
+  process.on('uncaughtException', (e) => { console.error('Uncaught exception:', e?.name, e?.message?.slice(0, 200)); process.exit(1); });
+  server.listen(PORT, HOST, () => console.log('Student Academic Platform listening on port',PORT));
 }
