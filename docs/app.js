@@ -47,7 +47,7 @@ function fill(ul, rows, empty) {
 }
 
 function render(data) {
-  $('who-name').textContent = data.user.name;
+  $('who-name').textContent = data.user.name || '';
   const now = Date.now();
   const all = data.assignments.map((a) => ({ ...a, dueDate: parseDue(a.due) }));
   const upcoming = all.filter((a) => a.dueDate && a.dueDate >= now).sort((x, y) => x.dueDate - y.dueDate);
@@ -76,28 +76,32 @@ function signedIn(r) {
   load();
 }
 
+function showDashboard() {
+  current = localStorage.getItem('username');
+  $('disconnect').hidden = (current || '').startsWith('schoology:');
+  $('login-view').hidden = true;
+  $('dash-view').hidden = false;
+  $('who').hidden = false;
+}
+
+// Signed in = this device has a session token. Only the server saying the session is
+// over (signed_out) brings the sign-in screen back; other errors (Schoology or the
+// server down, no internet) keep the dashboard and show the error there.
 async function load(refresh = false) {
+  showDashboard();
   $('dash-msg').textContent = 'Loading…';
   try {
     const data = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
-    current = localStorage.getItem('username');
-    $('disconnect').hidden = (current || '').startsWith('schoology:');
-    $('login-view').hidden = true;
-    $('dash-view').hidden = false;
-    $('who').hidden = false;
     $('dash-msg').textContent = '';
+    if (data.user?.name) localStorage.setItem('name', data.user.name);
     render(data);
   } catch (e) {
-    $('dash-msg').textContent = '';
     if (e.code === 'signed_out') {
       localStorage.removeItem('token');
       showLogin();
-      $('login-msg').textContent = current ? e.message : '';
-    } else if (current) {
-      $('dash-msg').textContent = e.message;
+      $('login-msg').textContent = 'Your sign-in ended. Please sign in again.';
     } else {
-      showLogin();
-      $('login-msg').textContent = e.message;
+      $('dash-msg').textContent = e.message + ' Tap Refresh to try again.';
     }
   }
 }
@@ -141,6 +145,7 @@ $('refresh').onclick = () => load(true);
 $('logout').onclick = async () => {
   await call('POST', '/api/logout').catch(() => {});
   localStorage.removeItem('token');
+  localStorage.removeItem('name');
   showLogin();
 };
 
@@ -185,6 +190,11 @@ async function init() {
     .catch(() => {});
   const u = localStorage.getItem('username') || '';
   if (!u.startsWith('schoology:')) $('login-username').value = u;
-  if (localStorage.getItem('token')) load();
+  if (localStorage.getItem('token')) {
+    $('who-name').textContent = localStorage.getItem('name') || '';
+    load();
+  } else {
+    showLogin();
+  }
 }
 init();
