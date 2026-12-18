@@ -192,7 +192,7 @@ function statusBadge(a) {
   const r = relTime(a);
   return `<span class="badge-soft ${r.cls}">${esc(r.text)}</span>` + locked;
 }
-function taskCard(a) {
+function taskCard(a,tools=false) {
   const n = num(a.grade);
   const pct = n !== null && a.maxPoints ? Math.round((n / a.maxPoints) * 100) : null;
   return `<article class="task-card ${a.done ? 'is-done' : ''}" style="--course-color:${a.course.color};" data-task-id="${esc(a.id)}">
@@ -211,6 +211,7 @@ function taskCard(a) {
       ${a.conflict ? Workspace.warning(a) : ''}
       ${linksOf(a).length ? `<span>·</span><span class="doc-count">📄 ${linksOf(a).length}</span>` : ''}
     </div>
+    ${tools===true ? AssignmentTools.card(a) : ''}
     ${pct !== null ? `<div class="score-bar-wrap"><div class="score-bar"><div class="score-bar-fill" style="width:${Math.min(100, pct)}%;"></div></div><span class="score-text num">${pct}%</span></div>` : ''}
   </article>`;
 }
@@ -318,6 +319,7 @@ function renderOverview() {
 }
 
 function showTasks(filter) {
+  AssignmentTools.reset();
   state.statusFilter = filter;
   state.courseFilter = 'all';
   state.search = $('assignment-search').value = '';
@@ -326,7 +328,7 @@ function showTasks(filter) {
 const MAX_LIST = 150;
 function renderAssignments() {
   const withWork = data.allCourses.filter((c) => data.assignments.some((a) => a.course.id === c.id));
-  if (!withWork.some(c => c.id === state.courseFilter)) state.courseFilter = 'all';
+  if (!data.allCourses.some(c => c.id === state.courseFilter)) state.courseFilter = 'all';
   const cf = $('course-filters');
   cf.innerHTML = `<button class="chip ${state.courseFilter === 'all' ? 'active' : ''}" data-cfilter="all">${t('as.allCourses')}</button>` +
     withWork.map((c) => `<button class="chip ${state.courseFilter === c.id ? 'active' : ''}" data-cfilter="${esc(c.id)}"><span class="course-dot" style="background:${c.color};margin-right:4px;"></span>${esc(c.name)}</button>`).join('');
@@ -341,6 +343,7 @@ function renderAssignments() {
   if (f === 'day') $('day-filter').textContent = new Date(state.day).toLocaleDateString(locale(), { timeZone: 'UTC' });
   const soonest = f === 'upcoming' || f === 'soon';
   const list = data.assignments.filter((a) => {
+    if (!AssignmentTools.match(a)) return false;
     if (state.courseFilter !== 'all' && a.course.id !== state.courseFilter) return false;
     if (f === 'todo' && a.done) return false;
     if (f === 'day' && (a.done || a.day !== state.day)) return false;
@@ -351,17 +354,18 @@ function renderAssignments() {
     if (f === 'done' && !a.done) return false;
     if (q && !`${a.title} ${a.course.name} ${a.type}`.toLowerCase().includes(q)) return false;
     return true;
-  }).sort((x, y) => (soonest ? (x.due - y.due) : ((y.due || 0) - (x.due || 0))));
+  }).sort((x,y)=>AssignmentTools.compare(x,y,soonest));
 
   const box = $('full-assignment-list');
   box.className = `assignment-list ${state.layout === 'compact' ? 'compact' : ''}`;
   const visible = state.visible || MAX_LIST;
   box.innerHTML = list.length
-    ? list.slice(0, visible).map(taskCard).join('')
+    ? list.slice(0, visible).map(a=>taskCard(a,true)).join('')
     : '<div class="empty-note">' + t('as.none') + '</div>';
   $('more-items').hidden = list.length <= visible;
   $('more-items').onclick = () => { state.visible = visible + MAX_LIST; renderAssignments(); };
   bindTasks(box);
+  AssignmentTools.render(list.slice(0,visible),box);
 }
 
 function renderCourses() {

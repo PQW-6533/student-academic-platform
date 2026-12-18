@@ -124,3 +124,14 @@ test('exclusive event endings and a timed deadline stay accurate through the fal
   const midnight=Date.parse('2026-11-02T00:00:00-05:00');
   assert.equal(A.span({...repeated,endAt:midnight},zone).last,'2026-11-01');
 });
+
+test('pinned first, missing values last, remaining workload wins over estimate',()=>{
+  const tools=vm.runInNewContext(readFileSync(new URL('../docs/assignment-tools.js',import.meta.url),'utf8')+';AssignmentTools',{locale:()=>'en'});
+  const a={due:null,priority:'high',estimatedMinutes:120,remainingMinutes:5,difficulty:'low',done:true,course:{name:'Art'}};
+  const b={due:100,priority:'low',estimatedMinutes:30,difficulty:'high',done:false,course:{name:'Zoo'}};
+  const before=(sort,x=a,y=b,reverse=false)=>tools.compare(x,y,false,{sort,reverse})<0;
+  for(const key of ['course','priority','workload']) assert.ok(before(key));
+  for(const key of ['deadline','difficulty','completion']) assert.ok(!before(key));
+  assert.ok(!before('deadline',a,b,true));
+  assert.ok(before('deadline',{...a,pinned:true}));
+});

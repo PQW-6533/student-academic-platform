@@ -9,3 +9,5 @@ Branch `feature/schoology-qol-v2` starts at `e418a6f` with the integration fixes
 - Resume from the branch tip. Run the existing Node matrix, Chromium suites and Docker recovery job. Use synthetic data only.
 
 - Implemented server-side assignment patches and saved filter validation. Calendar preferences merge independently. Added ical.js as a pinned runtime dependency. Next wire controls, calendar file handling and browser tests.
+
+- Added bilingual assignment sorting, named filters, pinning and bulk controls. Server checkpoint passed all four CI jobs. Next implement file interoperability and verify the full suite.
