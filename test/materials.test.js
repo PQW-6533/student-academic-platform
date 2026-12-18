@@ -32,7 +32,7 @@ test('course folder lists folders, files, links, pages and assignments safely', 
     ['folder', 'Unit 1'], ['link', 'Slides'], ['file', 'Notes.pdf'], ['assignment', 'Lab'], ['page', 'Read me'], ['link', 'Evil link']]);
   assert.equal(r.items[0].desc, 'Intro & more', 'HTML is stripped');
   assert.equal(r.items[1].url, 'https://docs.google.com/x');
-  assert.deepEqual(r.items[2].files, [{ name: 'Notes.pdf', size: 2048, ext: 'pdf' }]);
+  assert.deepEqual(r.items[2].files, [{ name: 'Notes.pdf', size: 2048, ext: 'pdf', path: null }]);
   assert.equal(r.items[2].url, 'https://school.example/course/5/materials?f=0', 'files open on Schoology');
   assert.ok(!r.items[5].url.startsWith('javascript'), 'non-https links are never passed on');
 });
@@ -40,4 +40,35 @@ test('course folder lists folders, files, links, pages and assignments safely', 
 test('resources: own collection first, unreadable ones marked', async () => {
   const r = await myResources(fake, 7);
   assert.deepEqual(r.map((c) => [c.title, c.mine, c.items && c.items.length]), [['Home', true, 1], ['Group stuff', false, null]]);
+});
+
+test('file links: only Schoology attachment paths, only to its file server', async (t) => {
+  const { Schoology } = await import('../lib/schoology.js');
+  const s = new Schoology('k', 's');
+  const good = 'https://api.schoology.com/v1/attachment/12/source/0a1b.pdf';
+  let next = { status: 302, headers: { location: 'https://files-cdn.schoology.com/x?Signature=1' } };
+  const f = t.mock.method(global, 'fetch', async () => new Response(null, next));
+  assert.equal(await s.fileLink(good), 'https://files-cdn.schoology.com/x?Signature=1');
+  await s.fileLink('https://api.schoology.com/v1/submission/12/source/0a1b.pdf'); // a turned-in file
+  for (const bad of ['https://evil.example/v1/attachment/12/source/a.pdf', good + '/../../users/me', 'https://api.schoology.com/v1/users/me', good + '?x=1', null])
+    await assert.rejects(s.fileLink(bad), { status: 400 });
+  assert.equal(f.mock.callCount(), 2, 'refused paths are never requested');
+  next = { status: 302, headers: { location: 'https://evil.example/x' } };
+  await assert.rejects(s.fileLink(good), { status: 502 });
+  next = { status: 403 };
+  await assert.rejects(s.fileLink(good), { status: 404 });
+});
+
+test('assignment files: attachments, links and turned-in files, drafts left out', async () => {
+  const { assignmentFiles } = await import('../lib/materials.js');
+  const file = (n) => ({ filename: n, filesize: 5, extension: 'pdf', download_path: 'https://api.schoology.com/v1/attachment/7/source/ab.pdf' });
+  const s = { get: async (p) => p.includes('/submissions/') ? { revision: [
+    { draft: 0, created: 1, attachments: { files: { file: [file('old.pdf')] } } },
+    { draft: 1, created: 9, attachments: { files: { file: [file('draft.pdf')] } } },
+    { draft: 0, created: 5, attachments: { files: { file: [file('new.pdf')] } } }] }
+    : { attachments: { files: { file: [file('sheet.pdf'), { ...file('odd.pdf'), download_path: 'https://evil.example/' }] }, links: { link: [{ title: 'Site', url: 'https://a.example/' }, { title: 'bad', url: 'javascript:1' }] } } } };
+  const r = await assignmentFiles(s, '9', '1', '2');
+  assert.deepEqual(r.files.map((f) => [f.name, Boolean(f.path)]), [['sheet.pdf', true], ['odd.pdf', false]]);
+  assert.deepEqual(r.links.map((l) => l.title), ['Site']);
+  assert.deepEqual(r.submitted.map((f) => f.name), ['new.pdf', 'old.pdf']);
 });

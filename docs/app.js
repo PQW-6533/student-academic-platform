@@ -458,7 +458,7 @@ function openAssignment(id) {
       ${canMark ? `<button class="btn ${a.done ? 'btn-ghost' : 'btn-primary'}" id="detail-toggle-done">${a.done ? t('m.markUndone') : t('m.markDone')}</button>` : '<span></span>'}
       ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" class="btn btn-ghost">${t('m.open')}</a>` : ''}
     </div>
-    ${a.manual ? '' : docsSection(a)}
+    ${a.manual ? '' : '<div id="assign-files"></div>' + docsSection(a)}
     ${a.hasDropbox || a.canSubmit ? `
       <button class="btn btn-ghost" id="check-submission">${t('ti.check')}</button>
       <p id="check-result" role="status"></p>
@@ -477,7 +477,7 @@ function openAssignment(id) {
   if (canMark) $('detail-toggle-done').onclick = async () => { await toggleDone(a.id); if (getA(a.id)) openAssignment(a.id); };
   if (a.canSubmit) $('ti-send').onclick = () => turnIn(a);
   Workspace.bind(a);
-  if (!a.manual) bindDocs(a);
+  if (!a.manual) { bindDocs(a); loadAssignmentFiles(a); }
   if (a.hasDropbox || a.canSubmit) {
     const check = $('check-submission');
     const result = $('check-result');
@@ -577,11 +577,11 @@ function gradebookHTML(c) {
 }
 
 // One course: header (grade, points) + tabs: assignments, files & materials, grades.
-const course = { id: null, tab: 'assign', stack: [] };
+const course = { id: null, tab: 'files', stack: [] };
 function openCourse(id) {
   const c = getC(id);
   if (!c) return;
-  if (course.id !== c.id) { course.id = c.id; course.tab = 'assign'; course.stack = [{ id: '0', title: t('mat.top') }]; }
+  if (course.id !== c.id) { course.id = c.id; course.tab = 'files'; course.stack = [{ id: '0', title: t('mat.top') }]; }
   switchView('course');
 }
 function renderCourse() {
@@ -620,28 +620,64 @@ const matIcon = (it) => it.kind === 'folder' ? '<span class="doc-icon folder">�
   : it.kind === 'file' ? docIcon(it.files?.[0]?.name || it.title, 'file')
   : it.kind === 'link' ? '<span class="doc-icon">🔗</span>'
   : `<span class="doc-icon" style="background:var(--accent);">${it.kind === 'assignment' ? '✎' : it.kind === 'page' ? '¶' : '?'}</span>`;
+// Open a Schoology file: our server swaps its path for a temporary link, then the browser loads it
+// straight from Schoology. The tab is opened first, or the phone would block it as a pop-up.
+async function openFile(path, fallback) {
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  showToast(t('file.opening'));
+  try {
+    const { url } = await call('POST', '/api/me/file', { path });
+    if (!safeUrl(url)) throw new Error(t('err.server'));
+    if (tab) tab.location.replace(url); else location.href = url;
+  } catch (e) {
+    // Schoology refuses a few files (404 here): those only open on its own page.
+    const page = e.status === 404 ? safeUrl(fallback) : null;
+    if (page && tab) tab.location.replace(page); else tab?.close();
+    showToast(e.status === 404 ? t('file.blocked') : e.message);
+  }
+}
+const fileRow = (f, i, group, meta = '') => `<button type="button" class="mat-row" data-file="${group}:${i}" ${f.path ? '' : 'disabled'}>${docIcon(f.ext ? 'x.' + f.ext : f.name, 'file')}
+  <span class="mat-title">${esc(f.name)}<small>${esc([f.ext.toUpperCase(), fmtSize(f.size), meta].filter(Boolean).join(' · '))}</small></span><span></span></button>`;
+// Teacher attachments + the student's turned-in files, loaded when an assignment is opened.
+async function loadAssignmentFiles(a) {
+  const box = $('assign-files');
+  if (!box) return;
+  box.innerHTML = `<p class="hint">${t('mat.loading')}</p>`;
+  try {
+    const r = await call('GET', '/api/me/assignment/files?' + new URLSearchParams({ sectionId: a.sectionId, assignmentId: a.sourceId }));
+    if ($('assign-files') !== box) return; // another assignment was opened meanwhile
+    const part = (title, rows) => (rows ? `<div class="section-label">${title}</div>${rows}` : '');
+    box.innerHTML = part(t('file.attached'), r.files.map((f, i) => fileRow(f, i, 'files')).join('') + r.links.map((l) =>
+        `<a class="mat-row" href="${esc(safeUrl(l.url) || '#')}" target="_blank" rel="noopener"><span class="doc-icon">🔗</span><span class="mat-title">${esc(l.title)}<small>${t('mat.kind.link')}</small></span><span></span></a>`).join(''))
+      + part(t('file.mine'), r.submitted.map((f, i) => fileRow(f, i, 'submitted', f.at ? fmtDay(f.at) : '')).join(''));
+    box.querySelectorAll('[data-file]').forEach((b) => (b.onclick = () => { const [g, i] = b.dataset.file.split(':'); openFile(r[g][Number(i)].path, a.url); }));
+  } catch (e) { if ($('assign-files') === box) box.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+}
 const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n ? n + ' B' : '');
 async function loadMaterials() {
   const c = getC(course.id);
   const body = $('course-body');
   const here = course.stack[course.stack.length - 1];
   const crumbs = course.stack.map((f, i) => `${i ? '<span>›</span>' : ''}<button type="button" data-mcrumb="${i}">${esc(f.title)}</button>`).join('');
-  body.innerHTML = `<div class="picker-crumbs">${crumbs}</div><div id="mat-list"><div class="empty-note">${t('mat.loading')}</div></div><p class="hint" style="margin:0.8rem 0 0;">${t('mat.note')}</p>`;
+  body.innerHTML = `<div class="picker-crumbs">${crumbs}</div><div id="mat-list"><div class="empty-note">${t('mat.loading')}</div></div>`;
   body.querySelectorAll('[data-mcrumb]').forEach((b) => (b.onclick = () => { course.stack = course.stack.slice(0, Number(b.dataset.mcrumb) + 1); loadMaterials(); }));
   try {
     const r = await call('GET', `/api/me/course/materials?section=${encodeURIComponent(c.id)}&folder=${encodeURIComponent(here.id)}`);
     if (course.id !== c.id || course.tab !== 'files' || course.stack[course.stack.length - 1] !== here) return; // moved on meanwhile
-    const items = r.items || [];
+    // One row per file, so each can be opened on its own.
+    const items = (r.items || []).flatMap((it) => it.kind === 'file' && it.files?.length > 1 ? it.files.map((f) => ({ ...it, title: f.name, files: [f] })) : [it]);
     $('mat-list').innerHTML = items.length ? items.map((it, i) => {
       const meta = [t('mat.kind.' + it.kind), it.files?.length ? it.files.map((f) => [f.ext.toUpperCase(), fmtSize(f.size)].filter(Boolean).join(' ')).join(', ') : '', it.desc].filter(Boolean).join(' · ');
-      const inner = `${matIcon(it)}<span class="mat-title">${esc(it.title)}<small>${esc(meta)}</small></span><span class="hint">${it.kind === 'folder' ? '›' : it.kind === 'link' ? t('mat.open') : t('mat.openSgy')}</span>`;
-      if (it.kind === 'folder' || it.kind === 'assignment') return `<button type="button" class="mat-row" data-mat="${i}">${inner}</button>`;
+      const inner = `${matIcon(it)}<span class="mat-title">${esc(it.title)}<small>${esc(meta)}</small></span><span class="hint">${it.kind === 'folder' ? '›' : ''}</span>`;
+      if (it.kind === 'folder' || it.kind === 'assignment' || it.files?.[0]?.path) return `<button type="button" class="mat-row" data-mat="${i}">${inner}</button>`;
       const u = safeUrl(it.url);
       return u ? `<a class="mat-row" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="mat-row">${inner}</div>`;
     }).join('') : `<div class="empty-note">${t('mat.empty')}</div>`;
     $('mat-list').querySelectorAll('[data-mat]').forEach((b) => (b.onclick = () => {
       const it = items[Number(b.dataset.mat)];
       if (it.kind === 'folder') { course.stack.push({ id: it.id, title: it.title }); return loadMaterials(); }
+      if (it.kind === 'file') return openFile(it.files[0].path, it.url);
       const a = data.assignments.find((x) => String(x.sourceId) === it.id && x.course.id === c.id);
       if (a) openAssignment(a.id); else if (safeUrl(it.url)) window.open(it.url, '_blank', 'noopener');
     }));

@@ -23,7 +23,7 @@ import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/st
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
-import { courseFolder, myResources } from './lib/materials.js';
+import { courseFolder, myResources, assignmentFiles } from './lib/materials.js';
 import { InputError, clientIp, checkRequestLine, checkJsonType, checkJsonShape, fields, rules, uploadName, uploadType, uploadBytes, securityHeaders } from './lib/guard.js';
 import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
@@ -449,6 +449,21 @@ async function api(req, res, url) {
     if (!validId(section) || !(folder === '0' || validId(folder))) return send(res, 400, { error: 'Bad course or folder' });
     if (limited(username + ':materials', 60)) return send(res, 429, { error: 'Try again later' });
     return send(res, 200, await courseFolder(clientFor(session.creds, record.uid), username, SCHOOLOGY_DOMAIN, section, folder));
+  }
+  // An assignment's attachments and the student's own turned-in files.
+  if (route === 'GET /api/me/assignment/files') {
+    const section = url.searchParams.get('sectionId') || '', assignment = url.searchParams.get('assignmentId') || '';
+    if (!validId(section) || !validId(assignment)) return send(res, 400, { error: 'Bad assignment' });
+    if (limited(username + ':materials', 60)) return send(res, 429, { error: 'Try again later' });
+    return send(res, 200, await assignmentFiles(clientFor(session.creds, record.uid), String(record.uid), section, assignment));
+  }
+  // A file's Schoology download path -> a temporary link the browser can open.
+  if (route === 'POST /api/me/file') {
+    const { path: filePath } = fields(await readJson(req), { path: [rules.text(300, { min: 20 }), true] });
+    if (limited(username + ':file', 60)) return send(res, 429, { error: 'Try again later' });
+    const link = await clientFor(session.creds, record.uid).fileLink(filePath);
+    if (!active()) return signedOut();
+    return send(res, 200, { url: link });
   }
   // The student's own Schoology Resources.
   if (route === 'GET /api/me/resources') {
