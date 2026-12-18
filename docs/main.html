@@ -7,8 +7,8 @@
   <script>
     // github.io is only the public link: open the app on the team server itself, so the browser
     // talks to one site (no "access devices on your local network" prompt when Tailscale is on).
-    // A custom server set with ?api= keeps using this page instead.
-    if (location.hostname.endsWith('github.io') && !location.search.includes('api=') && !localStorage.getItem('api'))
+    localStorage.removeItem('api');
+    if (location.hostname.endsWith('.github.io'))
       location.replace('https://zimaos-1.tail78c82d.ts.net/main.html' + location.hash);
     // Theme and language before first paint (no flash).
     (function () {
@@ -86,6 +86,9 @@
   </header>
 
   <main class="container">
+    <p role="status" class="banner hidden" id="partial-sync" data-i18n="partial"></p>
+    <p role="status" class="banner hidden" id="dash-error"></p>
+
     <!-- OVERVIEW -->
     <section id="view-overview" class="view-section hidden">
       <div class="greeting-row anim-rise">
@@ -105,8 +108,6 @@
           <button class="btn btn-primary" id="btn-go-assignments" data-i18n="ov.seeAll"></button>
         </div>
       </div>
-
-      <p class="banner hidden" id="dash-error"></p>
 
       <div class="kpi-grid" id="kpi-grid"></div>
 
@@ -173,6 +174,8 @@
       <div class="card anim-rise d1">
         <div class="toolbar">
           <div class="chip-group" id="status-filters">
+            <button class="chip" data-filter="todo" data-i18n="k.todo"></button>
+            <button class="chip" id="day-filter" hidden data-filter="day"></button>
             <button class="chip" data-filter="upcoming" data-i18n="f.upcoming"></button>
             <button class="chip" data-filter="soon" data-i18n="f.soon"></button>
             <button class="chip" data-filter="recent" data-i18n="f.recent"></button>
@@ -187,6 +190,7 @@
         </div>
         <div class="chip-group" id="course-filters" style="margin-bottom:1rem;"></div>
         <div class="assignment-list" id="full-assignment-list"></div>
+        <button id="more-items" hidden class="btn btn-ghost" data-i18n="as.more"></button>
       </div>
     </section>
 
@@ -410,6 +414,7 @@
   </div>
 
   <script src="i18n.js"></script>
+  <script src="client.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

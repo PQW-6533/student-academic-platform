@@ -2,6 +2,12 @@
 // Keys ending in .body/.safety (used with data-i18n-html) are HTML written here, never user data.
 window.I18N = {
   en: {
+    locked: 'Dropbox locked',
+    invalidDue: 'Deadline unclear',
+    'ti.check': 'Check previous submissions', 'ti.found': 'Schoology has a submitted revision. Check Schoology for its contents.', 'ti.none': 'No submitted revision found.',
+    partial: 'Some data is missing. Counts may be incomplete. Refresh or check Schoology.',
+    'ti.unknown': 'Submission unconfirmed. Check Schoology before retrying.',
+    'logout.warn': 'Signed out locally. Remote sign-out could not be confirmed.',
     'nav.label': 'Main navigation', 'nav.overview': 'Overview', 'nav.assignments': 'Assignments', 'nav.courses': 'Courses', 'nav.account': 'Account',
     'lang.switch': '切换到中文', 'theme.label': 'Appearance', 'theme.light': 'Light', 'theme.system': 'Match system', 'theme.dark': 'Dark',
     'theme.toast.light': 'Light mode', 'theme.toast.dark': 'Dark mode', 'theme.toast.system': 'Following your system',
@@ -13,7 +19,7 @@ window.I18N = {
     'ov.nothingDue': 'Nothing due. 🎉', 'ov.nothingRecent': 'Nothing in the last two weeks.', 'ov.noGrades': 'No grades yet.',
     'day.today': 'Today', 'day.tomorrow': 'Tmrw', 'ov.dayTip': '{day}: {n} due',
 
-    'k.avg': 'Average grade', 'k.avgFoot': 'across {n} courses', 'k.todo': 'To do', 'k.todoFoot': '{n} due within 48 hours',
+    'k.avg': 'Average grade', 'k.avgFoot': 'unweighted · {n} courses', 'k.todo': 'To do', 'k.todoFoot': '{n} due within 48 hours',
     'k.recent': 'Past 14 days', 'k.recentFoot': '{n} missing', 'k.recentFootOk': 'none missing', 'k.next': 'Next due', 'k.allDone': 'All caught up 🎉', 'k.keepUp': 'Nice work',
 
     'r.hour': 'Due within 1 hour', 'r.hours': 'Due in {n} h', 'r.tomorrow': 'Due tomorrow', 'r.days': 'Due in {n} days', 'r.ago': '{n} d ago', 'r.noDue': 'No due date', 'r.pastDue': 'Past due',
@@ -21,7 +27,7 @@ window.I18N = {
 
     'as.title': 'Assignments', 'as.sub': 'Tap a card for details, grades and Turn in. The circle marks it done on this device only.',
     'as.grid': 'Grid', 'as.list': 'List', 'as.search': 'Search assignments or courses…', 'as.allCourses': 'All courses', 'as.none': 'No assignments match. ✨',
-    'as.more': 'Showing the first {n}. Search or pick a course to narrow it down.',
+    'as.more': 'Show more',
     'f.all': 'All', 'f.upcoming': 'Upcoming', 'f.soon': 'Next 48 h', 'f.recent': 'Past 14 days', 'f.missing': 'Missing', 'f.done': 'Done',
     'tog.done': 'Marked done on this device', 'tog.undone': 'Marked not done',
 
@@ -38,7 +44,7 @@ window.I18N = {
     'ti.pick': 'Pick a file or type your answer first.', 'ti.big': '{name} is bigger than 25 MB.', 'ti.confirm': 'Turn this in to Schoology for "{title}"?\nYour teacher will see it.',
     'ti.uploading': 'Uploading {i}/{n}: {name}…', 'ti.sending': 'Turning in…', 'ti.ok': 'Turned in! ✓', 'ti.late': 'Turned in (marked late by Schoology).', 'ti.again': 'Turned in ✓ (you can send another)',
 
-    'ac.title': 'Account', 'ac.sub': 'This device stays signed in for a year, unless you sign out.',
+    'ac.title': 'Account', 'ac.sub': 'Sessions expire after 12 hours of inactivity or 7 days total.',
     'ac.signOut': 'Sign out', 'ac.openSgy': 'Open Schoology ↗', 'ac.disconnect': 'Disconnect / delete account',
     'ac.note': 'Disconnect deletes your account and your saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
     'ac.sgyUser': 'Signed in with Schoology',
@@ -82,6 +88,12 @@ window.I18N = {
   },
 
   zh: {
+    locked: '已禁止提交',
+    invalidDue: '截止时间待核实',
+    'ti.check': '查看历史提交', 'ti.found': 'Schoology 已有提交记录，请前往核对具体内容。', 'ti.none': '未查到已提交的版本。',
+    partial: '部分数据未能同步，统计可能不完整。请刷新或查看 Schoology。',
+    'ti.unknown': '尚未确认提交，请先在 Schoology 核实，再决定是否重试。',
+    'logout.warn': '已在本机退出，无法确认服务器是否已注销此次登录。',
     'nav.label': '主导航', 'nav.overview': '总览', 'nav.assignments': '作业清单', 'nav.courses': '课程中心', 'nav.account': '账户',
     'lang.switch': 'Switch to English', 'theme.label': '外观模式', 'theme.light': '浅色', 'theme.system': '跟随系统', 'theme.dark': '深色',
     'theme.toast.light': '已切换至浅色模式', 'theme.toast.dark': '已切换至深色模式', 'theme.toast.system': '已设为跟随系统外观',
@@ -93,7 +105,7 @@ window.I18N = {
     'ov.nothingDue': '暂无待交作业 🎉', 'ov.nothingRecent': '过去两周没有作业。', 'ov.noGrades': '暂无成绩。',
     'day.today': '今天', 'day.tomorrow': '明天', 'ov.dayTip': '{day}：{n} 项截止',
 
-    'k.avg': '平均成绩', 'k.avgFoot': '共 {n} 门课程', 'k.todo': '待完成', 'k.todoFoot': '其中 {n} 项 48 小时内截止',
+    'k.avg': '平均成绩', 'k.avgFoot': '未加权 · {n} 门课程', 'k.todo': '待完成', 'k.todoFoot': '其中 {n} 项 48 小时内截止',
     'k.recent': '过去 14 天', 'k.recentFoot': '{n} 项缺交', 'k.recentFootOk': '没有缺交', 'k.next': '最近截止', 'k.allDone': '全部完成 🎉', 'k.keepUp': '保持好节奏',
 
     'r.hour': '1 小时内截止', 'r.hours': '{n} 小时后截止', 'r.tomorrow': '明天截止', 'r.days': '{n} 天后截止', 'r.ago': '{n} 天前', 'r.noDue': '无截止日期', 'r.pastDue': '已过期',
@@ -101,7 +113,7 @@ window.I18N = {
 
     'as.title': '作业清单', 'as.sub': '点击卡片查看详情、成绩并提交作业。圆圈仅在本设备上标记完成。',
     'as.grid': '网格视图', 'as.list': '列表视图', 'as.search': '搜索作业或课程…', 'as.allCourses': '全部课程', 'as.none': '没有符合条件的作业 ✨',
-    'as.more': '仅显示前 {n} 项，可搜索或选择课程缩小范围。',
+    'as.more': '加载更多',
     'f.all': '全部', 'f.upcoming': '即将截止', 'f.soon': '48 小时内', 'f.recent': '近 14 天', 'f.missing': '缺交', 'f.done': '已完成',
     'tog.done': '已在本设备标记完成', 'tog.undone': '已恢复为待完成',
 
@@ -118,7 +130,7 @@ window.I18N = {
     'ti.pick': '请先选择文件或输入答案。', 'ti.big': '{name} 超过 25 MB。', 'ti.confirm': '确定把「{title}」提交到 Schoology 吗？\n老师会看到。',
     'ti.uploading': '正在上传 {i}/{n}：{name}…', 'ti.sending': '正在提交…', 'ti.ok': '已提交！✓', 'ti.late': '已提交（Schoology 标记为迟交）。', 'ti.again': '已提交 ✓（可以再交一份）',
 
-    'ac.title': '账户', 'ac.sub': '本设备会保持登录一年，除非你退出登录。',
+    'ac.title': '账户', 'ac.sub': '连续 12 小时无操作或登录满 7 天后，需要重新登录。',
     'ac.signOut': '退出登录', 'ac.openSgy': '打开 Schoology ↗', 'ac.disconnect': '断开连接 / 删除账户',
     'ac.note': '断开连接会从本站删除你的账户和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',
     'ac.sgyUser': '通过 Schoology 登录',

@@ -2,36 +2,12 @@ const $ = (id) => document.getElementById(id);
 const SCHOOLOGY_API_PAGE = 'https://troyschools.schoology.com/api';
 let current = null; // username while signed in
 
-// Where the API server is. Same server by default; on GitHub Pages (static only) it defaults to the
-// team's ZimaOS server (public via Tailscale Funnel). Override once with ?api=https://your-server (remembered).
-const TEAM_SERVER = 'https://zimaos-1.tail78c82d.ts.net';
-const apiParam = new URLSearchParams(location.search).get('api');
-if (apiParam !== null) apiParam ? localStorage.setItem('api', apiParam.replace(/\/$/, '')) : localStorage.removeItem('api');
-const API = localStorage.getItem('api') || (location.hostname.endsWith('github.io') ? TEAM_SERVER : '');
 
-async function call(method, url, body) {
-  let res;
-  try {
-    const headers = {};
-    if (body) headers['Content-Type'] = 'application/json';
-    const token = localStorage.getItem('token');
-    if (token) headers.Authorization = 'Bearer ' + token;
-    res = await fetch(API + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  } catch {
-    throw new Error(`Can't reach the server${API ? ' at ' + API : ''}. Is it running?`);
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { code: data.code, status: res.status });
-  return data;
-}
-
-// Schoology dates are "YYYY-MM-DD HH:MM:SS" in school local time.
-const parseDue = (s) => (s ? new Date(s.replace(' ', 'T')) : null);
-const fmtDue = (d) => d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtDue = (d) => d.toLocaleString(undefined, { timeZone: "America/Detroit", timeZoneName: "short", weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function item(a) {
   const li = document.createElement('li');
-  const title = a.url ? Object.assign(document.createElement('a'), { href: a.url, target: '_blank', rel: 'noopener', textContent: a.title }) : document.createTextNode(a.title);
+  const title = /^https:\/\//i.test(a.url) ? Object.assign(document.createElement('a'), { href: a.url, target: '_blank', rel: 'noopener', textContent: a.title }) : document.createTextNode(a.title);
   if (a.grade != null) {
     const g = Object.assign(document.createElement('span'), { className: 'grade', textContent: a.maxPoints ? `${a.grade}/${a.maxPoints}` : a.grade });
     li.append(g);
@@ -40,7 +16,7 @@ function item(a) {
   const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + fmtDue(a.dueDate)].filter(Boolean).join(' · ') });
   li.append(meta);
   if (a.canSubmit) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: submittedNow.has(a.id) ? 'Turned in ✓ (again?)' : 'Turn in' });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: (a.submission === 'confirmed' || submittedNow.has(a.sectionId + ':' + a.id)) ? 'Turned in ✓ (again?)' : 'Turn in' });
     b.onclick = () => openTurnIn(a);
     li.append(b);
   }
@@ -61,23 +37,6 @@ function openTurnIn(a) {
   $('ti-msg').className = 'msg';
   $('ti-send').disabled = false;
   $('turnin').showModal();
-}
-
-async function uploadOne(file) {
-  const token = localStorage.getItem('token');
-  let res;
-  try {
-    res = await fetch(API + '/api/me/upload', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name) },
-      body: file,
-    });
-  } catch {
-    throw new Error("Can't reach the server. Is it running?");
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Upload failed (HTTP ${res.status})`);
-  return data.id;
 }
 
 $('ti-send').onclick = async () => {
@@ -103,7 +62,7 @@ $('ti-send').onclick = async () => {
     }
     $('ti-msg').textContent = 'Turning in…';
     const r = await call('POST', '/api/me/submit', { sectionId: a.sectionId, assignmentId: a.id, fileIds, text: fileIds.length ? undefined : text });
-    submittedNow.add(a.id);
+    submittedNow.add(a.sectionId + ':' + a.id);
     $('ti-msg').className = 'ok';
     $('ti-msg').textContent = r.late ? 'Turned in (marked late by Schoology).' : 'Turned in! ✓';
     load(true);
@@ -142,7 +101,7 @@ function renderGrades(courses) {
       if (p.categories.length) box.append(el('div', { className: 'chips' }, ...p.categories.map((k) => el('span', { className: 'chip', textContent: `${k.title}: ${pct(k.grade)}` }))));
       const ul = el('ul', { className: 'list' });
       for (const i of p.items) {
-        const title = i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: i.title }) : document.createTextNode(i.title);
+        const title = /^https:\/\//i.test(i.url) ? el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: i.title }) : document.createTextNode(i.title);
         ul.append(el('li', {},
           el('span', { className: 'grade', textContent: pts(i) }),
           title,
@@ -163,10 +122,10 @@ function renderGrades(courses) {
 function render(data) {
   $('who-name').textContent = data.user.name || '';
   const now = Date.now();
-  const all = data.assignments.map((a) => ({ ...a, dueDate: parseDue(a.due) }));
+  const all = data.assignments.map((a) => ({ ...a, dueDate: a.dueAt == null ? null : new Date(a.dueAt) }));
   const upcoming = all.filter((a) => a.dueDate && a.dueDate >= now).sort((x, y) => x.dueDate - y.dueDate);
   const recent = all.filter((a) => a.dueDate && a.dueDate < now && now - a.dueDate < 14 * 864e5).sort((x, y) => y.dueDate - x.dueDate);
-  fill($('upcoming'), upcoming.map(item), 'Nothing due.');
+  fill($('upcoming'), upcoming.map(item), data.sync?.complete ? 'Nothing due.' : 'No upcoming items loaded.');
   fill($('recent'), recent.map(item), 'Nothing in the last two weeks.');
   renderGrades(data.courses);
 }
@@ -179,6 +138,7 @@ function showLogin() {
 }
 
 function signedIn(r) {
+  tabToken = r.token;
   localStorage.setItem('token', r.token);
   localStorage.setItem('username', r.username);
   load();
@@ -200,14 +160,11 @@ async function load(refresh = false) {
   $('dash-msg').textContent = 'Loading…';
   try {
     const data = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
-    $('dash-msg').textContent = '';
-    if (data.user?.name) localStorage.setItem('name', data.user.name);
+    $('dash-msg').textContent = data.sync?.complete ? '' : 'Partial results. Refresh to check for missing data.';
     render(data);
   } catch (e) {
     if (e.code === 'signed_out') {
-      localStorage.removeItem('token');
-      showLogin();
-      $('login-msg').textContent = 'Your sign-in ended. Please sign in again.';
+      clearIdentity();
     } else {
       $('dash-msg').textContent = e.message + ' Tap Refresh to try again.';
     }
@@ -250,22 +207,14 @@ $('help').onclick = () => $('guide').showModal();
 $('guide').onclick = (e) => { if (e.target === $('guide')) $('guide').close(); }; // tap outside closes
 $('refresh').onclick = () => load(true);
 
-$('logout').onclick = async () => {
-  await call('POST', '/api/logout').catch(() => {});
-  localStorage.removeItem('token');
-  localStorage.removeItem('name');
-  showLogin();
-};
+$('logout').onclick = logout;
 
 $('disconnect').onclick = async () => {
   const pw = prompt('Delete your account and Schoology key from this site?\nEnter your password to confirm:');
   if (pw === null) return;
   try {
     await call('DELETE', '/api/me', { password: pw });
-    localStorage.removeItem('token');
-    localStorage.removeItem('username');
-    showLogin();
-    $('login-msg').textContent = 'Disconnected. Your key was deleted from this site.';
+    clearIdentity();
   } catch (err) {
     alert(err.message);
   }
@@ -289,6 +238,11 @@ function takeSignInFromHash() {
 
 async function init() {
   takeSignInFromHash();
+  tabToken = localStorage.getItem('token');
+  if (sessionStorage.getItem('logout-warning')) {
+    sessionStorage.removeItem('logout-warning');
+    $('login-msg').textContent = typeof t === 'function' ? t('logout.warn') : 'Signed out locally. Remote sign-out could not be confirmed.';
+  }
   call('GET', '/api/config')
     .then((c) => {
       if (!c.schoologySignIn) return;
@@ -299,7 +253,7 @@ async function init() {
   const u = localStorage.getItem('username') || '';
   if (!u.startsWith('schoology:')) $('login-username').value = u;
   if (localStorage.getItem('token')) {
-    $('who-name').textContent = localStorage.getItem('name') || '';
+    $('who-name').textContent = '';
     load();
   } else {
     showLogin();

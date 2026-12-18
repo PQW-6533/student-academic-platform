@@ -11,9 +11,9 @@ Not an official Troy School District or Schoology site.
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
 - **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle marks an assignment done on this device only.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
-- **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Grades kept under an older section of the same course (e.g. after a schedule change) are shown in the current course.
+- **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Historical sections stay separate, even when their names match. Numeric grades keep their original values. The overview mean is unweighted.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
-- **Stays signed in** on each device for a year (renewed on every visit); the sign-in screen never shows while signed in.
+- **Sessions** expire after 12 idle hours or 7 days from sign-in, whichever comes first.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
 ## Signing in
@@ -23,7 +23,7 @@ Not an official Troy School District or Schoology site.
 1. The student gets their own API key at <https://troyschools.schoology.com/api> (Microsoft school login) and copies the **Consumer Key** and **Secret**.
 2. They paste it into the site once and pick a **username and password** for the site.
 3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
-4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last 365 days, renewed on use.
+4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and expire after 12 idle hours or 7 days total. Legacy sessions without a hard expiration require sign-in again.
 5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account and its key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ### "Sign in with Schoology" (built, waiting for an official app key)
@@ -71,17 +71,28 @@ The team server is made public with **Tailscale Funnel** (the Tailscale containe
 The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub Pages only serves static files, and Schoology's API can't be called straight from a browser (no CORS), so:
 
 - The github.io page just forwards to the app on the team server. Running the page from the server itself means the browser only talks to one site, so Chrome shows no "access other devices on your local network" prompt for people on Tailscale (where the server's name points to a private 100.x address).
-- To use the github.io page with a different server, open `main.html?api=https://your-server` once (remembered; `?api=` resets it) and add the page's origin to that server's `ALLOWED_ORIGINS`.
+- Both pages ignore query-string API overrides and clear the old saved API destination. Use the Node server directly for local development.
+
+## Verification and configuration
+
+Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's built-in test runner, temporary stores, synthetic records and a loopback HTTP smoke test. No district account is needed. The optional `python test/browser.py` requires Python Playwright and its Chromium installation or a `CHROMIUM_PATH` executable. All page requests in that suite are intercepted.
+
+- The summary includes `provider`, `sync.complete`, `sync.errors`, and assignments with `sectionId`, `id`, `dueAt` (epoch milliseconds or null), `invalidDue`, `status`, and `submission`. Preserve the provider, user, section and assignment identifiers together. Unknown submission state does not prove non-submission.
+- Offset-free times use America/Detroit. Ambiguous or nonexistent local times need review. Only a unique unscoped or period 0 total is displayed as an overall grade. Confirm these conventions with sanitized district examples.
+- An upload host outside the API origin requires an explicitly approved HTTPS origin in `SCHOOLOGY_UPLOAD_ORIGINS` (comma separated). External uploads never receive the OAuth header. Leave this empty until the upload contract is confirmed.
+- A submission needs a fresh non-draft receipt and matching student revision to display success. HTTP 202 with `status: unverified` means check Schoology before retrying. A historical revision alone cannot confirm a new write. Verified evidence is cached in memory for up to one hour. This server uses single-process file storage and in-memory limits.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `server.js` | HTTP server: JSON API + static files, gradebook building, sign-in flows |
+| `server.js` | HTTP server, rate limits, scoped cache and static files |
 | `lib/schoology.js` | Schoology REST client: OAuth 1.0a (two-legged personal keys and three-legged sign-in), file upload, submissions |
+| `lib/summary.js`, `lib/schoology-model.js`, `lib/time.js` | Bounded collection, provider field mapping and school calendar |
+| `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
-| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 365 days, sliding), wrong-password lockout |
+| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 12 h idle, 7 days absolute), wrong-password lockout |
 | `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (all English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
 | `docs/classic/` | The previous, plain version of the page (also on branch `backup-old-ui`), at `/classic/main.html` |
 | `Dockerfile`, `docker-compose.yml` | Container setup for the server |
@@ -97,6 +108,7 @@ The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub 
 | POST | `/api/logout` | | End this session |
 | GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments (cached 60 s, `?refresh=1` to skip) |
 | POST | `/api/me/upload` | raw file, `X-Filename` header | Upload one file to Schoology's temporary storage, returns `{id}` (max 25 MB) |
+| GET | `/api/me/submission?sectionId=…&assignmentId=…` | | Check for an existing submitted revision |
 | POST | `/api/me/submit` | `{sectionId, assignmentId, fileIds}` or `{..., text}` | Turn in homework (a new Schoology submission revision) |
 | DELETE | `/api/me` | `{password}` | Delete the account and its saved key file |
 
