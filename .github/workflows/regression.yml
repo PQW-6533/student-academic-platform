@@ -12,26 +12,26 @@ jobs:
           persist-credentials: false
       - name: Inspect public metadata
         run: |
-          python3 -m venv "$RUNNER_TEMP/browser"
-          source "$RUNNER_TEMP/browser/bin/activate"
-          pip install -q playwright==1.56.0
-          export CHROMIUM_PATH="$(which google-chrome)"
-          python - <<'PY'
-          from playwright.sync_api import sync_playwright
-          import os,re,html
-          with sync_playwright() as p:
-              browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'])
-              for host in ['https://www.troy.k12.mi.us','https://www.troycolts.org']:
-                  page=browser.new_page()
-                  try:
-                      r=page.goto(host+'/resources/calendars-schedules',timeout=16000,wait_until='domcontentloaded')
-                      page.wait_for_timeout(2500)
-                      print('page',page.url,r.status,page.title(),page.inner_text('body')[:250])
-                      for line in page.content().splitlines():
-                          if re.search(r'\bical|rss|fsCalendar|subscribe|clos(ing|ure)|snow day|emergency|webcal|\.ics\b',line,re.I):
-                              print('public',html.unescape(line.strip())[:360])
-                  except Exception as e:
-                      print('error',str(e)[:160])
-                  page.close()
-              browser.close()
+          python3 - <<'PY'
+          import urllib.request,urllib.parse,re,html
+          def inspect(url):
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'AcademicCalendar/1.0 (public feed verification)','Accept':'text/calendar,application/rss+xml,application/xml,*/*;q=0.5'})
+                  with urllib.request.urlopen(req,timeout=10) as r:
+                      body=r.read(2000000).decode('utf-8','replace')
+                      print('result',r.status,r.url[:220],r.headers.get('Content-Type'),len(body))
+                      if 'BEGIN:VCALENDAR' in body:
+                          print('feed',body.count('BEGIN:VEVENT'),re.findall(r'^X-WR-CALNAME:([^\r\n]+)',body,re.M)[:1])
+                          print('topics', [v[:150] for v in re.findall(r'^SUMMARY:([^\r\n]+)',body,re.M) if re.search(r'break|no school|half day|recess|end of|holiday|closed',v,re.I)][:18])
+                      else:
+                          print('header', body[:90].replace('\n',' '))
+                          for m in re.findall(r'<loc>([^<]+)</loc>|<link>([^<]+)</link>|<title>([^<]+)</title>',body):
+                              t=html.unescape(''.join(m))
+                              if re.search(r'calendar|emergency|clos(ing|ure)|snow|weather|\.ics|troycolts.org|troy.k12.mi.us',t,re.I):
+                                  print('link',t[:220])
+              except Exception as e: print('failed',url[:150],str(e)[:90])
+          for site in ['https://www.troy.k12.mi.us','https://www.troycolts.org']:
+              for path in ['/fs/calendar-manager/events.ics','/sitemap.xml']:
+                  inspect(site+path)
+              inspect('https://www.bing.com/search?format=rss&q='+urllib.parse.quote('site:'+site[8:]+' calendar "ics" OR "subscribe" OR "school closings"'))
           PY
