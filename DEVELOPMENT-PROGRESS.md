@@ -15,6 +15,7 @@
 | `8c05090` | Fixed unreadable root-owned source in the non-root image and added a Docker SQLite restore drill to CI. |
 
 The final review adds server-selected deletion confirmation in both dashboards, checks ownership on imported references and protects against late Microsoft responses. No accounts are automatically joined. See the account continuity section in the technical guide.
+A CI run caught the classic login grid overriding the hidden state while signed in. A dedicated assertion reproduced the failure locally. The grid now only applies when visible, and the deletion test waits for a successful DELETE response before verifying sign-out.
 
 The README and [technical guide](ACADEMIC-WORKSPACE.md) describe controls, storage, backup, capability contracts, future integration procedures and limitations. Only the current dashboard at `docs/main.html` hosts the new workspace. The classic page still shows Schoology and respects date-only deadlines. The uploaded demo is independent.
 

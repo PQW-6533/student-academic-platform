@@ -197,6 +197,14 @@ def run(browser, width, origin, token, second, oauth):
     assert 'Portfolio' in page.inner_text('#full-assignment-list')
     # The OAuth account can delete even during an outage and cannot clear
     # the password account's work despite the same provider UID.
+    def delete_and_check(tab):
+        assert not tab.is_visible('#login-form')
+        with tab.expect_response(lambda r: r.url == origin+'/api/me' and r.request.method == 'DELETE') as response:
+            tab.click('#disc-submit')
+        assert response.value.status == 200
+        tab.wait_for_selector('#login-form')
+        assert not tab.evaluate('localStorage.token')
+
     classic = width == 390
     student = device(oauth, classic)
     if not classic:
@@ -209,9 +217,7 @@ def run(browser, width, origin, token, second, oauth):
     student.click('#disc-submit')
     assert student.is_visible('#disc-confirm')
     student.fill('#disc-confirm','DELETE')
-    student.click('#disc-submit')
-    student.wait_for_selector('#login-form')
-    assert not student.evaluate('localStorage.token')
+    delete_and_check(student)
     student.close()
     page.reload()
     page.wait_for_selector('#dash-error')
@@ -221,9 +227,7 @@ def run(browser, width, origin, token, second, oauth):
     page.click('#btn-account')
     page.click('#btn-disconnect')
     page.fill('#disc-password','fixture-password')
-    page.click('#disc-submit')
-    page.wait_for_selector('#login-form')
-    assert not page.evaluate('localStorage.token')
+    delete_and_check(page)
     assert not errors, errors
     page.close()
     print('PASS workspace',width)

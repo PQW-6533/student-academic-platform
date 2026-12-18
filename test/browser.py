@@ -82,6 +82,7 @@ def run(browser, width, classic):
     assert not errors, errors
     if classic:
         page.wait_for_selector('#upcoming button')
+        assert not page.is_visible('#login-form'), 'Classic login form visible during an active session'
         assert 'Partial' in page.inner_text('#dash-msg')
         page.click('#upcoming button')
     else:
