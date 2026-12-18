@@ -190,7 +190,7 @@ function taskCard(a) {
       <button type="button" class="check-circle ${a.done ? 'checked' : ''}" ${a.fixed ? 'disabled' : ''} data-toggle-done="${esc(a.id)}" aria-label="${esc(a.done ? t('m.markUndone') : t('m.markDone'))}">
         ${a.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
       </button>
-      <div class="task-title">${esc(a.title)}</div>
+      <button class="task-title" type="button">${esc(a.title)}</button>
       ${statusBadge(a)}
     </div>
     <div class="task-meta">
@@ -362,7 +362,7 @@ function renderCourses() {
     const col = c.color;
     return `<article class="course-card anim-rise" style="--course-color:${col};animation-delay:${i * 0.04}s;cursor:pointer;" data-course-card="${esc(c.id)}">
       <div class="course-head">
-        <div style="min-width:0;"><h3 class="course-name">${esc(c.name)}</h3><div class="course-code">${esc(c.section || '')}${!c.current ? ` · ${t('co.past')}` : ''}</div></div>
+        <div style="min-width:0;"><h3 class="course-name"><button type="button">${esc(c.name)}</button></h3><div class="course-code">${esc(c.section || '')}${!c.current ? ` · ${t('co.past')}` : ''}</div></div>
         ${ring(c.pct ?? 0, col, pctText(c.grade))}
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
@@ -410,6 +410,7 @@ function renderAll() {
   renderCourses();
   renderAccount();
   Workspace.render();
+  if (state.view === 'calendar') PlannerCalendar.render();
 }
 
 /* ---------- Modals ---------- */

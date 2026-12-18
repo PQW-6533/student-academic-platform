@@ -51,6 +51,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span data-i18n="nav.courses"></span>
         </button>
+        <button class="nav-btn" data-view="calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+          <span data-i18n="cal.title"></span>
+        </button>
         <button class="nav-btn" data-view="account">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
           <span data-i18n="nav.account"></span>
@@ -221,6 +225,21 @@
         <button class="btn btn-ghost" id="archive-course" data-i18n="w.archive"></button>
       </div>
       <div class="course-grid anim-rise d1" id="courses-grid"></div>
+    </section>
+
+    <section id="view-calendar" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" data-i18n="cal.title"></h1>
+          <p class="greeting-sub" id="calendar-zone"></p>
+        </div>
+        <div class="ws-actions">
+          <button class="btn btn-ghost" id="calendar-settings" data-i18n="w.newpreferences"></button>
+          <button class="btn btn-primary" id="new-event" data-i18n="w.newevent"></button>
+        </div>
+      </div>
+      <p id="calendar-incomplete" class="banner" role="status" data-i18n="cal.partial"></p>
+      <div class="card" id="calendar-body"></div>
     </section>
 
     <!-- ACCOUNT (signed in) -->
@@ -473,6 +492,7 @@
   <dialog id="editor" aria-labelledby="edit-heading"></dialog>
   <script src="academic.js"></script>
   <script src="workspace.js"></script>
+  <script src="calendar.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

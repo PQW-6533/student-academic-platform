@@ -9,6 +9,7 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 - Keep official snapshots separate from sparse personal changes. Use scoped string identifiers, derive calendar deadlines from assignments, preserve date-only values and reject ambiguous wall times.
 
 ## Checkpoints
+- Built month, week and day views plus settings, event editing, filters, rescheduling and incomplete coverage warnings. Playwright workspace suite passed navigation and editing on desktop and mobile, using a Shanghai client with Detroit deadlines.
 - Integrated assignment and course editing, progress, archives and sparse resets into the dashboard. Node 24 passed 16 dashboard tests. Both browser suites passed at 1280 and 390 pixels including the SQLite-backed two-session scenario. Run both test/browser.py and test/workspace_browser.py.
 - Added docs/academic.js with stable references, overlay projection, derived deadlines, scoped event changes and timezone conversions. Four model tests passed on both Node 22 and 24, including synthetic adapters in test/calendar-fixtures.js.
 - Added GET and POST /api/me/workspace, owner-scoped revisions, validated SQLite schema v1, deletion guards and account cleanup. Use maintained Node 22.13+ or 24.
@@ -17,7 +18,7 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 
 ## Resume
 
-Start with `git status -sb` and `git log -5 --oneline`. Next implement calendar UI and navigation tests, then complete documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
+Start with `git status -sb` and `git log -5 --oneline`. Next review edge cases, run the entire matrix, then complete documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
 
 ## Verification and known issues
 
