@@ -8,19 +8,65 @@
 //   POST   /api/me/submit   {sectionId, assignmentId, fileIds | text}  turn in homework
 //   DELETE /api/me          {password} (Bearer token)  forget the account and its Schoology key
 // Everything else is served from ./docs (main.html is the page).
+import { buildSummary } from './lib/summary.js';
+import { submitOnce, hasSubmission } from './lib/submission.js';
+import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Schoology, SchoologyError, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
+import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
-import { lockKeys, unlockKeys, removeKeys } from './lib/vault.js';
+import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.resolve('docs'); // also the GitHub Pages folder
 const CACHE_MS = 60_000;
-const cache = new Map(); // username -> { at, data }
+const cache = new Map();
+const requests = new Map();
+const budgets = new Map();
+const submitting = new Set();
+const uploading = new Set();
+const verified = new Map(); // username -> bounded, short-lived receipt evidence
+function remember(username, item) {
+  const entries = verified.get(username) || new Map();
+  if (entries.size >= 200) entries.delete(entries.keys().next().value);
+  entries.set(item, Date.now() + 3600_000);
+  verified.set(username, entries);
+}
+function withReceipts(username, data) {
+  const receipts = verified.get(username);
+  if (!receipts) return data;
+  const assignments = data.assignments.map(a => {
+    const expires = receipts.get(a.sectionId + ':' + a.id);
+    return expires > Date.now() ? { ...a, submission: 'confirmed' } : a;
+  });
+  return { ...data, assignments };
+}
+
+function limited(key, limit) {
+  const now = Date.now();
+  let entry = budgets.get(key);
+  if (!entry || entry.until <= now) {
+    entry = { count: 0, until: now + 60_000 };
+    budgets.set(key, entry);
+  }
+  return ++entry.count > limit;
+}
+setInterval(() => {
+  for (const [user, items] of verified) {
+    for (const [key, until] of items) if (until <= Date.now()) items.delete(key);
+    if (!items.size) verified.delete(user);
+  }
+  for (const [key, entry] of budgets) if (entry.until <= Date.now()) budgets.delete(key);
+  for (const [key, entry] of cache) if (Date.now() - entry.at > CACHE_MS) cache.delete(key);
+}, 60000).unref();
+
+function invalidate(username) {
+  cache.delete(username);
+  requests.delete(username);
+}
 
 // "Sign in with Schoology": the site's own Schoology API key acts as the app key.
 // Keep it in the server's environment (.env), never in the repo.
@@ -51,21 +97,22 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req, max = 10_000) {
-  let raw = '';
-  for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > max) throw new SchoologyError(413, 'Request too large');
-  }
+async function readJson(req, max = 30_000) {
+  const bytes = await readBytes(req, max);
   try {
-    return JSON.parse(raw || '{}');
+    const raw = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+    const value = JSON.parse(raw || '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    return value;
   } catch {
     throw new SchoologyError(400, 'Body must be JSON');
   }
 }
 
-function clientFor(creds) {
-  return creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
+function clientFor(creds, expectedUid) {
+  const client = creds.token ? new Schoology(APP_KEY, APP_SECRET, creds.token, creds.tokenSecret) : new Schoology(creds.key, creds.secret);
+  client.expectedUid = expectedUid;
+  return client;
 }
 
 // Only send sign-in tokens back to this site or to pages allowed in ALLOWED_ORIGINS.
@@ -90,126 +137,10 @@ async function readBytes(req, max) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > max) throw new SchoologyError(413, `File is too big (max ${max / 1024 / 1024} MB)`);
+    if (size > max) throw new SchoologyError(413, 'Request too large');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
-}
-
-async function buildSummary(creds) {
-  const s = clientFor(creds);
-  const me = await s.me();
-  const uid = me.uid || me.id;
-  const [sections, gradeSections] = await Promise.all([s.sections(uid), s.grades(uid).catch(() => [])]);
-
-  // assignment_id -> grade info, section_id -> final grade
-  const grades = new Map();
-  const finals = new Map();
-  for (const gs of gradeSections) {
-    for (const p of gs.period || []) for (const a of p.assignment || []) grades.set(String(a.assignment_id), a);
-    const fg = (gs.final_grade || []).filter((f) => f.grade !== null && f.grade !== '');
-    if (fg.length) finals.set(String(gs.section_id), fg[fg.length - 1].grade);
-  }
-
-  const perSection = await Promise.allSettled(sections.map((sec) => s.assignments(sec.id)));
-  const courses = [];
-  const assignments = [];
-  const titles = new Map(); // assignment id -> { title, url }
-  sections.forEach((sec, i) => {
-    const course = [sec.course_title, sec.section_title].filter(Boolean).join(' · ');
-    const r = perSection[i];
-    courses.push({ id: sec.id, title: course, grade: finals.get(String(sec.id)) ?? null, error: r.status === 'rejected' ? r.reason.message : null, current: true });
-    if (r.status !== 'fulfilled') return;
-    for (const a of r.value) {
-      titles.set(String(a.id), { title: a.title, url: a.web_url || null });
-      const g = grades.get(String(a.id));
-      assignments.push({
-        id: a.id,
-        sectionId: sec.id,
-        title: a.title,
-        course,
-        // students can turn work in when the assignment has a dropbox that isn't locked
-        canSubmit: String(a.allow_dropbox) === '1' && !Number(a.dropbox_locked || 0),
-        due: a.due || null, // "YYYY-MM-DD HH:MM:SS", school local time
-        url: a.web_url || null,
-        maxPoints: a.max_points != null ? Number(a.max_points) : null,
-        grade: g && g.grade !== null && g.grade !== '' ? g.grade : null,
-        status: (g && ({ 1: 'Excused', 2: 'Incomplete', 3: 'Missing' })[g.exception]) || null,
-        type: a.type || 'assignment',
-        description: String(a.description || '').slice(0, 2000),
-      });
-    }
-  });
-
-  // Courses that only appear in the gradebook (e.g. last semester): look up their names.
-  const known = new Set(courses.map((c) => String(c.id)));
-  const extra = gradeSections.filter((gs) => !known.has(String(gs.section_id)));
-  const extraInfo = await Promise.allSettled(extra.map((gs) => s.get(`/sections/${gs.section_id}`)));
-  extra.forEach((gs, i) => {
-    const info = extraInfo[i].status === 'fulfilled' ? extraInfo[i].value : {};
-    const title = [info.course_title, info.section_title].filter(Boolean).join(' · ') || `Course ${gs.section_id}`;
-    courses.push({ id: gs.section_id, title, grade: finals.get(String(gs.section_id)) ?? null, error: null, current: false });
-  });
-
-  // Grades kept under an older section of the same course (e.g. after a schedule change)
-  // belong to the current course of that name, so show them there.
-  const courseName = (t) => t.split(' · ')[0].trim().toLowerCase();
-  for (const old of courses.filter((c) => !c.current)) {
-    const cur = courses.find((c) => c.current && !c.mergedFrom && courseName(c.title) === courseName(old.title) && !gradeSections.some((g) => String(g.section_id) === String(c.id)));
-    if (!cur) continue;
-    cur.mergedFrom = old.id;
-    if (cur.grade == null) cur.grade = old.grade;
-    old.mergedInto = cur.id;
-  }
-
-  // Full gradebook per course: grading periods, category averages, every graded item.
-  const STATUS = { 1: 'Excused', 2: 'Incomplete', 3: 'Missing' };
-  const TYPE = { assignment: 'Assignment', discussion: 'Discussion', assessment: 'Test/Quiz', assessment_v2: 'Test/Quiz', document: 'Document' };
-  const empty = (v) => v === null || v === undefined || v === '';
-  for (const c of courses) {
-    const gs = gradeSections.find((x) => String(x.section_id) === String(c.mergedFrom ?? c.id));
-    if (!gs) {
-      c.gradebook = null;
-      continue;
-    }
-    const cats = new Map((gs.grading_category || []).map((g) => [String(g.id), g.title]));
-    const finalsBy = new Map((gs.final_grade || []).map((f) => [String(f.period_id), f]));
-    c.gradebook = (gs.period || []).map((p) => {
-      const f = finalsBy.get(String(p.period_id));
-      return {
-        title: p.period_title || 'Grading period',
-        grade: f && !empty(f.grade) ? f.grade : null,
-        categories: ((f && f.grading_category) || [])
-          .filter((g) => !empty(g.grade))
-          .map((g) => ({ title: cats.get(String(g.category_id)) || 'Category', grade: g.grade })),
-        items: (p.assignment || [])
-          .map((a) => {
-            const t = titles.get(String(a.assignment_id));
-            return {
-              title: t?.title || `${TYPE[a.type] || 'Item'} (title hidden by Schoology)`,
-              url: t?.url || null,
-              grade: empty(a.grade) ? null : a.grade,
-              max: empty(a.max_points) ? null : Number(a.max_points),
-              status: STATUS[a.exception] || (a.pending ? 'Pending' : null),
-              category: cats.get(String(a.category_id)) || null,
-              comment: a.comment || null,
-              when: a.timestamp ? a.timestamp * 1000 : null,
-            };
-          })
-          .sort((x, y) => (y.when || 0) - (x.when || 0)),
-      };
-    });
-  }
-  for (let i = courses.length - 1; i >= 0; i--) if (courses[i].mergedInto) courses.splice(i, 1);
-  // newest grading period first (titles like "Quarter 2: 11/..."), catch-all "other" last
-  for (const c of courses) c.gradebook?.sort((a, b) => (a.title === 'other') - (b.title === 'other') || b.title.localeCompare(a.title, undefined, { numeric: true }));
-
-  return {
-    user: { name: me.name_display || [me.name_first, me.name_last].filter(Boolean).join(' '), uid, picture: me.picture_url || null },
-    courses,
-    assignments,
-    fetchedAt: new Date().toISOString(),
-  };
 }
 
 async function api(req, res, url) {
@@ -255,29 +186,33 @@ async function api(req, res, url) {
   }
 
   // Connect (or reconnect) a Schoology key and set the account password.
+  if (['POST /api/users','POST /api/login'].includes(route) && limited(req.socket.remoteAddress + route, 30))
+    return send(res, 429, {error:'Try again later'});
   if (route === 'POST /api/users') {
     const { username: rawName, key, secret, password } = await readJson(req);
     const username = normalize(rawName);
     if (!validUsername(username)) return send(res, 400, { error: 'Username: 2-40 letters, numbers, . _ -' });
-    if (!key || !secret) return send(res, 400, { error: 'Consumer key and secret are both required' });
+    if (typeof key !== 'string' || typeof secret !== 'string' || !key.trim() || !secret.trim()) return send(res, 400, { error: 'Consumer key and secret are both required' });
     if (typeof password !== 'string' || password.length < MIN_PASSWORD) return send(res, 400, { error: `Password must be at least ${MIN_PASSWORD} characters` });
     const creds = { key: key.trim(), secret: secret.trim() };
     let me;
     try {
       me = await new Schoology(creds.key, creds.secret).me();
     } catch (e) {
-      return send(res, 400, { error: 'Schoology did not accept that key and secret', detail: e.message });
+      return send(res, 400, { error: 'Schoology did not accept that key and secret' });
     }
     const uid = String(me.uid || me.id);
     // The username stays with the Schoology account that made it: reconnecting
     // (e.g. forgot password) only works with a key for that same Schoology user.
     const existing = getUser(username);
-    if (existing && existing.uid != null && String(existing.uid) !== uid) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
-    lockKeys(username, password, creds);
-    putUser(username, { uid, name: me.name_display, pw: hashPassword(password), savedAt: new Date().toISOString() });
-    endAllSessions(username); // a reconnect / password change signs out other devices
+    if (existing && (!validId(existing.uid) || String(existing.uid) !== uid)) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
+    const pw = hashPassword(password);
+    endAllSessions(username);
+    saveAccountKeys(username, password, creds, () =>
+      putUser(username, { uid, name: me.name_display, pw, savedAt: new Date().toISOString() }));
+    verified.delete(username);
     clearFails(username);
-    cache.delete(username);
+    invalidate(username);
     return send(res, 201, { username, name: me.name_display, token: newSession(username, creds) });
   }
 
@@ -286,7 +221,10 @@ async function api(req, res, url) {
     const username = normalize(rawName);
     const wait = lockedFor(username);
     if (wait) return send(res, 429, { error: `Too many wrong passwords. Try again in ${Math.ceil(wait / 60)} min.` });
+    if (!validUsername(username) || typeof password !== 'string')
+      return send(res,401,{error:'Wrong username or password'});
     const record = getUser(username);
+    if (record && !validId(record.uid)) return send(res, 409, { error: 'Account identity unavailable' });
     if (record && !record.pw) return send(res, 403, { error: 'This account has no password yet. Connect again below with your Schoology key and secret to set one.', code: 'no_password' });
     if (!record || !checkPassword(password, record.pw)) {
       if (record) noteFail(username);
@@ -297,9 +235,8 @@ async function api(req, res, url) {
     if (record.key && record.secret) {
       // Older account with the key stored in plain text: move it into the encrypted file now.
       creds = { key: record.key, secret: record.secret };
-      lockKeys(username, password, creds);
       const { key, secret, ...rest } = record;
-      putUser(username, rest);
+      saveAccountKeys(username, password, creds, () => putUser(username, rest));
     } else {
       creds = unlockKeys(username, password);
     }
@@ -308,96 +245,180 @@ async function api(req, res, url) {
   }
 
   if (route === 'POST /api/logout') {
-    endSession(req);
+    const closing = endSession(req);
+    if (closing) invalidate(closing);
     return send(res, 200, { ok: true });
   }
 
   // Everything below needs a signed-in user.
   const session = sessionUser(req);
   const username = session?.username;
+  const active = () => sessionUser(req)?.username === username;
   const viaSchoology = Boolean(session?.creds?.token); // signed in with Schoology: no saved account
   const record = username && (viaSchoology ? { schoology: true } : getUser(username));
-  if (!record) return send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
+  const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
+  if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
 
   if (route === 'GET /api/me/summary') {
     const hit = cache.get(username);
-    if (hit && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, hit.data);
-    const data = await buildSummary(session.creds);
-    cache.set(username, { at: Date.now(), data });
-    return send(res, 200, data);
+    if (hit && !hit.stale && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, withReceipts(username, hit.data));
+    if (hit) hit.stale = true;
+    let job = requests.get(username);
+    if (!job) {
+      if (limited(username + ':summary', 12)) return send(res,429,{error:'Refresh limit reached'});
+      const client = clientFor(session.creds, record.uid);
+      client.deadline = Date.now() + 50_000;
+      job = buildSummary(client);
+      requests.set(username, job);
+    }
+    try {
+      const data = await job;
+      if (record.uid != null && String(data.user.uid) !== String(record.uid))
+        return send(res,409,{error:'Account identity changed'});
+      if (!active()) return signedOut();
+      if (requests.get(username) === job && data.sync.complete) cache.set(username, {at: Date.now(), data});
+      return send(res, 200, withReceipts(username, data.sync.complete ? data : {
+        ...data, sync: {...data.sync, lastSuccess: hit?.data.fetchedAt ?? null}
+      }));
+    } finally {
+      if (requests.get(username) === job) requests.delete(username);
+    }
   }
 
   // Homework, step 1: upload one file (raw body; name in X-Filename) to Schoology's temporary storage.
   if (route === 'POST /api/me/upload') {
+    if (limited(username + ':upload', 20)) return send(res,429,{error:'Upload limit reached'});
     const name = decodeURIComponent(String(req.headers['x-filename'] || 'file')).replace(/[\\/\r\n]/g, '_').slice(0, 200);
-    const bytes = await readBytes(req, MAX_UPLOAD);
-    if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
-    const id = await clientFor(session.creds).uploadFile(name, bytes, req.headers['content-type']);
-    return send(res, 200, { id, name });
+    if (uploading.has(username) || uploading.size >= 4) return send(res,429,{error:'Upload in progress'});
+    uploading.add(username);
+    try {
+      const bytes = await readBytes(req, MAX_UPLOAD);
+      if (!active()) return signedOut();
+      if (!bytes.length) return send(res, 400, { error: 'The file is empty' });
+      const client = clientFor(session.creds, record.uid);
+      await client.me();
+      if (!active()) return signedOut();
+      const id = await client.uploadFile(name, bytes, req.headers['content-type'], active);
+      if (!id || !active()) return signedOut();
+      return send(res, 200, { id, name });
+    } finally {
+      uploading.delete(username);
+    }
+  }
+
+  if (route === 'GET /api/me/submission') {
+    const section = url.searchParams.get('sectionId');
+    const assignment = url.searchParams.get('assignmentId');
+    if (!validId(section) || !validId(assignment)) return send(res,400,{error:'Missing assignment'});
+    if (limited(username + ':verify', 20)) return send(res,429,{error:'Check limit reached'});
+    const confirmed = await hasSubmission(clientFor(session.creds, record.uid), section, assignment);
+    if (!active()) return signedOut();
+    const item = section + ':' + assignment;
+    if (confirmed) remember(username, item);
+    else verified.get(username)?.delete(item);
+    return send(res,200,{confirmed});
   }
 
   // Homework, step 2: turn in the uploaded files, or typed text, for one assignment.
   if (route === 'POST /api/me/submit') {
-    const { sectionId, assignmentId, fileIds, text } = await readJson(req, 300_000);
-    if (!/^\d+$/.test(String(sectionId)) || !/^\d+$/.test(String(assignmentId))) return send(res, 400, { error: 'Missing assignment' });
-    const sgy = clientFor(session.creds);
-    let r;
-    if (Array.isArray(fileIds) && fileIds.length) {
-      if (!fileIds.every((f) => /^\d+$/.test(String(f)))) return send(res, 400, { error: 'Bad file id' });
-      r = await sgy.submitFiles(sectionId, assignmentId, fileIds);
+    const { sectionId, assignmentId, fileIds, text } = await readJson(req, 900_000);
+    if (!validId(sectionId) || !validId(assignmentId)) return send(res, 400, { error: 'Missing assignment' });
+    if (fileIds !== undefined && !Array.isArray(fileIds)) return send(res, 400, { error: 'Invalid file list' });
+    if (fileIds?.length && text != null && text !== '') return send(res, 400, { error: 'Choose files or text' });
+    const sgy = clientFor(session.creds, record.uid);
+    if (limited(username + ':submit', 10)) return send(res,429,{error:'Submission limit reached'});
+    let write;
+    if (fileIds?.length) {
+      if (!fileIds.every(validId)) return send(res,400,{error:'Bad file id'});
+      write = () => sgy.submitFiles(sectionId, assignmentId, fileIds);
     } else if (typeof text === 'string' && text.trim()) {
-      r = await sgy.submitText(sectionId, assignmentId, text);
-    } else {
-      return send(res, 400, { error: 'Add a file or type your answer first' });
+      write = () => sgy.submitText(sectionId, assignmentId, text);
+    } else return send(res,400,{ error:'Add a file or type your answer first' });
+    const item = sectionId + ':' + assignmentId;
+    // Different local usernames can refer to the same Schoology student.
+    const key = (record.uid == null ? username : 'schoology:' + record.uid) + '/' + item;
+    if (submitting.has(key)) return send(res,409,{error:'Submission in progress'});
+    submitting.add(key);
+    try {
+      const result = await submitOnce(sgy, String(sectionId), String(assignmentId), write, active);
+      if (!active()) return signedOut();
+      if (result.status === 'not_sent') {
+        return send(res, 503, { ...result, error: 'Could not check previous submissions. Nothing was sent.' });
+      }
+      if (result.ok) remember(username, item);
+      invalidate(username);
+      return send(res, result.ok ? 200 : 202, result);
+    } finally {
+      submitting.delete(key);
     }
-    cache.delete(username);
-    const rev = (r.revision || [])[0] || {};
-    return send(res, 200, { ok: true, revisionId: rev.revision_id ?? null, late: Boolean(Number(rev.late || 0)) });
   }
 
   // Disconnect: forget the Schoology key and the account. Needs the password again.
   if (route === 'DELETE /api/me') {
     if (viaSchoology) return send(res, 400, { error: 'Signed in with Schoology: nothing is saved here. Tap Sign out to end the session.' });
     const { password } = await readJson(req);
+    if (typeof password !== 'string') return send(res,400,{error:'Password required'});
+    if (!active()) return signedOut();
+    if (limited(username + ':delete', 5)) return send(res,429,{error:'Try again later'});
     if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
-    deleteUser(username);
-    removeKeys(username);
     endAllSessions(username);
-    cache.delete(username);
+    deleteUser(username);
+    verified.delete(username);
+    removeKeys(username);
+    invalidate(username);
     return send(res, 200, { deleted: username });
   }
 
   return send(res, 404, { error: 'Not found' });
 }
 
-function serveStatic(req, res, url) {
-  let file = path.join(PUBLIC, decodeURIComponent(url.pathname));
-  if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'Forbidden' });
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'main.html');
-  fs.readFile(file, (err, buf) => {
-    if (err) return send(res, 404, { error: 'Not found' });
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-    res.end(buf);
-  });
+function inside(root, file) {
+  const relative = path.relative(root, file);
+  return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
 }
 
-http
-  .createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
-    try {
-      if (url.pathname.startsWith('/api/')) {
-        cors(req, res);
-        if (req.method === 'OPTIONS') {
-          res.writeHead(204);
-          return res.end();
-        }
-        await api(req, res, url);
-      }
-      else serveStatic(req, res, url);
-    } catch (e) {
-      const status = e instanceof SchoologyError ? (e.status === 401 || e.status === 403 ? 502 : e.status) : 500;
-      console.error(e);
-      send(res, status >= 400 && status < 600 ? status : 500, { error: e.message });
+async function serveStatic(req, res, url) {
+  const requested = path.join(PUBLIC, decodeURIComponent(url.pathname));
+  if (!inside(PUBLIC, requested) || requested.includes('\0')) return send(res,403,{error:'Forbidden'});
+  try {
+    const root = await fs.promises.realpath(PUBLIC);
+    let file = await fs.promises.realpath(requested);
+    if (!inside(root,file)) return send(res,403,{error:'Forbidden'});
+    if ((await fs.promises.stat(file)).isDirectory()) file = await fs.promises.realpath(path.join(file,'main.html'));
+    if (!inside(root,file)) return send(res,403,{error:'Forbidden'});
+    const buf = await fs.promises.readFile(file);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+      'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-cache' });
+    res.end(buf);
+  } catch {
+    send(res,404,{error:'Not found'});
+  }
+}
+
+export async function handle(req, res) {
+  try {
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); }
+    catch { return send(res,400,{error:'Invalid URL'}); }
+    if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url);
+    cors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      return res.end();
     }
-  })
-  .listen(PORT, HOST, () => console.log(`Student Academic Platform on http://${HOST}:${PORT}`));
+    await api(req, res, url);
+  } catch (e) {
+    const badInput = e instanceof URIError;
+    const status = badInput ? 400 : e instanceof SchoologyError
+      ? ([401,403].includes(e.status) ? 502 : e.status)
+      : e.name === 'TimeoutError' ? 504 : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 502;
+    if (safeStatus >= 500) console.error('Request failed', safeStatus);
+    send(res, safeStatus, {error: badInput ? 'Invalid encoding' :
+      e instanceof SchoologyError ? e.message : 'Request failed'});
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  http.createServer(handle).listen(PORT, HOST, () => console.log('Student Academic Platform listening on port',PORT));
+}

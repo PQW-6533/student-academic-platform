@@ -7,8 +7,8 @@
   <script>
     // github.io is only the public link: open the app on the team server itself, so the browser
     // talks to one site (no "access devices on your local network" prompt when Tailscale is on).
-    // A custom server set with ?api= keeps using this page instead.
-    if (location.hostname.endsWith('github.io') && !location.search.includes('api=') && !localStorage.getItem('api'))
+    localStorage.removeItem('api');
+    if (location.hostname.endsWith('.github.io'))
       location.replace('https://zimaos-1.tail78c82d.ts.net/main.html' + location.hash);
   </script>
   <link rel="stylesheet" href="style.css">
@@ -86,7 +86,7 @@
     <p class="meta" id="ti-course"></p>
     <label>Files <span class="hint">(up to 25 MB each)</span><input id="ti-files" type="file" multiple></label>
     <label>Or type your answer <textarea id="ti-text" rows="5"></textarea></label>
-    <p class="hint">This is a real submission to Schoology: your teacher will see it. If you add files, the typed answer isn't sent; you can only have one submission in progress, so later changes need a new one on Schoology.</p>
+    <p class="hint">This is a real submission to Schoology: your teacher will see it. Choose either files or a typed answer.</p>
     <button type="button" id="ti-send">Turn in to Schoology</button>
     <p id="ti-msg" class="msg"></p>
   </dialog>
@@ -120,6 +120,7 @@
     </ul>
   </dialog>
 
+  <script src="../client.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

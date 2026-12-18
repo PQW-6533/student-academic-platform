@@ -109,7 +109,7 @@ button { cursor: pointer; border: none; background: none; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .num { font-variant-numeric: tabular-nums; }
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 
 /* =========================================
    2. Keyframe Animations
