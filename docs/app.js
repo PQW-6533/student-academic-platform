@@ -42,43 +42,41 @@ const COLORS = ['#2f6690', '#3a7d44', '#b5651d', '#7a6c5d', '#2a7f86', '#b23a48'
 /* ---------- State ---------- */
 let data = null; // { user, courses, assignments } shaped for the page
 const state = { view: 'overview', layout: localStorage.getItem('sap_layout') || 'grid', statusFilter: 'upcoming', courseFilter: 'all', search: '' };
-let doneHere = new Set();
-let doneKey;
-const saveDone = () => localStorage.setItem(doneKey, JSON.stringify([...doneHere]));
 function setProgress(a) {
   a.missing = a.status === 'Missing';
   a.blocked = a.missing || a.status === 'Incomplete';
   a.confirmed = a.submission === 'confirmed';
   a.fixed = a.blocked || a.status === 'Excused' || a.confirmed || a.grade != null;
-  a.done = !a.blocked && (a.fixed || doneHere.has(a.id));
+  a.done = !a.blocked && (a.fixed || a.completed === true);
   return a;
 }
 
-function shape(raw) {
-  const key = 'sap_done:' + raw.provider + ':' + raw.user.uid;
-  if (key !== doneKey) {
-    doneKey = key;
-    try { doneHere = new Set(JSON.parse(localStorage.getItem(key) || '[]')); }
-    catch { doneHere = new Set(); }
-  }
-  const courses = [...raw.courses]
-    .sort((a, b) => (b.current - a.current) || a.title.localeCompare(b.title))
-    .map((c, i) => {
-      const [name, ...rest] = c.title.split(' · ');
-      return { ...c, id: String(c.id), name, section: rest.join(' · '), pct: num(c.grade), color: COLORS[i % COLORS.length] };
+function shape(raw, snapshot = null) {
+  const model = Academic.merge(raw, snapshot);
+  const allCourses = model.courses
+    .sort((a,b) => ((a.order ?? 0) - (b.order ?? 0)) ||
+      (Number(b.current ?? true) - Number(a.current ?? true)) || a.title.localeCompare(b.title))
+    .map((c,i) => {
+      const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
+      return { ...c, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
+        pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });
-  const byId = new Map(courses.map((c) => [c.id, c]));
-  const assignments = raw.assignments.map((a) => {
-    const id = a.sectionId + ':' + a.id;
-    const course = byId.get(String(a.sectionId)) || { name: a.course, color: COLORS[0], id: String(a.sectionId) };
-    return setProgress({ ...a, sourceId: a.id, id, course, due: a.dueAt, day: a.dueAt == null ? null : schoolDay(a.dueAt), url: safeUrl(a.url) });
+  const byKey = new Map(allCourses.map(c => [c.key,c]));
+  const allAssignments = model.assignments.map(a => {
+    const id = a.manual ? a.key : a.sectionId + ':' + a.id;
+    const course = byKey.get(a.courseKey) || { name:a.courseKey && a.course || t('w.none'), color:COLORS[0], id:'' };
+    const due = Academic.cutoff(a.dueAt);
+    return setProgress({ ...a, sourceId:a.id, id, course, due, day:due == null ? null : schoolDay(due), url:safeUrl(a.url) });
   });
+  const courses = allCourses.filter(c => !c.archived);
+  const assignments = allAssignments.filter(a => !a.archived);
   const first = (raw.user.name || '').split(' ')[0];
   const initials = (raw.user.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   // Older servers only report overall completeness. Fail closed for an unknown partial result.
   const complete = raw.sync?.complete === true;
   const coverage = raw.sync?.completeness ?? { grades: complete, assignments: complete, deadlines: complete, submissions: complete };
-  return { complete, coverage, errors: raw.sync?.errors || [], user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
+  return { raw, snapshot, allCourses, allAssignments, events:model.events, preferences:model.preferences,
+    complete, coverage, errors: raw.sync?.errors || [], user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
 }
 const getA = (id) => data.assignments.find((a) => a.id === String(id));
 const getC = (id) => data.courses.find((c) => c.id === String(id));
@@ -164,7 +162,7 @@ function relTime(a) {
     if (h < 1) return { text: t('r.hour'), cls: 'badge-coral' };
     if (diff < 24 * HOUR) return { text: t('r.hours', { n: h }), cls: 'badge-coral' };
     const d = (schoolDay(a.due) - schoolDay(Date.now())) / DAY;
-    if (!d) return { text: fmtDue(a.due), cls: 'badge-amber' };
+    if (!d) return { text: Workspace.date(a.dueAt), cls: 'badge-amber' };
     return d === 1 ? { text: t('r.tomorrow'), cls: 'badge-amber' } : { text: t('r.days', { n: d }), cls: '' };
   }
   // No online turn-in (in-class test/worksheet) and not marked Missing: just waiting for a grade.
@@ -198,7 +196,9 @@ function taskCard(a) {
     <div class="task-meta">
       <span><span class="course-dot"></span> ${esc(a.course.name)}</span>
       <span>·</span><span>${esc(typeName(a.type))}</span>
-      ${a.due ? `<span>·</span><span class="num">${esc(fmtDue(a.due))}</span>` : ''}
+      ${a.due ? `<span>·</span><span class="num">${esc(Workspace.date(a.dueAt))}</span>` : ''}
+      ${a.manual ? esc(t('w.personal')) : ''}
+      ${a.conflict ? Workspace.warning(a) : ''}
       ${linksOf(a).length ? `<span>·</span><span class="doc-count">📄 ${linksOf(a).length}</span>` : ''}
     </div>
     ${pct !== null ? `<div class="score-bar-wrap"><div class="score-bar"><div class="score-bar-fill" style="width:${Math.min(100, pct)}%;"></div></div><span class="score-text num">${pct}%</span></div>` : ''}
@@ -214,11 +214,7 @@ function bindTasks(box) {
 function toggleDone(id) {
   const a = getA(id);
   if (!a || a.fixed) return;
-  if (doneHere.has(a.id)) doneHere.delete(a.id); else doneHere.add(a.id);
-  saveDone();
-  setProgress(a);
-  showToast(doneHere.has(a.id) ? t('tog.done') : t('tog.undone'));
-  renderAll();
+  return Workspace.mark(a);
 }
 
 const now = () => Date.now();
@@ -319,7 +315,8 @@ function showTasks(filter) {
 }
 const MAX_LIST = 150;
 function renderAssignments() {
-  const withWork = data.courses.filter((c) => data.assignments.some((a) => a.course.id === c.id));
+  const withWork = data.allCourses.filter((c) => data.assignments.some((a) => a.course.id === c.id));
+  if (!withWork.some(c => c.id === state.courseFilter)) state.courseFilter = 'all';
   const cf = $('course-filters');
   cf.innerHTML = `<button class="chip ${state.courseFilter === 'all' ? 'active' : ''}" data-cfilter="all">${t('as.allCourses')}</button>` +
     withWork.map((c) => `<button class="chip ${state.courseFilter === c.id ? 'active' : ''}" data-cfilter="${esc(c.id)}"><span class="course-dot" style="background:${c.color};margin-right:4px;"></span>${esc(c.name)}</button>`).join('');
@@ -372,6 +369,7 @@ function renderCourses() {
         <span class="num" style="font-size:1.35rem;font-weight:760;color:${col};">${esc(pctText(c.grade))}</span>
         <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${c.loading ? '…' : t('co.todo', { n: todo })}</span>
       </div>
+      ${Workspace.grades(c)}
       <div class="course-foot"><span>${t('co.graded', { n: graded })}</span>${c.error ? `<span style="color:var(--coral);">!</span>` : ''}</div>
     </article>`;
   }).join('') || `<div class="empty-note">${t('ov.noGrades')}</div>`;
@@ -411,6 +409,7 @@ function renderAll() {
   renderAssignments();
   renderCourses();
   renderAccount();
+  Workspace.render();
 }
 
 /* ---------- Modals ---------- */
@@ -439,16 +438,17 @@ function openAssignment(id) {
       <div>
         <div style="font-weight:700;font-size:0.95rem;">${graded ? esc(a.maxPoints ? t('m.score', { g: a.grade, max: a.maxPoints }) : t('m.scoreNoMax', { g: a.grade })) : a.maxPoints ? t('m.max', { max: a.maxPoints }) : t('m.notGraded')}</div>
         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.2rem;">
-          ${a.due ? esc(t('m.due', { when: fmtDue(a.due) })) + ' · ' : ''}${statusBadge(a)}
+          ${a.due ? esc(t('m.due', { when: Workspace.date(a.dueAt) })) + ' · ' : ''}${statusBadge(a)}
         </div>
       </div>
     </div>
+    ${Workspace.details(a)}
     ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ''}
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
       ${canMark ? `<button class="btn ${a.done ? 'btn-ghost' : 'btn-primary'}" id="detail-toggle-done">${a.done ? t('m.markUndone') : t('m.markDone')}</button>` : '<span></span>'}
       ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" class="btn btn-ghost">${t('m.open')}</a>` : ''}
     </div>
-    ${docsSection(a)}
+    ${a.manual ? '' : docsSection(a)}
     ${a.hasDropbox || a.canSubmit ? `
       <button class="btn btn-ghost" id="check-submission">${t('ti.check')}</button>
       <p id="check-result" role="status"></p>
@@ -464,9 +464,10 @@ function openAssignment(id) {
     </div>` : ''}`;
   openModal('modal-detail');
   $('detail-close-x').onclick = () => closeModal('modal-detail');
-  if (canMark) $('detail-toggle-done').onclick = () => { toggleDone(a.id); openAssignment(a.id); };
+  if (canMark) $('detail-toggle-done').onclick = async () => { await toggleDone(a.id); if (getA(a.id)) openAssignment(a.id); };
   if (a.canSubmit) $('ti-send').onclick = () => turnIn(a);
-  bindDocs(a);
+  Workspace.bind(a);
+  if (!a.manual) bindDocs(a);
   if (a.hasDropbox || a.canSubmit) {
     const check = $('check-submission');
     const result = $('check-result');
@@ -477,7 +478,7 @@ function openAssignment(id) {
         const receipt = await call('GET', '/api/me/submission?' + params);
         a.submissionChecked = true;
         a.submission = receipt.confirmed ? 'confirmed' : 'unknown';
-        setProgress(a);
+        rememberSubmission(a);
         result.textContent = receipt.confirmed ? t('ti.found') : t('ti.none');
         renderAll();
       } catch {
@@ -489,6 +490,13 @@ function openAssignment(id) {
   }
 }
 
+function rememberSubmission(a) {
+  setProgress(a);
+  // Keep verified state when a personal edit rebuilds the view.
+  const raw = data.raw.assignments.find(row => row.id === a.sourceId && row.sectionId === a.sectionId);
+  if (raw) Object.assign(raw, {submission:a.submission, submissionChecked:a.submissionChecked});
+}
+
 async function turnIn(a) {
   const msg = $('ti-msg');
   const files = [...$('ti-files').files];
@@ -498,7 +506,7 @@ async function turnIn(a) {
   if (!files.length && !text.trim()) return (msg.textContent = t('ti.pick'));
   const big = files.find((f) => f.size > 25 * 1024 * 1024);
   if (big) return (msg.textContent = t('ti.big', { name: big.name }));
-  if (!confirm(t('ti.confirm', { title: a.title }))) return;
+  if (!confirm(t('ti.confirm', { title: a.original.title }))) return;
   const button = $('ti-send');
   button.disabled = true;
   try {
@@ -510,7 +518,7 @@ async function turnIn(a) {
     msg.textContent = t('ti.sending');
     const r = await call('POST', '/api/me/submit', { sectionId: a.sectionId, assignmentId: a.sourceId, fileIds, text: fileIds.length ? undefined : text });
     a.submission = 'confirmed';
-    setProgress(a);
+    rememberSubmission(a);
     msg.className = 'form-msg ok';
     msg.textContent = r.late ? t('ti.late') : t('ti.ok');
     renderAll();
@@ -567,12 +575,14 @@ function openCourse(id) {
       <button class="modal-close" id="detail-close-x" aria-label="${t('close')}">✕</button>
     </div>
     ${c.error ? `<p class="banner">${t('co.loadErr')}</p>` : ''}
+    ${Workspace.details(c)}
     ${spark}
     ${upcoming.length ? `<div class="section-label">${t('co.upcoming')}</div><div class="assignment-list compact" id="course-upcoming">${upcoming.slice(0, 5).map(taskCard).join('')}</div>` : ''}
     <div class="section-label">${t('co.grades')}</div>
     ${gb}`;
   openModal('modal-detail');
   $('detail-close-x').onclick = () => closeModal('modal-detail');
+  Workspace.bind(c);
   if (upcoming.length) bindTasks($('course-upcoming'));
 }
 
@@ -580,7 +590,7 @@ function openCourse(id) {
 let extrasLoaded = false;
 let links = {}; // "sectionId:assignmentId" -> [{id, kind, itemId, name, webUrl, via, at}]
 let ms = { enabled: false, mock: false, connected: false, account: null };
-const linksOf = (a) => links[`${a.sectionId}:${a.sourceId}`] || [];
+const linksOf = (a) => a.manual ? [] : links[`${a.sectionId}:${a.sourceId}`] || [];
 async function loadLinks() {
   try { links = (await call('GET', '/api/me/links')).links || {}; } catch {}
   if (data) renderAll();
@@ -805,10 +815,20 @@ async function load(refresh = false, quiet = false) {
   $('btn-refresh').classList.add('spinning');
   if (!quiet) $('sync-status').textContent = t('ov.loading');
   try {
-    const raw = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
-    data = shape(raw);
+    const [summary, personal] = await Promise.allSettled([
+      call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`),
+      call('GET', '/api/me/workspace'),
+    ]);
+    if (leaving) return;
+    if (summary.status === 'rejected' && !personal.value && !data) throw summary.reason;
+    const raw = summary.value || { ...(data?.raw || {provider:'schoology', user:{}, courses:[], assignments:[]}),
+      sync:{complete:false} };
+    const latest = personal.value;
+    const snapshot = data?.snapshot?.version > latest?.version ? data.snapshot : latest;
+    data = shape(raw, snapshot);
     if (!extrasLoaded) { extrasLoaded = true; loadLinks(); loadMs(); }
-    $('dash-error').classList.add('hidden');
+    $('dash-error').classList.toggle('hidden',summary.status === 'fulfilled');
+    if (summary.status === 'rejected') $('dash-error').textContent = t('err.retry',{msg:summary.reason.message});
     renderAll();
   } catch (e) {
     if (leaving) return;
@@ -923,6 +943,7 @@ $('reg-password').addEventListener('input', (e) => updatePasswordStrength(e.targ
 window.addEventListener('resize', moveNavIndicator);
 
 function init() {
+  Workspace.init();
   applyTheme(themeMode, true);
   applyAccent(localStorage.getItem('sap_accent'));
   applyLang();

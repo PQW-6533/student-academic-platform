@@ -22,6 +22,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
   <header class="topbar">
@@ -88,6 +89,7 @@
   </header>
 
   <main class="container">
+    <p role="status" class="banner hidden" id="workspace-warning" data-i18n="w.unavailable"></p>
     <p role="status" class="banner hidden" id="partial-sync" data-i18n="partial"></p>
     <p role="status" class="banner hidden" id="dash-error"></p>
 
@@ -178,6 +180,10 @@
         </div>
       </div>
 
+      <div class="ws-actions">
+        <button class="btn btn-primary" id="new-assignment" data-i18n="w.newassignment"></button>
+        <button class="btn btn-ghost" id="archive-assignment" data-i18n="w.archive"></button>
+      </div>
       <div class="card anim-rise d1">
         <div class="toolbar">
           <div class="chip-group" id="status-filters">
@@ -209,6 +215,10 @@
           <p class="greeting-sub" data-i18n="co.sub"></p>
         </div>
         <span class="badge-soft badge-sage num" id="courses-summary-pill"></span>
+      </div>
+      <div class="ws-actions">
+        <button class="btn btn-primary" id="new-course" data-i18n="w.newcourse"></button>
+        <button class="btn btn-ghost" id="archive-course" data-i18n="w.archive"></button>
       </div>
       <div class="course-grid anim-rise d1" id="courses-grid"></div>
     </section>
@@ -460,6 +470,9 @@
 
   <script src="i18n.js"></script>
   <script src="client.js"></script>
+  <dialog id="editor" aria-labelledby="edit-heading"></dialog>
+  <script src="academic.js"></script>
+  <script src="workspace.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 - Keep official snapshots separate from sparse personal changes. Use scoped string identifiers, derive calendar deadlines from assignments, preserve date-only values and reject ambiguous wall times.
 
 ## Checkpoints
+- Integrated assignment and course editing, progress, archives and sparse resets into the dashboard. Node 24 passed 16 dashboard tests. Both browser suites passed at 1280 and 390 pixels including the SQLite-backed two-session scenario. Run both test/browser.py and test/workspace_browser.py.
 - Added docs/academic.js with stable references, overlay projection, derived deadlines, scoped event changes and timezone conversions. Four model tests passed on both Node 22 and 24, including synthetic adapters in test/calendar-fixtures.js.
 - Added GET and POST /api/me/workspace, owner-scoped revisions, validated SQLite schema v1, deletion guards and account cleanup. Use maintained Node 22.13+ or 24.
 
@@ -16,8 +17,8 @@ Work only on `feature/academic-workspace-v1`. Base inspected at `a6df633`. Open 
 
 ## Resume
 
-Start with `git status -sb` and `git log -5 --oneline`. Next implement editing and calendar UI, end-to-end tests, CI and documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
+Start with `git status -sb` and `git log -5 --oneline`. Next implement calendar UI and navigation tests, then complete documentation. Push each checkpoint. Before opening the PR run `git fetch origin`, reconcile origin/main, run Node tests in UTC, America/Detroit and Asia/Shanghai and run `CHROMIUM_PATH=/usr/bin/chromium python test/browser.py` with Playwright. Check GitHub Actions on the pushed tip.
 
 ## Verification and known issues
 
-Node 24 passed 5 database tests and 26 server tests. Existing app stores completion marks per device. No live provider testing or district credentials should be needed.
+Node 24 passed 5 database tests and 26 server tests. Old device-only marks are left untouched. New marks save to the authenticated workspace. No live provider testing or district credentials should be needed.

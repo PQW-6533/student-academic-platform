@@ -84,9 +84,10 @@ test('day filter, stale search reset, per-account and per-section state',()=>{
   const {run,element}=fixture();
   run("state.search='zzz';state.day=getA('1:1').day;showTasks('day')");
   assert.equal(element('full-assignment-list').innerHTML.match(/data-task-id=/g).length,1);
-  run("toggleDone('1:1');tasks.push({...tasks[1],sectionId:2}); data=shape(sample)");
+  run(`const snapshot={version:1,items:[{id:getA("1:1").key,kind:'assignment',fields:{completed:true}}]};
+    tasks.push({...tasks[1],sectionId:2}); data=shape(sample,snapshot)`);
   assert.equal(run("getA('1:1').done && !getA('2:1').done"),true);
-  run('sample.user.uid=2;data=shape(sample)');
+  run('sample.user.uid=2;data=shape(sample,snapshot)');
   assert.equal(run("getA('1:1').done"),false);
 });
 test('submission check keeps a missing warning and never submits',async()=>{

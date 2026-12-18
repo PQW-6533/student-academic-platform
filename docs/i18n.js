@@ -45,11 +45,11 @@ window.I18N = {
     'r.hour': 'Due within 1 hour', 'r.hours': 'Due in {n} h', 'r.tomorrow': 'Due tomorrow', 'r.days': 'Due in {n} days', 'r.ago': '{n} d ago', 'r.noDue': 'No due date', 'r.pastDue': 'Past due',
     'status.Missing': 'Missing', 'status.Excused': 'Excused', 'status.Incomplete': 'Incomplete', 'status.Pending': 'Pending', 'status.done': 'Done', 'status.turnedIn': 'Turned in',
 
-    'as.title': 'Assignments', 'as.sub': 'Tap a card for details, grades and Turn in. The circle marks it done on this device only.',
+    'as.title': 'Assignments', 'as.sub': 'Tap a card for details, grades and Turn in. The circle saves personal progress without submitting work.',
     'as.grid': 'Grid', 'as.list': 'List', 'as.search': 'Search assignments or courses…', 'as.allCourses': 'All courses', 'as.none': 'No assignments match. ✨',
     'as.more': 'Show more',
     'f.all': 'All', 'f.upcoming': 'Upcoming', 'f.soon': 'Next 48 h', 'f.recent': 'Past 14 days', 'f.missing': 'Missing', 'f.done': 'Done',
-    'tog.done': 'Marked done on this device', 'tog.undone': 'Marked not done',
+    'tog.done': 'Marked personally complete', 'tog.undone': 'Marked not done',
 
     'co.title': 'Courses', 'co.sub': 'Tap a course to see every grade, by grading period and category.', 'co.count': '{n} courses',
     'co.todo': '{n} to do', 'co.graded': '{n} graded', 'co.past': 'Past course', 'co.trend': 'Grade by grading period',
@@ -164,11 +164,11 @@ window.I18N = {
     'r.hour': '1 小时内截止', 'r.hours': '{n} 小时后截止', 'r.tomorrow': '明天截止', 'r.days': '{n} 天后截止', 'r.ago': '{n} 天前', 'r.noDue': '无截止日期', 'r.pastDue': '已过期',
     'status.Missing': '缺交', 'status.Excused': '免交', 'status.Incomplete': '未完成', 'status.Pending': '待评分', 'status.done': '已完成', 'status.turnedIn': '已提交',
 
-    'as.title': '作业清单', 'as.sub': '点击卡片查看详情、成绩并提交作业。圆圈仅在本设备上标记完成。',
+    'as.title': '作业清单', 'as.sub': '点击卡片查看详情、成绩并提交作业。圆圈保存个人进度，不会提交作业。',
     'as.grid': '网格视图', 'as.list': '列表视图', 'as.search': '搜索作业或课程…', 'as.allCourses': '全部课程', 'as.none': '没有符合条件的作业 ✨',
     'as.more': '加载更多',
     'f.all': '全部', 'f.upcoming': '即将截止', 'f.soon': '48 小时内', 'f.recent': '近 14 天', 'f.missing': '缺交', 'f.done': '已完成',
-    'tog.done': '已在本设备标记完成', 'tog.undone': '已恢复为待完成',
+    'tog.done': '已标记个人完成', 'tog.undone': '已恢复为待完成',
 
     'co.title': '课程中心', 'co.sub': '点击课程查看每一项成绩（按学期和类别）。', 'co.count': '{n} 门课程',
     'co.todo': '{n} 项待办', 'co.graded': '{n} 项已评分', 'co.past': '往期课程', 'co.trend': '各学期成绩',

@@ -31,6 +31,7 @@ def run(browser, width, classic):
                           errors=[dict(scope='course', reason='forbidden', count=1)]),
                 courses=[dict(id=1, title='Art', current=True, grade=89.5)],
                 assignments=tasks)
+    workspace = dict(version=0, items=[])
     def route(request):
         url = request.request.url
         if not url.startswith(ORIGIN+'/'):
@@ -49,6 +50,13 @@ def run(browser, width, classic):
             assert request.request.post_data_json == dict(sectionId=1, assignmentId=1, itemId='sample')
             return request.fulfill(json=dict(link=dict(id='link', name='Demo.docx', via='picked',
                 webUrl='https://example.invalid/demo', at=instant.isoformat())))
+        if path == '/api/me/workspace':
+            if request.request.method == 'POST':
+                change = request.request.post_data_json
+                assert change['version'] == workspace['version']
+                assert change['fields'] == dict(completed=True)
+                workspace.update(version=1, items=[dict(id=change['id'], kind='assignment', fields=change['fields'])])
+            return request.fulfill(json=workspace)
         if path == '/api/me/summary':
             return request.fulfill(json=data)
         if path == '/api/me/submit':
@@ -117,7 +125,9 @@ def run(browser, width, classic):
         page.click('#btn-lang')
         assert page.get_attribute('html','lang')=='zh-CN'
         page.click('#full-assignment-list [data-toggle-done]')
-        assert page.evaluate("localStorage.getItem('sap_done:schoology:1')")=='["1:1"]'
+        page.wait_for_function("data.snapshot.version===1")
+        assert workspace['items'][0]['id']=='ext:["schoology","1","assignment","1","1"]'
+        assert not page.evaluate("localStorage.getItem('sap_done:schoology:1')")
         data['user']['uid']=2
         page.reload()
         page.wait_for_selector('#kpi-todo')
