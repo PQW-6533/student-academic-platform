@@ -46,6 +46,7 @@ window.I18N = {
     'ti.pick': 'Pick a file or type your answer first.', 'ti.big': '{name} is bigger than 25 MB.', 'ti.confirm': 'Turn this in to Schoology for "{title}"?\nYour teacher will see it.',
     'ti.uploading': 'Uploading {i}/{n}: {name}…', 'ti.sending': 'Turning in…', 'ti.ok': 'Turned in! ✓', 'ti.late': 'Turned in (marked late by Schoology).', 'ti.again': 'Turned in ✓ (you can send another)',
 
+    'tc.title': 'Theme color', 'tc.sub': 'Pick the main color for buttons, charts and highlights. Saved on this device.', 'tc.custom': 'Custom', 'tc.default': 'Default', 'tc.saved': 'Theme color saved',
     'ac.title': 'Account', 'ac.sub': 'This device stays signed in for a year (renewed each visit), unless you sign out.',
     'ac.signOut': 'Sign out', 'ac.openSgy': 'Open Schoology ↗', 'ac.disconnect': 'Disconnect / delete account',
     'ac.note': 'Disconnect deletes your account and your saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
@@ -134,6 +135,7 @@ window.I18N = {
     'ti.pick': '请先选择文件或输入答案。', 'ti.big': '{name} 超过 25 MB。', 'ti.confirm': '确定把「{title}」提交到 Schoology 吗？\n老师会看到。',
     'ti.uploading': '正在上传 {i}/{n}：{name}…', 'ti.sending': '正在提交…', 'ti.ok': '已提交！✓', 'ti.late': '已提交（Schoology 标记为迟交）。', 'ti.again': '已提交 ✓（可以再交一份）',
 
+    'tc.title': '主题颜色', 'tc.sub': '选择按钮、图表和高亮的主色，保存在本设备上。', 'tc.custom': '自定义', 'tc.default': '默认', 'tc.saved': '主题颜色已保存',
     'ac.title': '账户', 'ac.sub': '本设备会保持登录一年（每次访问自动续期），除非你退出登录。',
     'ac.signOut': '退出登录', 'ac.openSgy': '打开 Schoology ↗', 'ac.disconnect': '断开连接 / 删除账户',
     'ac.note': '断开连接会从本站删除你的账户和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',

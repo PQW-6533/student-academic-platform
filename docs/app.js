@@ -20,6 +20,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-aria]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
   $('btn-lang').textContent = lang === 'zh' ? 'EN' : '中';
   updatePasswordStrength($('reg-password').value);
+  renderSwatches();
   if (data) renderAll();
   requestAnimationFrame(moveNavIndicator);
 }
@@ -36,7 +37,7 @@ const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: '
 const schoolDay = ts => Date.parse(calendar.format(ts) + 'T00:00:00Z');
 const fmtDue = (ts) => new Date(ts).toLocaleString(locale(), { timeZone: zone, timeZoneName: "short", weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const fmtDay = (ts) => new Date(ts).toLocaleDateString(locale(), { timeZone: zone, month: 'short', day: 'numeric' });
-const COLORS = ['#3b67b0', '#2b8a67', '#c2781a', '#6c60b5', '#2a8599', '#c45141', '#8a6a2f', '#4f7d3a', '#a0527a', '#5a6b8c'];
+const COLORS = ['#2f6690', '#3a7d44', '#b5651d', '#7a6c5d', '#2a7f86', '#b23a48', '#8a6a2f', '#4f6d7a', '#9c6644', '#5b7553'];
 
 /* ---------- State ---------- */
 let data = null; // { user, courses, assignments } shaped for the page
@@ -93,6 +94,27 @@ function applyTheme(mode, silent = false) {
   if (!silent) showToast(t('theme.toast.' + mode));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => themeMode === 'system' && applyTheme('system', true));
+
+/* ---------- Theme color (accent) ---------- */
+const ACCENTS = ['#2f6690', '#2f7a4d', '#a33a3a', '#b5651d', '#2a7480', '#4a4a4a', '#7a5c3e', '#a3476b'];
+const DEFAULT_ACCENT = ACCENTS[0];
+function applyAccent(hex, save = false) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) hex = DEFAULT_ACCENT;
+  document.documentElement.style.setProperty('--accent-base', hex);
+  if (save) { localStorage.setItem('sap_accent', hex); showToast(t('tc.saved')); }
+  renderSwatches();
+}
+function renderSwatches() {
+  const box = $('swatches');
+  if (!box) return;
+  const cur = (localStorage.getItem('sap_accent') || DEFAULT_ACCENT).toLowerCase();
+  box.innerHTML = ACCENTS.map((c) => `<button type="button" class="swatch ${c === cur ? 'active' : ''}" style="background:${c};" data-accent="${c}" aria-label="${c}"></button>`).join('') +
+    `<label class="swatch-custom">${t('tc.custom')} <input type="color" id="accent-custom" value="${esc(cur)}"></label>`;
+  box.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => applyAccent(b.dataset.accent, true)));
+  const pick = $('accent-custom');
+  pick.oninput = () => document.documentElement.style.setProperty('--accent-base', pick.value);
+  pick.onchange = () => applyAccent(pick.value, true);
+}
 
 /* ---------- Views ---------- */
 function moveNavIndicator() {
@@ -686,6 +708,7 @@ window.addEventListener('resize', moveNavIndicator);
 
 function init() {
   applyTheme(themeMode, true);
+  applyAccent(localStorage.getItem('sap_accent'));
   applyLang();
   takeSignInFromHash();
   tabToken = localStorage.getItem('token');

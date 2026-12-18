@@ -12,7 +12,7 @@ function page(classic = false) {
   const noop = () => {};
   function element(id) {
     if (!nodes.has(id)) nodes.set(id, {
-      value:'', children:[], style:{}, dataset:{}, classList:{add:noop, remove:noop,toggle:noop},
+      value:'', children:[], style:{setProperty:noop}, dataset:{}, classList:{add:noop, remove:noop,toggle:noop},
       querySelectorAll:()=>[], addEventListener:noop, append:noop, appendChild:noop, replaceChildren:noop,
       setAttribute:noop, remove:noop
     });

@@ -15,6 +15,8 @@
       var m = localStorage.getItem('sap_theme_mode') || 'light';
       if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', m);
+      var a = localStorage.getItem('sap_accent');
+      if (a && /^#[0-9a-f]{6}$/i.test(a)) document.documentElement.style.setProperty('--accent-base', a);
       var l = localStorage.getItem('sap_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
       document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
     })();
@@ -236,6 +238,11 @@
           </button>
         </div>
         <p class="hint" style="margin-top:0.9rem;" data-i18n="ac.note"></p>
+      </div>
+      <div class="card anim-rise d2" style="margin-top:1rem;">
+        <div class="card-header"><h2 class="card-title" data-i18n="tc.title"></h2></div>
+        <p class="hint" data-i18n="tc.sub"></p>
+        <div class="swatches" id="swatches"></div>
       </div>
     </section>
 
