@@ -65,6 +65,16 @@ window.I18N = {
     'ti.uploading': 'Uploading {i}/{n}: {name}…', 'ti.sending': 'Turning in…', 'ti.ok': 'Turned in! ✓', 'ti.late': 'Turned in (marked late by Schoology).', 'ti.again': 'Turned in ✓ (you can send another)',
 
     'tc.title': 'Theme color', 'tc.sub': 'Pick the main color for buttons, charts and highlights. Saved on this device.', 'tc.custom': 'Custom', 'tc.default': 'Default', 'tc.saved': 'Theme color saved',
+    'doc.title': 'Documents', 'doc.none': 'No documents linked yet.', 'doc.create': 'Create Word document', 'doc.pick': 'Pick from OneDrive',
+    'doc.paste': 'Paste a link', 'doc.pastePh': 'https://… (Word, Notability, Google Docs…)', 'doc.namePh': 'Name (optional)', 'doc.save': 'Save link',
+    'doc.open': 'Open ↗', 'doc.remove': 'Remove link', 'doc.removeConfirm': 'Remove "{name}" from this assignment? The file itself is not deleted.',
+    'doc.created': 'Created in OneDrive: {name}', 'doc.linked': 'Linked: {name}', 'doc.creating': 'Creating…',
+    'doc.via.created': 'made here', 'doc.via.picked': 'from OneDrive', 'doc.via.pasted': 'pasted link',
+    'doc.connectHint': 'Connect Microsoft to create Word documents and pick OneDrive files here.', 'doc.connect': 'Connect Microsoft',
+    'ms.title': 'Microsoft (Word & OneDrive)', 'ms.mock': 'Test mode: sample files',
+    'ms.sub': 'Connect your school Microsoft account to create Word documents for assignments and link OneDrive files. Each device connects on its own.',
+    'ms.connected': 'Connected: {name}', 'ms.notConnected': 'Not connected.', 'ms.connect': 'Connect Microsoft', 'ms.disconnect': 'Disconnect Microsoft', 'ms.done': 'Microsoft connected',
+    'pk.title': 'Pick a file from OneDrive', 'pk.search': 'Search OneDrive…', 'pk.root': 'OneDrive', 'pk.empty': 'Nothing here.', 'pk.loading': 'Loading…', 'pk.for': 'For: {title}',
     'ac.title': 'Account', 'ac.sub': 'This device stays signed in for a year (renewed each visit), unless you sign out.',
     'ac.signOut': 'Sign out', 'ac.openSgy': 'Open Schoology ↗', 'ac.disconnect': 'Disconnect / delete account',
     'ac.note': 'Disconnect deletes your account and your saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
@@ -99,6 +109,8 @@ window.I18N = {
         <li>Copy the <b>Consumer Key</b> and <b>Consumer Secret</b> (tap the button to request or show them first, if there is one).</li>
         <li>Paste them in step 2, then pick a username and a new password in step 3. Next time just sign in with those.</li>
       </ol>
+      <h3>Documents for an assignment</h3>
+      <p>Open an assignment and use <b>Documents</b>. <b>Paste a link</b> to any document (Word, Notability, Google Docs…) to keep it with that assignment. Once Microsoft is connected (Account page), <b>Create Word document</b> makes one in your OneDrive and opens it in Word, and <b>Pick from OneDrive</b> links a file you already have. Removing a link never deletes the file.</p>
       <h3>Turning in homework</h3>
       <p>Open an assignment that takes submissions and use <b>Turn in</b>: pick files or type your answer. It goes straight to your teacher's Schoology dropbox, the same as turning it in on Schoology. Check there if you're unsure.</p>`,
     'g.safety': `
@@ -172,6 +184,16 @@ window.I18N = {
     'ti.uploading': '正在上传 {i}/{n}：{name}…', 'ti.sending': '正在提交…', 'ti.ok': '已提交！✓', 'ti.late': '已提交（Schoology 标记为迟交）。', 'ti.again': '已提交 ✓（可以再交一份）',
 
     'tc.title': '主题颜色', 'tc.sub': '选择按钮、图表和高亮的主色，保存在本设备上。', 'tc.custom': '自定义', 'tc.default': '默认', 'tc.saved': '主题颜色已保存',
+    'doc.title': '文档', 'doc.none': '还没有关联的文档。', 'doc.create': '新建 Word 文档', 'doc.pick': '从 OneDrive 选择',
+    'doc.paste': '粘贴链接', 'doc.pastePh': 'https://…（Word、Notability、Google 文档…）', 'doc.namePh': '名称（可选）', 'doc.save': '保存链接',
+    'doc.open': '打开 ↗', 'doc.remove': '移除链接', 'doc.removeConfirm': '从此作业移除“{name}”？文件本身不会被删除。',
+    'doc.created': '已在 OneDrive 创建：{name}', 'doc.linked': '已关联：{name}', 'doc.creating': '正在创建…',
+    'doc.via.created': '在本站创建', 'doc.via.picked': '来自 OneDrive', 'doc.via.pasted': '粘贴的链接',
+    'doc.connectHint': '连接 Microsoft 后即可在这里新建 Word 文档、选择 OneDrive 文件。', 'doc.connect': '连接 Microsoft',
+    'ms.title': 'Microsoft（Word 与 OneDrive）', 'ms.mock': '测试模式：示例文件',
+    'ms.sub': '连接学校 Microsoft 账号后，可以为作业新建 Word 文档并关联 OneDrive 文件。每台设备需要单独连接。',
+    'ms.connected': '已连接：{name}', 'ms.notConnected': '未连接。', 'ms.connect': '连接 Microsoft', 'ms.disconnect': '断开 Microsoft', 'ms.done': '已连接 Microsoft',
+    'pk.title': '从 OneDrive 选择文件', 'pk.search': '搜索 OneDrive…', 'pk.root': 'OneDrive', 'pk.empty': '这里没有内容。', 'pk.loading': '加载中…', 'pk.for': '用于：{title}',
     'ac.title': '账户', 'ac.sub': '本设备会保持登录一年（每次访问自动续期），除非你退出登录。',
     'ac.signOut': '退出登录', 'ac.openSgy': '打开 Schoology ↗', 'ac.disconnect': '断开连接 / 删除账户',
     'ac.note': '断开连接会从本站删除你的账户和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',
@@ -206,6 +228,8 @@ window.I18N = {
         <li>复制 <b>Consumer Key</b> 和 <b>Consumer Secret</b>（如果页面有申请或显示密钥的按钮，先点它）。</li>
         <li>在第 2 步粘贴，然后在第 3 步设置用户名和新密码。以后直接用它们登录。</li>
       </ol>
+      <h3>作业的文档</h3>
+      <p>打开作业，使用<b>文档</b>。<b>粘贴链接</b>可以把任何文档（Word、Notability、Google 文档…）保存到这个作业下。在“账户”页连接 Microsoft 后，<b>新建 Word 文档</b>会在你的 OneDrive 里创建并用 Word 打开，<b>从 OneDrive 选择</b>可以关联已有的文件。移除链接不会删除文件本身。</p>
       <h3>提交作业</h3>
       <p>打开可以提交的作业，使用<b>提交作业</b>：选择文件或输入答案。它会直接进入老师的 Schoology 收件箱，和在 Schoology 上提交一样。不确定的话可以去 Schoology 确认。</p>`,
     'g.safety': `

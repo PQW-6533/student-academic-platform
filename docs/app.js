@@ -199,6 +199,7 @@ function taskCard(a) {
       <span><span class="course-dot"></span> ${esc(a.course.name)}</span>
       <span>·</span><span>${esc(typeName(a.type))}</span>
       ${a.due ? `<span>·</span><span class="num">${esc(fmtDue(a.due))}</span>` : ''}
+      ${linksOf(a).length ? `<span>·</span><span class="doc-count">📄 ${linksOf(a).length}</span>` : ''}
     </div>
     ${pct !== null ? `<div class="score-bar-wrap"><div class="score-bar"><div class="score-bar-fill" style="width:${Math.min(100, pct)}%;"></div></div><span class="score-text num">${pct}%</span></div>` : ''}
   </article>`;
@@ -369,7 +370,7 @@ function renderCourses() {
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
         <span class="num" style="font-size:1.35rem;font-weight:760;color:${col};">${esc(pctText(c.grade))}</span>
-        <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${t('co.todo', { n: todo })}</span>
+        <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${c.loading ? '…' : t('co.todo', { n: todo })}</span>
       </div>
       <div class="course-foot"><span>${t('co.graded', { n: graded })}</span>${c.error ? `<span style="color:var(--coral);">!</span>` : ''}</div>
     </article>`;
@@ -447,6 +448,7 @@ function openAssignment(id) {
       ${canMark ? `<button class="btn ${a.done ? 'btn-ghost' : 'btn-primary'}" id="detail-toggle-done">${a.done ? t('m.markUndone') : t('m.markDone')}</button>` : '<span></span>'}
       ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" class="btn btn-ghost">${t('m.open')}</a>` : ''}
     </div>
+    ${docsSection(a)}
     ${a.hasDropbox || a.canSubmit ? `
       <button class="btn btn-ghost" id="check-submission">${t('ti.check')}</button>
       <p id="check-result" role="status"></p>
@@ -464,6 +466,7 @@ function openAssignment(id) {
   $('detail-close-x').onclick = () => closeModal('modal-detail');
   if (canMark) $('detail-toggle-done').onclick = () => { toggleDone(a.id); openAssignment(a.id); };
   if (a.canSubmit) $('ti-send').onclick = () => turnIn(a);
+  bindDocs(a);
   if (a.hasDropbox || a.canSubmit) {
     const check = $('check-submission');
     const result = $('check-result');
@@ -573,6 +576,190 @@ function openCourse(id) {
   if (upcoming.length) bindTasks($('course-upcoming'));
 }
 
+/* ---------- Documents linked to assignments (Word / OneDrive / any link) ---------- */
+let extrasLoaded = false;
+let links = {}; // "sectionId:assignmentId" -> [{id, kind, itemId, name, webUrl, via, at}]
+let ms = { enabled: false, mock: false, connected: false, account: null };
+const linksOf = (a) => links[`${a.sectionId}:${a.sourceId}`] || [];
+async function loadLinks() {
+  try { links = (await call('GET', '/api/me/links')).links || {}; } catch {}
+  if (data) renderAll();
+}
+async function loadMs() {
+  if (!ms.enabled) return renderMsCard();
+  try { ms = { ...ms, ...(await call('GET', '/api/me/ms')) }; } catch { ms.connected = false; }
+  renderMsCard();
+}
+function docIcon(name, kind, url) {
+  if (kind === 'folder') return '<span class="doc-icon folder">▸</span>';
+  const ext = (String(name).match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+  if (['doc', 'docx'].includes(ext)) return '<span class="doc-icon w">W</span>';
+  if (ext === 'pdf') return '<span class="doc-icon pdf">PDF</span>';
+  if (/notability\.com/.test(url || '')) return '<span class="doc-icon n">N</span>';
+  return '<span class="doc-icon">🔗</span>';
+}
+function docsSection(a) {
+  const list = linksOf(a);
+  return `<div class="docs-box">
+    <div class="section-label" style="margin-top:0;">${t('doc.title')}</div>
+    ${list.length ? list.map((l) => `<div class="doc-row">
+        ${docIcon(l.name, l.kind, l.webUrl)}
+        <span class="doc-name">${esc(l.name)}<small>${esc(t('doc.via.' + l.via))} · ${esc(fmtDay(Date.parse(l.at)))}</small></span>
+        ${safeUrl(l.webUrl) ? `<a class="btn btn-ghost" style="padding:0.3rem 0.6rem;" href="${esc(safeUrl(l.webUrl))}" target="_blank" rel="noopener">${t('doc.open')}</a>` : '<span></span>'}
+        <button type="button" class="icon-x" data-unlink="${esc(l.id)}" aria-label="${esc(t('doc.remove'))}" title="${esc(t('doc.remove'))}">✕</button>
+      </div>`).join('') : `<div class="hint">${t('doc.none')}</div>`}
+    <div class="doc-actions">
+      ${ms.enabled && ms.connected ? `<button type="button" class="btn btn-primary" id="doc-create">${t('doc.create')}</button>
+        <button type="button" class="btn btn-ghost" id="doc-pick">${t('doc.pick')}</button>` : ''}
+      ${ms.enabled && !ms.connected ? `<button type="button" class="btn btn-ghost" id="doc-connect">${t('doc.connect')}</button>` : ''}
+      <button type="button" class="btn btn-ghost" id="doc-paste-toggle">${t('doc.paste')}</button>
+    </div>
+    ${ms.enabled && !ms.connected ? `<p class="hint" style="margin:0.5rem 0 0;">${t('doc.connectHint')}</p>` : ''}
+    <div class="doc-paste hidden" id="doc-paste">
+      <input class="input" id="doc-url" type="url" inputmode="url" placeholder="${esc(t('doc.pastePh'))}">
+      <input class="input" id="doc-name" maxlength="120" placeholder="${esc(t('doc.namePh'))}">
+      <button type="button" class="btn btn-primary" id="doc-save">${t('doc.save')}</button>
+    </div>
+    <p class="form-msg" id="doc-msg"></p>
+  </div>`;
+}
+const linkBody = (a, extra) => ({ sectionId: a.sectionId, assignmentId: a.sourceId, ...extra });
+function linked(a, link, msgKey) {
+  const key = `${a.sectionId}:${a.sourceId}`;
+  links[key] = [...(links[key] || []).filter((l) => l.id !== link.id), link];
+  showToast(t(msgKey, { name: link.name }));
+  renderAll();
+  openAssignment(a.id);
+}
+function bindDocs(a) {
+  const msg = () => $('doc-msg');
+  const fail = (e) => {
+    if (e.code === 'ms_signed_out') { ms.connected = false; renderMsCard(); }
+    msg().className = 'form-msg';
+    msg().textContent = e.message;
+  };
+  document.querySelectorAll('[data-unlink]').forEach((b) => (b.onclick = async () => {
+    const l = linksOf(a).find((x) => x.id === b.dataset.unlink);
+    if (!l || !confirm(t('doc.removeConfirm', { name: l.name }))) return;
+    try {
+      await call('DELETE', '/api/me/links', linkBody(a, { linkId: l.id }));
+      const key = `${a.sectionId}:${a.sourceId}`;
+      links[key] = (links[key] || []).filter((x) => x.id !== l.id);
+      renderAll();
+      openAssignment(a.id);
+    } catch (e) { fail(e); }
+  }));
+  $('doc-paste-toggle').onclick = () => { $('doc-paste').classList.toggle('hidden'); $('doc-url').focus(); };
+  $('doc-save').onclick = async () => {
+    $('doc-save').disabled = true;
+    try {
+      const r = await call('POST', '/api/me/links', linkBody(a, { url: $('doc-url').value, name: $('doc-name').value }));
+      linked(a, r.link, 'doc.linked');
+    } catch (e) { fail(e); $('doc-save').disabled = false; }
+  };
+  if ($('doc-connect')) $('doc-connect').onclick = msConnect;
+  if ($('doc-create')) $('doc-create').onclick = async () => {
+    const b = $('doc-create');
+    b.disabled = true;
+    b.textContent = t('doc.creating');
+    try {
+      const r = await call('POST', '/api/me/ms/create', linkBody(a, { title: a.title, course: a.course.name }));
+      linked(a, r.link, 'doc.created');
+      if (safeUrl(r.link.webUrl)) window.open(r.link.webUrl, '_blank', 'noopener');
+    } catch (e) { fail(e); b.disabled = false; b.textContent = t('doc.create'); }
+  };
+  if ($('doc-pick')) $('doc-pick').onclick = () => openPicker(a);
+}
+
+// OneDrive picker
+const picker = { a: null, stack: [], q: '', timer: null };
+function openPicker(a) {
+  picker.a = a;
+  picker.stack = [{ id: 'root', name: t('pk.root') }];
+  picker.q = '';
+  $('picker-search').value = '';
+  $('picker-for').textContent = t('pk.for', { title: a.title });
+  openModal('modal-picker');
+  loadPicker();
+}
+async function loadPicker() {
+  const list = $('picker-list');
+  const here = picker.stack[picker.stack.length - 1];
+  $('picker-crumbs').innerHTML = picker.q ? '' : picker.stack.map((f, i) =>
+    `${i ? '<span>›</span>' : ''}<button type="button" data-crumb="${i}">${esc(f.name)}</button>`).join('');
+  $('picker-crumbs').querySelectorAll('[data-crumb]').forEach((b) => (b.onclick = () => { picker.stack = picker.stack.slice(0, Number(b.dataset.crumb) + 1); loadPicker(); }));
+  list.innerHTML = `<div class="empty-note">${t('pk.loading')}</div>`;
+  $('picker-msg').textContent = '';
+  try {
+    const qs = picker.q ? 'q=' + encodeURIComponent(picker.q) : 'folder=' + encodeURIComponent(here.id);
+    const { items } = await call('GET', '/api/me/ms/files?' + qs);
+    list.innerHTML = items.length ? items.map((it) => `<button type="button" class="picker-row" data-item="${esc(it.id)}" data-kind="${it.kind}" data-name="${esc(it.name)}">
+        ${docIcon(it.name, it.kind)}
+        <span class="doc-name">${esc(it.name)}<small>${it.kind === 'folder' ? (it.count ?? '') + '' : esc(it.modified ? fmtDay(Date.parse(it.modified)) : '')}</small></span>
+        <span class="hint">${it.kind === 'folder' ? '›' : ''}</span>
+      </button>`).join('') : `<div class="empty-note">${t('pk.empty')}</div>`;
+    list.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(b.dataset)));
+  } catch (e) {
+    list.innerHTML = '';
+    $('picker-msg').textContent = e.message;
+    if (e.code === 'ms_signed_out') { ms.connected = false; renderMsCard(); }
+  }
+}
+async function pickItem(d) {
+  if (d.kind === 'folder') {
+    picker.q = '';
+    $('picker-search').value = '';
+    picker.stack.push({ id: d.item, name: d.name });
+    return loadPicker();
+  }
+  try {
+    const r = await call('POST', '/api/me/links', linkBody(picker.a, { itemId: d.item }));
+    closeModal('modal-picker');
+    linked(picker.a, r.link, 'doc.linked');
+  } catch (e) { $('picker-msg').textContent = e.message; }
+}
+$('picker-search').addEventListener('input', (e) => {
+  clearTimeout(picker.timer);
+  picker.timer = setTimeout(() => { picker.q = e.target.value.trim(); loadPicker(); }, 350);
+});
+
+// Microsoft connect / disconnect (Account page)
+async function msConnect() {
+  try {
+    const r = await call('POST', '/api/me/ms/start', { returnTo: location.origin + location.pathname });
+    location.href = r.url.startsWith('/') ? API + r.url : r.url;
+  } catch (e) { showToast(e.message); }
+}
+function renderMsCard() {
+  $('ms-card').classList.toggle('hidden', !ms.enabled);
+  if (!ms.enabled) return;
+  $('ms-mock').classList.toggle('hidden', !ms.mock);
+  $('ms-status').textContent = ms.connected ? t('ms.connected', { name: ms.account?.name || '' }) : t('ms.notConnected');
+  $('ms-connect').classList.toggle('hidden', ms.connected);
+  $('ms-disconnect').classList.toggle('hidden', !ms.connected);
+}
+$('ms-connect').onclick = msConnect;
+$('ms-disconnect').onclick = async () => {
+  try { await call('POST', '/api/me/ms/disconnect'); } catch {}
+  ms.connected = false;
+  ms.account = null;
+  renderMsCard();
+};
+// Back from Microsoft: #ms_handoff=… (collect the sign-in with this session) or #ms_error=…
+async function takeMsFromHash() {
+  if (!location.hash.includes('ms_')) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search);
+  if (h.get('ms_error')) { showToast(h.get('ms_error')); $('ms-msg').textContent = h.get('ms_error'); return; }
+  if (!h.get('ms_handoff') || !localStorage.getItem('token')) return;
+  try {
+    const r = await call('POST', '/api/me/ms/finish', { handoff: h.get('ms_handoff') });
+    ms = { ...ms, connected: true, account: r.account };
+    renderMsCard();
+    showToast(t('ms.done'));
+  } catch (e) { $('ms-msg').textContent = e.message; }
+}
+
 /* ---------- Toast ---------- */
 let toastTimer = null;
 function showToast(msg) {
@@ -620,6 +807,7 @@ async function load(refresh = false, quiet = false) {
   try {
     const raw = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
     data = shape(raw);
+    if (!extrasLoaded) { extrasLoaded = true; loadLinks(); loadMs(); }
     $('dash-error').classList.add('hidden');
     renderAll();
   } catch (e) {
@@ -744,7 +932,12 @@ function init() {
     sessionStorage.removeItem('logout-warning');
     $('login-msg').textContent = typeof t === 'function' ? t('logout.warn') : 'Signed out locally. Remote sign-out could not be confirmed.';
   }
-  call('GET', '/api/config').then((c) => { if (c.schoologySignIn) $('sgy-card').classList.remove('hidden'); }).catch(() => {});
+  const config = call('GET', '/api/config').then((c) => {
+    if (c.schoologySignIn) $('sgy-card').classList.remove('hidden');
+    ms.enabled = Boolean(c.microsoft?.enabled);
+    ms.mock = Boolean(c.microsoft?.mock);
+  }).catch(() => {});
+  if (localStorage.getItem('token')) config.then(takeMsFromHash).then(loadMs);
   const u = localStorage.getItem('username') || '';
   if (!u.startsWith('schoology:')) $('login-username').value = u;
   if (localStorage.getItem('token')) {

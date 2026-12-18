@@ -11,8 +11,9 @@ Not an official Troy School District or Schoology site.
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
 - **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle marks an assignment done on this device only.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
-- **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). After a schedule change, an older gradebook may be linked to a uniquely matching current course without a gradebook. Numeric grades keep their original values. The overview mean is unweighted.
+- **Courses / grades** shows overall grades, grading periods, category averages, individual scores, exceptions and teacher comments. After a schedule change, a previous gradebook can appear under a uniquely matching current course without its own gradebook. An assignment can inherit a grade from past sections only when all copies agree. The overview averages numeric current course grades without weighting.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
+- **Documents on assignments:** each assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
 - **Stays signed in** on each device for a year, renewed on every visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
@@ -42,6 +43,17 @@ SCHOOLOGY_APP_KEY=...        # app consumer key
 SCHOOLOGY_APP_SECRET=...
 PUBLIC_URL=https://zimaos-1.tail78c82d.ts.net   # where Schoology sends students back
 ```
+
+Microsoft (Word/OneDrive). Needs Troy IT to approve the app for students (requested):
+
+```sh
+MS_CLIENT_ID=c88ab2da-1345-4f31-bcb6-1be9bb683bcf   # Azure app "Student Academic Platform" (multi-tenant)
+MS_CLIENT_SECRET=...                                # Azure: Certificates & secrets
+# In Azure > Authentication add a Web redirect URI: https://zimaos-1.tail78c82d.ts.net/api/ms/callback
+MS_MOCK=1      # instead of the two above: a built-in sample OneDrive, for building and testing
+```
+
+Each device connects Microsoft on its own; the Microsoft sign-in is sealed with that device's session token like the Schoology key. Permissions asked: `User.Read`, `Files.ReadWrite`, `offline_access`.
 
 Other environment variables: `PORT` (3000), `HOST`, `ALLOWED_ORIGINS` (pages allowed to call the API from a browser, comma-separated, default `https://pqw-6533.github.io`), `SCHOOLOGY_DOMAIN` (default `troyschools.schoology.com`), `DATA_DIR` (Docker volume path).
 
@@ -109,6 +121,7 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
+| `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links (`data/links/`) |
 | `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
 | `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (all English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
 | `docs/classic/` | The previous, plain version of the page (also on branch `backup-old-ui`), at `/classic/main.html` |
@@ -127,6 +140,16 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | POST | `/api/me/upload` | raw file, `X-Filename` header | Upload one file to Schoology's temporary storage, returns `{id}` (max 25 MB) |
 | GET | `/api/me/submission?sectionId=…&assignmentId=…` | | Check for an existing submitted revision |
 | POST | `/api/me/submit` | `{sectionId, assignmentId, fileIds}` or `{..., text}` | Turn in homework (a new Schoology submission revision) |
-| DELETE | `/api/me` | `{password}` | Delete the account and its saved key file |
+| GET | `/api/me/summary/stream` | | Same summary as JSON lines, one per stage (`partial: true`), then the finished one |
+| GET | `/api/me/links` | | Documents linked to assignments: `{links: {"section:assignment": [{id, kind, itemId, name, webUrl, via, at}]}}` |
+| POST | `/api/me/links` | `{sectionId, assignmentId, url, name?}` or `{..., itemId}` | Link a pasted https link, or a OneDrive file by ID |
+| DELETE | `/api/me/links` | `{sectionId, assignmentId, linkId}` | Unlink (the file itself is kept) |
+| GET | `/api/me/ms` | | `{enabled, mock, connected, account}` for this device |
+| POST | `/api/me/ms/start` | `{returnTo}` | Returns the Microsoft sign-in URL; Microsoft comes back via `/api/ms/callback` to `returnTo#ms_handoff=...` |
+| POST | `/api/me/ms/finish` | `{handoff}` | Collect the sign-in (only the session that started it, once, within 5 minutes) |
+| POST | `/api/me/ms/disconnect` | | Forget this device's Microsoft sign-in |
+| GET | `/api/me/ms/files?folder=ID` or `?q=text` | | OneDrive folder contents or search |
+| POST | `/api/me/ms/create` | `{sectionId, assignmentId, title, course}` | Create a Word document for the assignment and link it |
+| DELETE | `/api/me` | `{password}` | Delete the account, its saved key file and its document links |
 
 Calls after sign-in send `Authorization: Bearer <token>`.

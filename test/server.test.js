@@ -204,11 +204,18 @@ test('a changed Schoology identity blocks summaries, homework and receipt checks
     ['POST', '/api/me/submit', { sectionId: 1, assignmentId: 2, text: 'sample' }],
     ['POST', '/api/me/upload', [Buffer.from('sample')]],
   ];
-  const statuses = [];
-  for (const args of requests) statuses.push((await call(...args)).status);
+  const statuses = [], paths = [];
+  for (const args of requests) {
+    const before = upstream.mock.callCount();
+    statuses.push((await call(...args)).status);
+    paths.push(upstream.mock.calls.slice(before).map(c => new URL(c.arguments[0]).pathname));
+  }
   assert.deepEqual(statuses, [409, 409, 409, 409]);
-  assert.deepEqual(upstream.mock.calls.map(c => new URL(c.arguments[0]).pathname),
-    requests.map(() => '/v1/users/me'));
+  // The summary reads this student's sections/grades alongside /users/me (read-only, thrown away
+  // on a mismatch). Homework operations ask /users/me and nothing else.
+  assert.ok(paths[0].includes('/v1/users/me'));
+  assert.ok(paths[0].every(p => p.startsWith('/v1/users/')));
+  assert.deepEqual(paths.slice(1), [['/v1/users/me'], ['/v1/users/me'], ['/v1/users/me']]);
 });
 
 test('malformed IDs and ambiguous submissions make no upstream request', async t => {

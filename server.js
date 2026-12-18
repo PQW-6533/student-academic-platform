@@ -12,12 +12,15 @@ import { buildSummary } from './lib/summary.js';
 import { submitOnce, hasSubmission } from './lib/submission.js';
 import { pathToFileURL } from 'node:url';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
-import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions } from './lib/auth.js';
+import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId } from './lib/auth.js';
+import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
+import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -75,6 +78,12 @@ const APP_SECRET = process.env.SCHOOLOGY_APP_SECRET || '';
 const SCHOOLOGY_DOMAIN = process.env.SCHOOLOGY_DOMAIN || 'troyschools.schoology.com';
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, ''); // e.g. https://zimaos-1.tail78c82d.ts.net
 const pendingLogins = new Map(); // request token -> { tokenSecret, returnTo, exp }
+// Microsoft (OneDrive/Word): MS_CLIENT_ID + MS_CLIENT_SECRET, or MS_MOCK=1 for the sample drive.
+const MS = msConfig();
+const msPending = new Map(); // state -> { username, session, verifier, returnTo, exp }
+const msHandoffs = new Map(); // one-time id -> { username, session, tokens, exp }
+const msRedirect = (req) => (PUBLIC_URL || `http://${req.headers.host}`) + '/api/ms/callback';
+const sweepMs = () => { const now = Date.now(); for (const m of [msPending, msHandoffs]) for (const [k, v] of m) if (v.exp < now) m.delete(k); };
 // Pages hosted elsewhere (GitHub Pages) may call this API from the browser.
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://pqw-6533.github.io').split(',').map((o) => o.trim()).filter(Boolean);
 
@@ -147,7 +156,7 @@ async function api(req, res, url) {
   const route = `${req.method} ${url.pathname.replace(/\/+$/, '')}`;
 
   if (route === 'GET /api/config') {
-    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN });
+    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock } });
   }
 
   // "Sign in with Schoology", step 1: get a request token and send the browser to Schoology.
@@ -163,6 +172,31 @@ async function api(req, res, url) {
     console.log(new Date().toISOString(), 'oauth start');
     res.writeHead(302, { Location: authorizeUrl(SCHOOLOGY_DOMAIN, rt.token, callback), 'Cache-Control': 'no-store' });
     return res.end();
+  }
+
+  // Microsoft sends the browser back here after the student signs in. The tokens wait (in memory,
+  // 5 minutes) for the page to collect them with its own session: POST /api/me/ms/finish.
+  if (route === 'GET /api/ms/callback') {
+    sweepMs();
+    const state = url.searchParams.get('state') || '';
+    const pending = msPending.get(state);
+    msPending.delete(state);
+    if (!pending) return backTo(res, safeReturn(req, ''), { ms_error: 'Microsoft sign-in took too long or was cancelled. Please try again.' });
+    const err = url.searchParams.get('error');
+    if (err) {
+      const msg = /AADSTS65001|consent|admin/i.test(url.searchParams.get('error_description') || '') || err === 'access_denied'
+        ? 'Your school needs to approve this app before you can connect Microsoft.' : 'Microsoft sign-in was cancelled.';
+      return backTo(res, pending.returnTo, { ms_error: msg });
+    }
+    try {
+      const tokens = MS.mock ? { access: 'mock', refresh: 'mock', exp: Date.now() + 3600_000 }
+        : await exchangeCode(MS, url.searchParams.get('code') || '', msRedirect(req), pending.verifier);
+      const id = crypto.randomBytes(18).toString('base64url');
+      msHandoffs.set(id, { username: pending.username, session: pending.session, tokens, exp: Date.now() + 5 * 60_000 });
+      return backTo(res, pending.returnTo, { ms_handoff: id });
+    } catch {
+      return backTo(res, pending.returnTo, { ms_error: 'Microsoft sign-in failed. Please try again.' });
+    }
   }
 
   // Step 2: Schoology sends the browser back here after the student approves.
@@ -259,27 +293,50 @@ async function api(req, res, url) {
   const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
   if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
 
-  if (route === 'GET /api/me/summary') {
+  // Summary. /api/me/summary answers once; /api/me/summary/stream sends one JSON line per stage
+  // (grades first, then each course's assignments, then the finished summary) so the page can
+  // show each part as soon as it arrives.
+  if (route === 'GET /api/me/summary' || route === 'GET /api/me/summary/stream') {
+    const streaming = route.endsWith('/stream');
+    let started = false;
+    const line = (body) => {
+      if (!started) {
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+        started = true;
+      }
+      res.write(JSON.stringify(body) + '\n');
+    };
+    const reply = (status, body) => {
+      if (!streaming) return send(res, status, body);
+      if (!started) return send(res, status, body);
+      line({ ...body, status }); // headers already sent: report the error as the last line
+      return res.end();
+    };
+    const finish = (body) => (streaming ? (line(body), res.end()) : send(res, 200, body));
     const hit = cache.get(username);
-    if (hit && !hit.stale && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, withReceipts(username, hit.data));
+    if (hit && !hit.stale && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return finish(withReceipts(username, hit.data));
     if (hit) hit.stale = true;
     let job = requests.get(username);
     if (!job) {
-      if (limited(username + ':summary', 12)) return send(res,429,{error:'Refresh limit reached'});
+      if (limited(username + ':summary', 12)) return reply(429, {error:'Refresh limit reached'});
       const client = clientFor(session.creds, record.uid);
       client.deadline = Date.now() + 50_000;
-      job = buildSummary(client);
+      const onPartial = streaming ? (partial) => { if (active()) line(withReceipts(username, partial)); } : null;
+      job = buildSummary(client, viaSchoology ? null : { uid: record.uid, name: record.name }, onPartial);
       requests.set(username, job);
     }
     try {
       const data = await job;
       if (record.uid != null && String(data.user.uid) !== String(record.uid))
-        return send(res,409,{error:'Account identity changed'});
-      if (!active()) return signedOut();
+        return reply(409, {error:'Account identity changed'});
+      if (!active()) return reply(401, { error: 'Please sign in again', code: 'signed_out' });
       if (requests.get(username) === job && data.sync.complete) cache.set(username, {at: Date.now(), data});
-      return send(res, 200, withReceipts(username, data.sync.complete ? data : {
+      return finish(withReceipts(username, data.sync.complete ? data : {
         ...data, sync: {...data.sync, lastSuccess: hit?.data.fetchedAt ?? null}
       }));
+    } catch (e) {
+      if (!streaming || !started) throw e;
+      return reply(e.status || 502, { error: e.status === 409 ? 'Account identity changed' : 'Could not load from Schoology' });
     } finally {
       if (requests.get(username) === job) requests.delete(username);
     }
@@ -353,6 +410,112 @@ async function api(req, res, url) {
     }
   }
 
+  // --- Microsoft / OneDrive and documents linked to assignments ---
+  const graph = () => { // null until this device connected Microsoft
+    const tokens = MS.enabled ? sessionSecret(req, 'ms') : null;
+    if (!tokens) return null;
+    return MS.mock ? new MockGraph(username) : new Graph(MS, tokens, (t) => setSessionSecret(req, 'ms', t));
+  };
+  const msFail = (e) => {
+    if (e instanceof GraphError) {
+      if (e.status === 401) setSessionSecret(req, 'ms', null);
+      return send(res, e.status === 401 ? 409 : e.status, { error: e.message, code: e.status === 401 ? 'ms_signed_out' : undefined });
+    }
+    throw e;
+  };
+  const assignmentRef = (b) => (validId(b.sectionId) && validId(b.assignmentId) ? linkKey(String(b.sectionId), String(b.assignmentId)) : null);
+
+  if (route === 'GET /api/me/ms') {
+    const g = graph();
+    let account = null;
+    if (g) { try { account = await g.me(); } catch (e) { if (!(e instanceof GraphError)) throw e; if (e.status === 401) setSessionSecret(req, 'ms', null); } }
+    return send(res, 200, { enabled: MS.enabled, mock: MS.mock, connected: Boolean(account), account });
+  }
+  if (route === 'POST /api/me/ms/start') {
+    if (!MS.enabled) return send(res, 400, { error: 'Microsoft is not set up on this server yet' });
+    if (limited(username + ':ms', 10)) return send(res, 429, { error: 'Try again later' });
+    const { returnTo } = await readJson(req);
+    sweepMs();
+    const state = crypto.randomBytes(18).toString('base64url');
+    const verifier = newVerifier();
+    msPending.set(state, { username, session: sessionId(req), verifier, returnTo: safeReturn(req, String(returnTo || '')), exp: Date.now() + 10 * 60_000 });
+    const target = MS.mock ? `${PUBLIC_URL}/api/ms/callback?state=${state}&code=mock` : msAuthorizeUrl(MS, msRedirect(req), state, verifier);
+    return send(res, 200, { url: target });
+  }
+  if (route === 'POST /api/me/ms/finish') {
+    const { handoff } = await readJson(req);
+    sweepMs();
+    const h = msHandoffs.get(String(handoff || ''));
+    msHandoffs.delete(String(handoff || ''));
+    // Only the session that started the sign-in can collect it.
+    if (!h || h.username !== username || h.session !== sessionId(req)) return send(res, 400, { error: 'Microsoft sign-in expired. Please try again.' });
+    setSessionSecret(req, 'ms', h.tokens);
+    try { return send(res, 200, { connected: true, account: await graph().me() }); } catch (e) { return msFail(e); }
+  }
+  if (route === 'POST /api/me/ms/disconnect') {
+    setSessionSecret(req, 'ms', null);
+    return send(res, 200, { connected: false });
+  }
+  if (route === 'GET /api/me/ms/files') {
+    const g = graph();
+    if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
+    if (limited(username + ':msfiles', 60)) return send(res, 429, { error: 'Try again later' });
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
+    const folder = url.searchParams.get('folder') || 'root';
+    if (!/^[\w!.-]{1,200}$/.test(folder)) return send(res, 400, { error: 'Bad folder' });
+    try { return send(res, 200, { items: q ? await g.search(q) : await g.children(folder) }); } catch (e) { return msFail(e); }
+  }
+  if (route === 'POST /api/me/ms/create') {
+    const g = graph();
+    if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
+    if (limited(username + ':mscreate', 10)) return send(res, 429, { error: 'Try again later' });
+    const b = await readJson(req);
+    const key = assignmentRef(b);
+    if (!key) return send(res, 400, { error: 'Bad assignment' });
+    const title = String(b.title || '').slice(0, 200);
+    try {
+      const item = await g.createDocx(`School/${safeName(b.course, 60)}`, safeName(title) + '.docx', title);
+      const link = addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'created' });
+      return send(res, 200, { link, item });
+    } catch (e) { return msFail(e); }
+  }
+  if (route === 'GET /api/me/links') {
+    return send(res, 200, { links: listLinks(username) });
+  }
+  if (route === 'POST /api/me/links') {
+    if (limited(username + ':links', 30)) return send(res, 429, { error: 'Try again later' });
+    const b = await readJson(req);
+    const key = assignmentRef(b);
+    if (!key) return send(res, 400, { error: 'Bad assignment' });
+    try {
+      if (b.itemId) { // picked from OneDrive
+        const g = graph();
+        if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
+        const item = await g.item(String(b.itemId).slice(0, 200));
+        if (item.kind !== 'file') return send(res, 400, { error: 'Pick a file, not a folder' });
+        return send(res, 200, { link: addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'picked' }) });
+      }
+      let u;
+      try { u = new URL(String(b.url || '').trim()); } catch { return send(res, 400, { error: 'Paste a full link that starts with https://' }); }
+      if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2000) return send(res, 400, { error: 'Paste a full link that starts with https://' });
+      const g = graph();
+      const item = g && /sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$|\.invalid$/.test(u.hostname) ? await g.fromShareUrl(u.href) : null;
+      const name = safeName(b.name, 120) !== 'Untitled' ? safeName(b.name, 120) : (item?.name || nameForUrl(u));
+      return send(res, 200, { link: addLink(username, key, item
+        ? { kind: 'onedrive', itemId: item.id, name, webUrl: item.webUrl || u.href, via: 'pasted' }
+        : { kind: 'url', name, webUrl: u.href, via: 'pasted' }) });
+    } catch (e) {
+      if (e.status === 400) return send(res, 400, { error: e.message });
+      return msFail(e);
+    }
+  }
+  if (route === 'DELETE /api/me/links') {
+    const b = await readJson(req);
+    const key = assignmentRef(b);
+    if (!key || typeof b.linkId !== 'string') return send(res, 400, { error: 'Bad link' });
+    return send(res, 200, { removed: removeLink(username, key, b.linkId) });
+  }
+
   // Disconnect: forget the Schoology key and the account. Needs the password again.
   if (route === 'DELETE /api/me') {
     if (viaSchoology) return send(res, 400, { error: 'Signed in with Schoology: nothing is saved here. Tap Sign out to end the session.' });
@@ -365,6 +528,7 @@ async function api(req, res, url) {
     deleteUser(username);
     verified.delete(username);
     removeKeys(username);
+    removeAllLinks(username);
     invalidate(username);
     return send(res, 200, { deleted: username });
   }
