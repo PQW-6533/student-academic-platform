@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Platform</title>
+  <script>
+    // github.io is only the public link: open the app on the team server itself, so the browser
+    // talks to one site (no "access devices on your local network" prompt when Tailscale is on).
+    localStorage.removeItem('api');
+    if (location.hostname.endsWith('.github.io'))
+      location.replace('https://zimaos-1.tail78c82d.ts.net/main.html' + location.hash);
+    // Theme and language before first paint (no flash).
+    (function () {
+      var m = localStorage.getItem('sap_theme_mode') || 'light';
+      if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', m);
+      var a = localStorage.getItem('sap_accent');
+      if (a && /^#[0-9a-f]{6}$/i.test(a)) document.documentElement.style.setProperty('--accent-base', a);
+      var l = localStorage.getItem('sap_lang') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+      document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand" id="brand-home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Student Academic Platform</span>
+          <span class="brand-sub">Troy School District · Schoology</span>
+        </div>
+      </a>
+
+      <nav class="nav-pills hidden" id="main-nav" data-i18n-aria="nav.label">
+        <div class="nav-indicator" id="nav-indicator"></div>
+        <button class="nav-btn active" data-view="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span data-i18n="nav.overview"></span>
+        </button>
+        <button class="nav-btn" data-view="assignments">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span data-i18n="nav.assignments"></span>
+        </button>
+        <button class="nav-btn" data-view="courses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span data-i18n="nav.courses"></span>
+        </button>
+        <button class="nav-btn" data-view="account">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <span data-i18n="nav.account"></span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="icon-btn lang-btn" id="btn-lang" data-i18n-title="lang.switch">中</button>
+        <div class="theme-switch" role="group" data-i18n-aria="theme.label">
+          <div class="theme-pill" id="theme-pill"></div>
+          <button class="theme-opt" data-theme-set="light" data-i18n-title="theme.light">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <button class="theme-opt" data-theme-set="system" data-i18n-title="theme.system">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </button>
+          <button class="theme-opt" data-theme-set="dark" data-i18n-title="theme.dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+
+        <button class="icon-btn hidden" id="btn-refresh" data-i18n-title="refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+
+        <button class="icon-btn" id="btn-help" data-i18n-title="help.title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+
+        <button class="user-chip hidden" id="btn-account" data-i18n-title="nav.account">
+          <span class="avatar" id="user-avatar"></span>
+          <span class="user-name-label" id="user-display"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <p role="status" class="banner hidden" id="partial-sync" data-i18n="partial"></p>
+    <p role="status" class="banner hidden" id="dash-error"></p>
+
+    <!-- OVERVIEW -->
+    <section id="view-overview" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" id="greeting-heading"></h1>
+          <p class="greeting-sub">
+            <span class="live-dot"></span>
+            <span id="sync-status"></span>
+            <span class="badge-soft" id="due-soon-pill"></span>
+          </p>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-ghost" id="btn-open-schoology-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Schoology
+          </button>
+          <button class="btn btn-primary" id="btn-go-assignments" data-i18n="ov.seeAll"></button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Assignments next to grades, then recent work next to the week chart -->
+      <div class="dash-grid">
+        <div class="card anim-rise d3">
+
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon" style="background:var(--amber-soft);color:var(--amber);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span data-i18n="ov.upcoming"></span>
+          </h2>
+          <button class="chip" id="btn-see-all-upcoming" data-i18n="ov.manage"></button>
+        </div>
+        <div class="assignment-list compact" id="overview-upcoming" style="grid-template-columns:1fr;"></div>
+        </div>
+        <div class="card anim-rise d4">
+
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon" style="background:var(--sage-soft);color:var(--sage);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+              <span data-i18n="ov.grades"></span>
+            </h2>
+            <span class="badge-soft badge-sage num" id="avg-badge"></span>
+          </div>
+          <div class="h-bars" id="course-bars"></div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card anim-rise d5">
+
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon" style="background:var(--violet-soft);color:var(--violet);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg></span>
+            <span data-i18n="ov.recent"></span>
+          </h2>
+          <span class="badge-soft badge-violet num" id="recent-count-pill"></span>
+        </div>
+        <div class="assignment-list compact" id="overview-recent" style="grid-template-columns:1fr;"></div>
+        </div>
+        <div class="card anim-rise d6">
+
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+              <span data-i18n="ov.week"></span>
+            </h2>
+            <span class="badge-soft badge-amber" data-i18n="ov.weekHint"></span>
+          </div>
+          <div class="bar-chart" id="weekly-chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ASSIGNMENTS -->
+    <section id="view-assignments" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" data-i18n="as.title"></h1>
+          <p class="greeting-sub" data-i18n="as.sub"></p>
+        </div>
+        <div class="quick-actions">
+          <button class="chip active" id="layout-grid" data-i18n="as.grid"></button>
+          <button class="chip" id="layout-compact" data-i18n="as.list"></button>
+        </div>
+      </div>
+
+      <div class="card anim-rise d1">
+        <div class="toolbar">
+          <div class="chip-group" id="status-filters">
+            <button class="chip" data-filter="todo" data-i18n="k.todo"></button>
+            <button class="chip" id="day-filter" hidden data-filter="day"></button>
+            <button class="chip" data-filter="upcoming" data-i18n="f.upcoming"></button>
+            <button class="chip" data-filter="soon" data-i18n="f.soon"></button>
+            <button class="chip" data-filter="recent" data-i18n="f.recent"></button>
+            <button class="chip" data-filter="missing" data-i18n="f.missing"></button>
+            <button class="chip" data-filter="done" data-i18n="f.done"></button>
+            <button class="chip" data-filter="all" data-i18n="f.all"></button>
+          </div>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" class="search-input" id="assignment-search" data-i18n-ph="as.search">
+          </div>
+        </div>
+        <div class="chip-group" id="course-filters" style="margin-bottom:1rem;"></div>
+        <div class="assignment-list" id="full-assignment-list"></div>
+        <button id="more-items" hidden class="btn btn-ghost" data-i18n="as.more"></button>
+      </div>
+    </section>
+
+    <!-- COURSES -->
+    <section id="view-courses" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" data-i18n="co.title"></h1>
+          <p class="greeting-sub" data-i18n="co.sub"></p>
+        </div>
+        <span class="badge-soft badge-sage num" id="courses-summary-pill"></span>
+      </div>
+      <div class="course-grid anim-rise d1" id="courses-grid"></div>
+    </section>
+
+    <!-- ACCOUNT (signed in) -->
+    <section id="view-account" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" data-i18n="ac.title"></h1>
+          <p class="greeting-sub" data-i18n="ac.sub"></p>
+        </div>
+      </div>
+      <div class="card anim-rise d1">
+        <div class="account-card">
+          <span class="avatar" id="acct-avatar"></span>
+          <div>
+            <div style="font-weight:700;font-size:1.05rem;" id="acct-name"></div>
+            <div class="hint" id="acct-user"></div>
+          </div>
+        </div>
+        <div class="account-actions">
+          <button class="btn btn-primary" id="btn-logout" data-i18n="ac.signOut"></button>
+          <button class="btn btn-ghost" id="btn-open-schoology-acct" data-i18n="ac.openSgy"></button>
+          <button class="btn btn-danger-ghost" id="btn-disconnect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            <span data-i18n="ac.disconnect"></span>
+          </button>
+        </div>
+        <p class="hint" style="margin-top:0.9rem;" data-i18n="ac.note"></p>
+      </div>
+      <div class="card anim-rise d2" style="margin-top:1rem;">
+        <div class="card-header"><h2 class="card-title" data-i18n="tc.title"></h2></div>
+        <p class="hint" data-i18n="tc.sub"></p>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="card anim-rise d3 hidden" id="ms-card" style="margin-top:1rem;">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="ms.title"></h2>
+          <span class="badge-soft badge-amber hidden" id="ms-mock" data-i18n="ms.mock"></span>
+        </div>
+        <p class="hint" data-i18n="ms.sub"></p>
+        <p style="margin:0.6rem 0 0;font-weight:600;" id="ms-status"></p>
+        <div class="account-actions">
+          <button class="btn btn-primary" id="ms-connect" data-i18n="ms.connect"></button>
+          <button class="btn btn-ghost hidden" id="ms-disconnect" data-i18n="ms.disconnect"></button>
+        </div>
+        <p class="form-msg" id="ms-msg"></p>
+      </div>
+    </section>
+
+    <!-- SIGN IN (signed out) -->
+    <section id="view-auth" class="view-section hidden">
+      <div class="greeting-row anim-rise">
+        <div>
+          <h1 class="greeting-title" data-i18n="au.title"></h1>
+          <p class="greeting-sub" data-i18n="au.sub"></p>
+        </div>
+      </div>
+
+      <div class="card sgy-card anim-rise hidden" id="sgy-card">
+        <div>
+          <strong data-i18n="au.sgyTitle"></strong>
+          <p data-i18n="au.sgyText"></p>
+          <p class="form-msg" id="sgy-msg"></p>
+        </div>
+        <button type="button" class="btn btn-primary" id="sgy-signin" data-i18n="au.sgyBtn"></button>
+      </div>
+
+      <div class="auth-grid">
+        <form class="card anim-rise d1" id="login-form">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+              <span data-i18n="au.loginTitle"></span>
+            </h2>
+          </div>
+          <div class="field">
+            <label class="field-label" for="login-username" data-i18n="au.username"></label>
+            <input class="input" id="login-username" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="login-password" data-i18n="au.password"></label>
+            <div class="input-wrap">
+              <input class="input with-icon" id="login-password" type="password" autocomplete="current-password" required>
+              <button type="button" class="input-eye" data-toggle-pw="login-password" data-i18n-aria="au.showPw">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.25rem;" data-i18n="au.loginBtn"></button>
+          <p class="form-msg" id="login-msg"></p>
+          <div class="hint" style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);" data-i18n="au.lockNote"></div>
+        </form>
+
+        <form class="card anim-rise d2" id="register-form">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon" style="background:var(--violet-soft);color:var(--violet);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+              <span data-i18n="au.regTitle"></span>
+            </h2>
+          </div>
+
+          <div class="stepper" id="onboard-stepper">
+            <button type="button" class="step-tab active" data-step="1">
+              <span class="step-num">1</span>
+              <span class="step-meta"><strong data-i18n="st.1"></strong><span data-i18n="st.1s"></span></span>
+            </button>
+            <button type="button" class="step-tab" data-step="2">
+              <span class="step-num">2</span>
+              <span class="step-meta"><strong data-i18n="st.2"></strong><span>Key &amp; Secret</span></span>
+            </button>
+            <button type="button" class="step-tab" data-step="3">
+              <span class="step-num">3</span>
+              <span class="step-meta"><strong data-i18n="st.3"></strong><span data-i18n="st.3s"></span></span>
+            </button>
+          </div>
+
+          <div class="step-panel" data-step-panel="1">
+            <p style="margin:0 0 0.65rem;font-size:0.88rem;color:var(--text-secondary);" data-i18n="st.1text"></p>
+            <button type="button" class="btn btn-primary" id="open-schoology-btn" style="width:100%;" data-i18n="st.1btn"></button>
+            <div class="api-preview-card">
+              <strong data-i18n="st.1copy"></strong>
+              <div class="api-preview-row"><span>Consumer Key</span><span style="color:var(--accent);">a83f…9c21</span></div>
+              <div class="api-preview-row"><span>Consumer Secret</span><span style="color:var(--violet);">••••••••••••</span></div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-ghost" data-next-step="2" data-i18n="st.next1"></button>
+            </div>
+          </div>
+
+          <div class="step-panel hidden" data-step-panel="2">
+            <div class="field">
+              <label class="field-label" for="reg-key">Consumer Key</label>
+              <input class="input" id="reg-key" autocomplete="off" data-i18n-ph="st.keyPh">
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-secret">Consumer Secret</label>
+              <div class="input-wrap">
+                <input class="input with-icon" id="reg-secret" type="password" autocomplete="off" data-i18n-ph="st.secretPh">
+                <button type="button" class="input-eye" data-toggle-pw="reg-secret" data-i18n-aria="au.showPw">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+              <button type="button" class="btn btn-ghost" data-next-step="1" data-i18n="st.back"></button>
+              <button type="button" class="btn btn-primary" data-next-step="3" data-i18n="st.next2"></button>
+            </div>
+          </div>
+
+          <div class="step-panel hidden" data-step-panel="3">
+            <div class="field">
+              <label class="field-label" for="reg-username" data-i18n="st.user"></label>
+              <input class="input" id="reg-username" autocomplete="username" data-i18n-ph="st.userPh">
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-password">
+                <span data-i18n="st.pw"></span>
+                <span id="pw-strength-label" class="num" style="color:var(--text-muted);"></span>
+              </label>
+              <div class="input-wrap">
+                <input class="input with-icon" id="reg-password" type="password" minlength="8" autocomplete="new-password">
+                <button type="button" class="input-eye" data-toggle-pw="reg-password" data-i18n-aria="au.showPw">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <div class="strength-meter" id="pw-strength-meter"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="reg-password2" data-i18n="st.pw2"></label>
+              <input class="input" id="reg-password2" type="password" minlength="8" autocomplete="new-password">
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+              <button type="button" class="btn btn-ghost" data-next-step="2" data-i18n="st.back"></button>
+              <button type="submit" class="btn btn-primary" data-i18n="st.connect"></button>
+            </div>
+            <p class="hint" style="margin-top:0.7rem;" data-i18n="st.resetNote"></p>
+          </div>
+
+          <p class="form-msg" id="reg-msg"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Guide & safety notes -->
+  <div class="modal-overlay hidden" id="modal-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="guide-title" data-i18n="g.title"></h2>
+          <span class="hint" data-i18n="g.sub"></span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-guide" data-i18n-aria="close">✕</button>
+      </div>
+      <div class="guide-body" data-i18n-html="g.body"></div>
+      <div class="safety-grid" data-i18n-html="g.safety"></div>
+    </div>
+  </div>
+
+  <!-- Assignment / course details -->
+  <div class="modal-overlay hidden" id="modal-detail" role="dialog" aria-modal="true">
+    <div class="modal-box" id="modal-detail-body"></div>
+  </div>
+
+  <!-- OneDrive file picker (opens over an assignment) -->
+  <div class="modal-overlay hidden" id="modal-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="picker-title" data-i18n="pk.title"></h2>
+          <span class="hint" id="picker-for"></span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-picker" data-i18n-aria="close">✕</button>
+      </div>
+      <div class="search-box" style="margin-bottom:0.7rem;max-width:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="picker-search" data-i18n-ph="pk.search">
+      </div>
+      <div class="picker-crumbs" id="picker-crumbs"></div>
+      <div class="picker-list" id="picker-list"></div>
+      <p class="form-msg" id="picker-msg"></p>
+    </div>
+  </div>
+
+  <!-- Disconnect -->
+  <div class="modal-overlay hidden" id="modal-disconnect" role="dialog" aria-modal="true" aria-labelledby="disc-title">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h2 id="disc-title" style="color:var(--coral);" data-i18n="d.title"></h2>
+          <span class="hint" data-i18n="d.sub"></span>
+        </div>
+        <button class="modal-close" data-close-modal="modal-disconnect" data-i18n-aria="close">✕</button>
+      </div>
+      <form id="disconnect-form">
+        <div class="field">
+          <label class="field-label" for="disc-password" data-i18n="d.pw"></label>
+          <input class="input" id="disc-password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="form-msg" id="disc-msg"></p>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-disconnect" data-i18n="cancel"></button>
+          <button type="submit" class="btn btn-danger-ghost" style="background:var(--coral);color:#fff;" data-i18n="d.confirm"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
