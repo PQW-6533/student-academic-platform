@@ -133,7 +133,7 @@ test('four verified source identities, an empty THS calendar, and no duplicated 
   });
   const active=feeds.filter(f=>f.enabled).map(f=>f.id);
   assert.deepEqual(active,['troy-district','troy-high','troy-activities']);
-  assert.ok(feeds.find(f=>f.id==='troy-high').partial);
+  assert.equal(feeds.find(f=>f.id==='troy-high').partial,false);
   const entries=globalThis.Academic.publicEntries;
   assert.deepEqual(entries(feeds,active).map(e=>e.title),['Concert']);
   assert.equal(entries(feeds,['troy-board']).length,1);
@@ -167,11 +167,84 @@ test('valid empty, recurring, unchanged and expired sources have distinct states
   assert.ok(prior.partial && !prior.stale);
   assert.equal(service.day('2026-12-20').status,'unknown');
   const empty=service.snapshot().feeds.find(f=>f.id===high.id);
-  assert.ok(empty.partial && !empty.stale && empty.syncedAt && !empty.range);
+  assert.ok(!empty.partial && !empty.stale && empty.syncedAt && !empty.range);
+  assert.equal(service.snapshot().complete,false);
+  assert.equal(service.day('2026-12-20').complete,false);
   advance(sixHours);
   feeds.set(sources[0].url,()=>district('20261002T120000Z'));
   await service.refresh();
   assert.equal(service.snapshot().feeds[0].changedAt,prior.changedAt);
+  assert.equal(service.day('2026-12-20').complete,false);
   advance(sixHours+600000);
   assert.ok(service.snapshot().feeds.every(f=>f.stale));
+});
+
+test('a valid empty calendar stays complete across restart and revalidation without implying attendance',async t=>{
+  const {service,options,feeds,advance}=fixture(t);
+  const high=sources.find(s=>s.id==='troy-high');
+  feeds.set(high.url,()=>response(calendar().replace(sources[0].name,high.name),{ETag:'"empty"'}));
+  await service.refresh();
+  const empty=service.snapshot().feeds.find(f=>f.id===high.id);
+  assert.equal(empty.stale,false);
+  assert.equal(empty.partial,false);
+  assert.deepEqual(empty.events,[]);
+  assert.equal(service.snapshot().complete,true);
+  assert.equal(service.day('2026-12-20').complete,true);
+  assert.equal(service.day('2026-12-20').status,'unknown');
+
+  // Simulate the old cache flag. A 304 has no body to reparse.
+  options.database().prepare("UPDATE records SET value=json_set(value,'$.partial',json('true')) WHERE id=?").run(high.id);
+  const restarted=publicCalendars(options);
+  assert.equal(restarted.snapshot().complete,true);
+  advance(sixHours);
+  feeds.set(high.url,()=>new Response(null,{status:304}));
+  await restarted.refresh();
+  assert.equal(restarted.snapshot().complete,true);
+  assert.ok(restarted.snapshot().feeds.find(f=>f.id===high.id).syncedAt>empty.syncedAt);
+
+  advance(sixHours);
+  feeds.set(high.url,()=>response(''));
+  await restarted.refresh();
+  assert.equal(restarted.snapshot().complete,false);
+  assert.equal(restarted.snapshot().feeds.find(f=>f.id===high.id).stale,true);
+  assert.equal(restarted.day('2026-12-20').complete,false);
+  assert.equal(restarted.day('2026-12-20').status,'unknown');
+});
+
+test('school-day coverage excludes administrative outages and unexpanded activity recurrences',async t=>{
+  const {service,feeds,advance}=fixture(t);
+  const [district,board,high,activities]=sources;
+  feeds.set(district.url,()=>response(calendar(event('d','No School'))));
+  feeds.set(high.url,()=>response(calendar().replace(district.name,high.name)));
+  feeds.set(board.url,()=>new Response(null,{status:503}));
+  feeds.set(activities.url,()=>response(calendar(event('r','Concert','20261220',['RRULE:FREQ=WEEKLY;COUNT=2']))
+    .replace(district.name,activities.name)));
+  await service.refresh();
+  const snapshot=service.snapshot();
+  assert.equal(snapshot.complete,false);
+  assert.equal(snapshot.feeds.find(f=>f.id===board.id).stale,true);
+  assert.equal(snapshot.feeds.find(f=>f.id===activities.id).partial,true);
+  assert.equal(service.day('2026-12-20').complete,true);
+  assert.equal(service.day('2026-12-20').status,'closed');
+  assert.equal(service.day('2026-12-21').status,'unknown');
+  advance(sixHours);
+  feeds.set(high.url,()=>response(calendar())); // Correct structure, wrong calendar name.
+  await service.refresh();
+  assert.equal(service.day('2026-12-20').complete,false);
+  assert.equal(service.day('2026-12-20').status,'closed');
+});
+
+test('explicit cancellations can remove the last event without triggering the empty replacement guard',async t=>{
+  const {service,feeds,advance}=fixture(t);
+  const url=sources[0].url;
+  feeds.set(url,()=>response(calendar(event('a','No School'))));
+  await service.refresh();
+  advance(sixHours);
+  feeds.set(url,()=>response(calendar(event('a','No School','20261220',['STATUS:CANCELLED']))));
+  await service.refresh();
+  const {feeds:[district],complete}=service.snapshot();
+  assert.equal(complete,true);
+  assert.equal(district.stale,false);
+  assert.deepEqual(district.events,[]);
+  assert.equal(service.day('2026-12-20').status,'unknown');
 });

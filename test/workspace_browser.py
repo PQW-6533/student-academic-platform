@@ -38,7 +38,7 @@ def run(browser, width, origin, token, second, oauth):
             assert not r.request.headers.get('authorization')
             def feed(key, rows):
                 return dict(id=key, enabled=key!='troy-board', page='https://www.troy.k12.mi.us/resources/calendars-schedules',
-                            checkedAt=1797609600000, syncedAt=1797609600000, stale=False, partial=not rows,
+                            checkedAt=1797609600000, syncedAt=1797609600000, stale=False, partial=False,
                             events=[dict(id=key+uid, provider=key, externalId=uid, occurrence='', title=title, category='event',
                                          description='<img src=x>', original=dict(status=None), allDay=True,
                                          startAt='2026-12-19', endAt='2026-12-20', timezone='America/Detroit',
@@ -195,6 +195,7 @@ def run(browser, width, origin, token, second, oauth):
     assert not page.is_checked(board)
     assert page.is_checked('[data-school="troy-activities"]')
     assert 'No published events' in page.inner_text('#public-calendars')
+    assert not page.inner_text('#public-calendars [role=status]')
     assert 'TSD Board Workshop' not in page.inner_text('#calendar-body')
     page.click('.cal-entry:has-text("School concert")')
     assert '<img src=x>' in page.inner_text('#public-detail')
