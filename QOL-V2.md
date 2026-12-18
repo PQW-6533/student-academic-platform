@@ -7,3 +7,5 @@ Branch `feature/schoology-qol-v2` starts at `e418a6f` with the integration fixes
 - Verified the base and inspected the dashboard, normalized model, workspace validation and CI.
 - Next implement sorting, saved filters, pinning and atomic personal changes. Then implement bounded iCalendar preview, snapshot storage and export. Add regression coverage, check CI and open a PR.
 - Resume from the branch tip. Run the existing Node matrix, Chromium suites and Docker recovery job. Use synthetic data only.
+
+- Implemented server-side assignment patches and saved filter validation. Calendar preferences merge independently. Added ical.js as a pinned runtime dependency. Next wire controls, calendar file handling and browser tests.

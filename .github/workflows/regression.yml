@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run offline regression suite in three time zones
         run: |
           for zone in UTC America/Detroit Asia/Shanghai; do
@@ -42,6 +43,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run intercepted browser tests with the runner's Chrome
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
