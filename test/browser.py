@@ -69,7 +69,7 @@ def run(browser, width, classic):
         file = ROOT / path.lstrip('/')
         if file.is_file() and ROOT in file.resolve().parents:
             return request.fulfill(path=file)
-        return request.fulfill(status=404, json=dict(error='Not found'))
+        return request.fulfill(status=404)
     ctx.route('**/*',route)
     page.add_init_script("""if(!localStorage.boot) {
       localStorage.boot='1';localStorage.api='https://other.invalid';localStorage.token='fixture';
@@ -100,7 +100,7 @@ def run(browser, width, classic):
         page.evaluate('document.querySelector(\'[data-view="overview"]\').click()')
         page.click('.bar-col[data-i="3"]')
         assert page.locator('#full-assignment-list .task-card').count()==1
-        page.click('#full-assignment-list .task-card')
+        page.click('#full-assignment-list .task-card .task-title')
         # A partial Schoology sync must not hide the connected Microsoft tools.
         assert page.is_visible('#doc-create')
         page.click('#doc-pick')

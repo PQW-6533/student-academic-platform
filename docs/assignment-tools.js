@@ -126,7 +126,7 @@ const AssignmentTools = (() => {
       picks.forEach(p=>{p.checked=key==='visible'; if(p.checked) selected.add(p.dataset.pick);});
       count();
     };
-    box.querySelectorAll('.q-actions button, .q-actions label').forEach(el=>el.onclick=e=>e.stopPropagation());
+    box.querySelectorAll('.q-actions').forEach(el=>el.onclick=e=>e.stopPropagation());
     picks.forEach(p=>p.onchange=()=>{if(p.checked) selected.add(p.dataset.pick);else selected.delete(p.dataset.pick);count();});
     box.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>patch([b.dataset.pin],{pinned:!visible.get(b.dataset.pin).pinned}));
     $('q-apply').onclick=()=>{
