@@ -11,3 +11,5 @@ Branch `feature/schoology-qol-v2` starts at `e418a6f` with the integration fixes
 - Implemented server-side assignment patches and saved filter validation. Calendar preferences merge independently. Added ical.js as a pinned runtime dependency. Next wire controls, calendar file handling and browser tests.
 
 - Added bilingual assignment sorting, named filters, pinning and bulk controls. Server checkpoint passed all four CI jobs. Next implement file interoperability and verify the full suite.
+
+- Added the calendar file API, snapshot metadata and parser/route tests. Next connect the preview and export dialogs, verify browser controls and review CI results.

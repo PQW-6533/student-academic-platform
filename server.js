@@ -10,6 +10,7 @@
 //   DELETE /api/me          {password} or OAuth {confirm:"DELETE"}  erase site data
 // Everything else is served from ./docs (main.html is the page).
 import { resolveAccount } from './lib/account.js';
+import { calendarRequest } from './lib/ical.js';
 import { workspace, WorkspaceError } from './lib/workspace.js';
 import { buildSummary } from './lib/summary.js';
 import { submitOnce, hasSubmission } from './lib/submission.js';
@@ -321,6 +322,12 @@ async function api(req, res, url) {
   const active = () => sessionUser(req)?.username === username;
 
   if (route === 'GET /api/me/account') return send(res, 200, {username,method});
+  if (route === 'POST /api/me/calendar') {
+    if (limited(username + ':calendar', 30)) return send(res,429,{error:'Try again later'});
+    const body = await readJson(req, 1_500_000);
+    if (!active()) return signedOut();
+    return send(res,200,calendarRequest(workspace(),owner,body));
+  }
   if (route === 'GET /api/me/workspace') return send(res, 200, workspace().read(owner));
   if (route === 'POST /api/me/workspace') {
     const body = await readJson(req, 1_000_000);
