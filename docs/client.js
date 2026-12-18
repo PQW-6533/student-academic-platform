@@ -59,6 +59,52 @@ async function call(method, url, body) {
   }
 }
 
+// Summary in stages: the server sends one JSON line per stage (grades, each course's assignments,
+// then the finished summary). onStage(summary) runs for each; resolves with the finished one.
+// Falls back to the one-shot endpoint if the browser can't read a stream.
+const validSummary = d => positiveId(d?.user?.uid) && d.provider && d.sync && Array.isArray(d.assignments) && Array.isArray(d.courses);
+async function streamSummary(refresh, onStage) {
+  const owner = tabToken;
+  if (leaving || !currentTab()) throw new Error('Account changed');
+  if (typeof ReadableStream === 'undefined' || typeof TextDecoder === 'undefined')
+    return call('GET', '/api/me/summary' + (refresh ? '?refresh=1' : ''));
+  let res;
+  try {
+    res = await fetch(API + '/api/me/summary/stream' + (refresh ? '?refresh=1' : ''), {
+      headers: { Authorization: 'Bearer ' + owner }, redirect: 'error', signal: AbortSignal.timeout(65000) });
+  } catch {
+    throw new Error(typeof t === 'function' ? t('err.server') : 'Cannot reach the server.');
+  }
+  const stale = () => leaving || !currentTab() || owner !== tabToken;
+  const fail = (data, status) => {
+    if (owner && status === 401 && data.code === 'signed_out') clearIdentity();
+    throw Object.assign(new Error(data.error || 'HTTP ' + status), { code: data.code, status });
+  };
+  if (!res.ok || !res.body) fail(await res.json().catch(() => ({})), res.status);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', last = null;
+  const handle = (text) => {
+    if (!text.trim()) return;
+    const data = JSON.parse(text);
+    if (stale()) throw new Error('Account changed');
+    if (data.error) fail(data, data.status || 502);
+    if (!validSummary(data)) throw new Error('Invalid summary');
+    last = data;
+    if (data.partial) onStage(data);
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+  }
+  handle(buf);
+  if (!last || last.partial) throw new Error(typeof t === 'function' ? t('err.server') : 'Cannot reach the server.');
+  return last;
+}
+
 async function uploadOne(file) {
   const {id} = await call('POST', '/api/me/upload', file);
   if (!positiveId(id)) throw new Error('Missing upload ID');

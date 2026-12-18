@@ -259,27 +259,50 @@ async function api(req, res, url) {
   const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
   if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
 
-  if (route === 'GET /api/me/summary') {
+  // Summary. /api/me/summary answers once; /api/me/summary/stream sends one JSON line per stage
+  // (grades first, then each course's assignments, then the finished summary) so the page can
+  // show each part as soon as it arrives.
+  if (route === 'GET /api/me/summary' || route === 'GET /api/me/summary/stream') {
+    const streaming = route.endsWith('/stream');
+    let started = false;
+    const line = (body) => {
+      if (!started) {
+        res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+        started = true;
+      }
+      res.write(JSON.stringify(body) + '\n');
+    };
+    const reply = (status, body) => {
+      if (!streaming) return send(res, status, body);
+      if (!started) return send(res, status, body);
+      line({ ...body, status }); // headers already sent: report the error as the last line
+      return res.end();
+    };
+    const finish = (body) => (streaming ? (line(body), res.end()) : send(res, 200, body));
     const hit = cache.get(username);
-    if (hit && !hit.stale && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return send(res, 200, withReceipts(username, hit.data));
+    if (hit && !hit.stale && Date.now() - hit.at < CACHE_MS && !url.searchParams.has('refresh')) return finish(withReceipts(username, hit.data));
     if (hit) hit.stale = true;
     let job = requests.get(username);
     if (!job) {
-      if (limited(username + ':summary', 12)) return send(res,429,{error:'Refresh limit reached'});
+      if (limited(username + ':summary', 12)) return reply(429, {error:'Refresh limit reached'});
       const client = clientFor(session.creds, record.uid);
       client.deadline = Date.now() + 50_000;
-      job = buildSummary(client, viaSchoology ? null : { uid: record.uid, name: record.name });
+      const onPartial = streaming ? (partial) => { if (active()) line(withReceipts(username, partial)); } : null;
+      job = buildSummary(client, viaSchoology ? null : { uid: record.uid, name: record.name }, onPartial);
       requests.set(username, job);
     }
     try {
       const data = await job;
       if (record.uid != null && String(data.user.uid) !== String(record.uid))
-        return send(res,409,{error:'Account identity changed'});
-      if (!active()) return signedOut();
+        return reply(409, {error:'Account identity changed'});
+      if (!active()) return reply(401, { error: 'Please sign in again', code: 'signed_out' });
       if (requests.get(username) === job && data.sync.complete) cache.set(username, {at: Date.now(), data});
-      return send(res, 200, withReceipts(username, data.sync.complete ? data : {
+      return finish(withReceipts(username, data.sync.complete ? data : {
         ...data, sync: {...data.sync, lastSuccess: hit?.data.fetchedAt ?? null}
       }));
+    } catch (e) {
+      if (!streaming || !started) throw e;
+      return reply(e.status || 502, { error: e.status === 409 ? 'Account identity changed' : 'Could not load from Schoology' });
     } finally {
       if (requests.get(username) === job) requests.delete(username);
     }

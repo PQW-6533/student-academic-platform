@@ -358,7 +358,7 @@ function renderCourses() {
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
         <span class="num" style="font-size:1.35rem;font-weight:760;color:${col};">${esc(pctText(c.grade))}</span>
-        <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${t('co.todo', { n: todo })}</span>
+        <span class="badge-soft" style="background:color-mix(in srgb, ${col} 12%, transparent);color:${col};">${c.loading ? '…' : t('co.todo', { n: todo })}</span>
       </div>
       <div class="course-foot"><span>${t('co.graded', { n: graded })}</span>${c.error ? `<span style="color:var(--coral);">!</span>` : ''}</div>
     </article>`;
@@ -592,7 +592,14 @@ async function load(refresh = false, quiet = false) {
   $('btn-refresh').classList.add('spinning');
   if (!quiet) $('sync-status').textContent = t('ov.loading');
   try {
-    const raw = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
+    // Show each stage as it arrives: grades first, then each course's assignments.
+    const raw = await streamSummary(refresh, (part) => {
+      data = shape(part);
+      $('dash-error').classList.add('hidden');
+      renderAll();
+      const left = part.courses.filter((c) => c.loading).length;
+      $('sync-status').textContent = left ? t('ov.loadingAssign', { n: left }) : t('ov.checking');
+    });
     data = shape(raw);
     $('dash-error').classList.add('hidden');
     renderAll();
