@@ -110,10 +110,10 @@ test('failed account update restores encrypted bytes',()=>{
   assert.throws(()=>vault.saveAccountKeys('sample','new-password',creds,()=>{throw Error('write failed');}));
   assert.deepEqual(fs.readFileSync(file),previous);
 });
-test('idle expiry at twelve hours',t=>{
+test('unused for a year: signed out',t=>{
   const req={headers:{authorization:'Bearer '+auth.newSession('demo',creds)}};
   const base=Date.now();
-  t.mock.method(Date,'now',()=>base+12*3600000);
+  t.mock.method(Date,'now',()=>base+365*86400000);
   assert.equal(auth.sessionUser(req),null);
 });
 test('refresh is limited',async()=>{
@@ -121,14 +121,13 @@ test('refresh is limited',async()=>{
   for(let i=0;i<13;i++)response=await call('GET','/api/me/summary?refresh=1');
   assert.equal(response.status,429);
 });
-test('absolute and idle expiration',t=>{
+test('used sessions keep renewing past a year; unused ones end',t=>{
   const base=Date.now();
-  let hours=0;
-  t.mock.method(Date,'now',()=>base+hours*3600000);
+  let days=0;
+  t.mock.method(Date,'now',()=>base+days*86400000);
   const session=()=>({headers:{authorization:'Bearer '+auth.newSession('demo',creds)}});
   const idle=session(),active=session();
-  for(hours=0;hours<168;hours+=6)assert.ok(auth.sessionUser(active));
-  assert.equal(auth.sessionUser(active),null);
+  for(days=0;days<=500;days+=30)assert.ok(auth.sessionUser(active));
   assert.equal(auth.sessionUser(idle),null);
 });
 test('confirmed file revision, manual check and no duplicate concurrent writes', async t => {

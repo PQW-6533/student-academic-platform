@@ -111,19 +111,21 @@
 
       <div class="kpi-grid" id="kpi-grid"></div>
 
+      <!-- Assignments next to grades, then recent work next to the week chart -->
       <div class="dash-grid">
         <div class="card anim-rise d3">
-          <div class="card-header">
-            <h2 class="card-title">
-              <span class="card-title-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
-              <span data-i18n="ov.week"></span>
-            </h2>
-            <span class="badge-soft badge-amber" data-i18n="ov.weekHint"></span>
-          </div>
-          <div class="bar-chart" id="weekly-chart"></div>
-        </div>
 
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-title-icon" style="background:var(--amber-soft);color:var(--amber);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span data-i18n="ov.upcoming"></span>
+          </h2>
+          <button class="chip" id="btn-see-all-upcoming" data-i18n="ov.manage"></button>
+        </div>
+        <div class="assignment-list compact" id="overview-upcoming" style="grid-template-columns:1fr;"></div>
+        </div>
         <div class="card anim-rise d4">
+
           <div class="card-header">
             <h2 class="card-title">
               <span class="card-title-icon" style="background:var(--sage-soft);color:var(--sage);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
@@ -135,18 +137,9 @@
         </div>
       </div>
 
-      <div class="card anim-rise d5" style="margin-bottom:1.15rem;">
-        <div class="card-header">
-          <h2 class="card-title">
-            <span class="card-title-icon" style="background:var(--amber-soft);color:var(--amber);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-            <span data-i18n="ov.upcoming"></span>
-          </h2>
-          <button class="chip" id="btn-see-all-upcoming" data-i18n="ov.manage"></button>
-        </div>
-        <div class="assignment-list" id="overview-upcoming" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));"></div>
-      </div>
+      <div class="dash-grid">
+        <div class="card anim-rise d5">
 
-      <div class="card anim-rise d6">
         <div class="card-header">
           <h2 class="card-title">
             <span class="card-title-icon" style="background:var(--violet-soft);color:var(--violet);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg></span>
@@ -154,7 +147,19 @@
           </h2>
           <span class="badge-soft badge-violet num" id="recent-count-pill"></span>
         </div>
-        <div class="assignment-list" id="overview-recent" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));"></div>
+        <div class="assignment-list compact" id="overview-recent" style="grid-template-columns:1fr;"></div>
+        </div>
+        <div class="card anim-rise d6">
+
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+              <span data-i18n="ov.week"></span>
+            </h2>
+            <span class="badge-soft badge-amber" data-i18n="ov.weekHint"></span>
+          </div>
+          <div class="bar-chart" id="weekly-chart"></div>
+        </div>
       </div>
     </section>
 

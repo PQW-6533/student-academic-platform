@@ -13,7 +13,7 @@ Not an official Troy School District or Schoology site.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
 - **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Historical sections stay separate, even when their names match. Numeric grades keep their original values. The overview mean is unweighted.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
-- **Sessions** expire after 12 idle hours or 7 days from sign-in, whichever comes first.
+- **Stays signed in** on each device for a year, renewed on every visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
 ## Signing in
@@ -23,7 +23,7 @@ Not an official Troy School District or Schoology site.
 1. The student gets their own API key at <https://troyschools.schoology.com/api> (Microsoft school login) and copies the **Consumer Key** and **Secret**.
 2. They paste it into the site once and pick a **username and password** for the site.
 3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
-4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and expire after 12 idle hours or 7 days total. Legacy sessions without a hard expiration require sign-in again.
+4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last a year, renewed on every visit. Legacy sessions without a hard expiration require sign-in again.
 5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account and its key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ### "Sign in with Schoology" (built, waiting for an official app key)
@@ -94,7 +94,7 @@ Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's 
 | `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
-| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 12 h idle, 7 days absolute), wrong-password lockout |
+| `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
 | `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (all English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
 | `docs/classic/` | The previous, plain version of the page (also on branch `backup-old-ui`), at `/classic/main.html` |
 | `Dockerfile`, `docker-compose.yml` | Container setup for the server |
