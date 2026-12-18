@@ -602,7 +602,7 @@ test('calendar selection, recurrence identity, replay, local edit/delete and iso
   assert.match(masked,/SUMMARY:Busy\r\n/);
   assert.doesNotMatch(masked,/Private|DESCRIPTION|series/);
   assert.match(masked,/RRULE:/);
-  assert.match(masked,/UID:[a-f0-9]{64}@academic/);
+  assert.match(masked.replace(/\r\n[ \t]/g,''),/UID:[a-f0-9]{64}@academic\.invalid/);
   assert.match((await send({...privateRequest,language:'zh'})).data.ics,/SUMMARY:忙碌/);
   assert.equal((await send({...privateRequest,mask:'true'})).status,400);
   assert.doesNotMatch((await send({...request,version:0},other)).data.ics,/UID:series/);
