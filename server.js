@@ -237,7 +237,7 @@ async function api(req, res, url) {
     pendingLogins.delete(rtoken);
     if (!pending || pending.exp < Date.now()) return backTo(res, safeReturn(req, ''), { sap_error: 'Sign-in took too long or was cancelled. Please try again.' });
     try {
-      const at = await accessToken(APP_KEY, APP_SECRET, rtoken, pending.tokenSecret);
+      const at = await accessToken(APP_KEY, APP_SECRET, rtoken, pending.tokenSecret, url.searchParams.get('oauth_verifier') || '');
       const creds = { token: at.token, tokenSecret: at.tokenSecret };
       const me = await clientFor(creds).me();
       const username = `schoology:${me.uid || me.id}`;
