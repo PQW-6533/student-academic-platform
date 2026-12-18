@@ -6,9 +6,11 @@
 //   GET    /api/me/summary  (Bearer token)  courses, assignments, grades from Schoology
 //   POST   /api/me/upload   raw file, X-Filename header  -> {id}   (Schoology temporary file)
 //   POST   /api/me/submit   {sectionId, assignmentId, fileIds | text}  turn in homework
-//   DELETE /api/me          {password} (Bearer token)  forget the account and its Schoology key
+//   GET    /api/me/account  current sign-in method and account name
+//   DELETE /api/me          {password} or OAuth {confirm:"DELETE"}  erase site data
 // Everything else is served from ./docs (main.html is the page).
-import { ownerKey, workspace, WorkspaceError } from './lib/workspace.js';
+import { resolveAccount } from './lib/account.js';
+import { workspace, WorkspaceError } from './lib/workspace.js';
 import { buildSummary } from './lib/summary.js';
 import { submitOnce, hasSubmission } from './lib/submission.js';
 import { pathToFileURL } from 'node:url';
@@ -19,7 +21,7 @@ import path from 'node:path';
 import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
-import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId } from './lib/auth.js';
+import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
 import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
@@ -192,6 +194,8 @@ async function api(req, res, url) {
     try {
       const tokens = MS.mock ? { access: 'mock', refresh: 'mock', exp: Date.now() + 3600_000 }
         : await exchangeCode(MS, url.searchParams.get('code') || '', msRedirect(req), pending.verifier);
+      if (!sessionActive(pending.session, pending.username))
+        return backTo(res, pending.returnTo, { ms_error:'Microsoft sign-in expired. Please try again.' });
       const id = crypto.randomBytes(18).toString('base64url');
       msHandoffs.set(id, { username: pending.username, session: pending.session, tokens, exp: Date.now() + 5 * 60_000 });
       return backTo(res, pending.returnTo, { ms_handoff: id });
@@ -287,19 +291,19 @@ async function api(req, res, url) {
 
   // Everything below needs a signed-in user.
   const session = sessionUser(req);
-  const username = session?.username;
-  const active = () => sessionUser(req)?.username === username;
-  const viaSchoology = Boolean(session?.creds?.token); // signed in with Schoology: no saved account
-  const record = username && (viaSchoology ? { schoology: true } : getUser(username));
+  const account = resolveAccount(session);
   const signedOut = () => send(res, 401, { error: 'Please sign in again', code: 'signed_out' });
-  if (!record || (!viaSchoology && !validId(record.uid))) return signedOut();
+  if (!account) return signedOut();
+  const {username, record, owner, method, subject} = account;
+  const viaSchoology = method === 'oauth';
+  const active = () => sessionUser(req)?.username === username;
 
-  const owner = ownerKey(username, viaSchoology ? username : record.uid);
+  if (route === 'GET /api/me/account') return send(res, 200, {username,method});
   if (route === 'GET /api/me/workspace') return send(res, 200, workspace().read(owner));
   if (route === 'POST /api/me/workspace') {
     const body = await readJson(req, 1_000_000);
     if (!active()) return signedOut();
-    return send(res, 200, workspace().write(owner, body));
+    return send(res, 200, workspace().write(owner, body, subject));
   }
 
   // Summary. /api/me/summary answers once; /api/me/summary/stream sends one JSON line per stage
@@ -402,7 +406,7 @@ async function api(req, res, url) {
     } else return send(res,400,{ error:'Add a file or type your answer first' });
     const item = sectionId + ':' + assignmentId;
     // Different local usernames can refer to the same Schoology student.
-    const key = (record.uid == null ? username : 'schoology:' + record.uid) + '/' + item;
+    const key = subject.provider + ':' + subject.uid + '/' + item;
     if (submitting.has(key)) return send(res,409,{error:'Submission in progress'});
     submitting.add(key);
     try {
@@ -438,12 +442,14 @@ async function api(req, res, url) {
     const g = graph();
     let account = null;
     if (g) { try { account = await g.me(); } catch (e) { if (!(e instanceof GraphError)) throw e; if (e.status === 401) setSessionSecret(req, 'ms', null); } }
+    if (!active()) return signedOut();
     return send(res, 200, { enabled: MS.enabled, mock: MS.mock, connected: Boolean(account), account });
   }
   if (route === 'POST /api/me/ms/start') {
     if (!MS.enabled) return send(res, 400, { error: 'Microsoft is not set up on this server yet' });
     if (limited(username + ':ms', 10)) return send(res, 429, { error: 'Try again later' });
     const { returnTo } = await readJson(req);
+    if (!active()) return signedOut();
     sweepMs();
     const state = crypto.randomBytes(18).toString('base64url');
     const verifier = newVerifier();
@@ -453,13 +459,17 @@ async function api(req, res, url) {
   }
   if (route === 'POST /api/me/ms/finish') {
     const { handoff } = await readJson(req);
+    if (!active()) return signedOut();
     sweepMs();
     const h = msHandoffs.get(String(handoff || ''));
     msHandoffs.delete(String(handoff || ''));
     // Only the session that started the sign-in can collect it.
     if (!h || h.username !== username || h.session !== sessionId(req)) return send(res, 400, { error: 'Microsoft sign-in expired. Please try again.' });
     setSessionSecret(req, 'ms', h.tokens);
-    try { return send(res, 200, { connected: true, account: await graph().me() }); } catch (e) { return msFail(e); }
+    try {
+      const account = await graph().me();
+      return active() ? send(res, 200, { connected:true, account }) : signedOut();
+    } catch (e) { return msFail(e); }
   }
   if (route === 'POST /api/me/ms/disconnect') {
     setSessionSecret(req, 'ms', null);
@@ -472,18 +482,23 @@ async function api(req, res, url) {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
     const folder = url.searchParams.get('folder') || 'root';
     if (!/^[\w!.-]{1,200}$/.test(folder)) return send(res, 400, { error: 'Bad folder' });
-    try { return send(res, 200, { items: q ? await g.search(q) : await g.children(folder) }); } catch (e) { return msFail(e); }
+    try {
+      const items = q ? await g.search(q) : await g.children(folder);
+      return active() ? send(res, 200, { items }) : signedOut();
+    } catch (e) { return msFail(e); }
   }
   if (route === 'POST /api/me/ms/create') {
     const g = graph();
     if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
     if (limited(username + ':mscreate', 10)) return send(res, 429, { error: 'Try again later' });
     const b = await readJson(req);
+    if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key) return send(res, 400, { error: 'Bad assignment' });
     const title = String(b.title || '').slice(0, 200);
     try {
       const item = await g.createDocx(`School/${safeName(b.course, 60)}`, safeName(title) + '.docx', title);
+      if (!active()) return signedOut();
       const link = addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'created' });
       return send(res, 200, { link, item });
     } catch (e) { return msFail(e); }
@@ -494,6 +509,7 @@ async function api(req, res, url) {
   if (route === 'POST /api/me/links') {
     if (limited(username + ':links', 30)) return send(res, 429, { error: 'Try again later' });
     const b = await readJson(req);
+    if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key) return send(res, 400, { error: 'Bad assignment' });
     try {
@@ -501,6 +517,7 @@ async function api(req, res, url) {
         const g = graph();
         if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
         const item = await g.item(String(b.itemId).slice(0, 200));
+        if (!active()) return signedOut();
         if (item.kind !== 'file') return send(res, 400, { error: 'Pick a file, not a folder' });
         return send(res, 200, { link: addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'picked' }) });
       }
@@ -510,6 +527,7 @@ async function api(req, res, url) {
       const g = graph();
       const item = g && /sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$|\.invalid$/.test(u.hostname) ? await g.fromShareUrl(u.href) : null;
       const name = safeName(b.name, 120) !== 'Untitled' ? safeName(b.name, 120) : (item?.name || nameForUrl(u));
+      if (!active()) return signedOut();
       return send(res, 200, { link: addLink(username, key, item
         ? { kind: 'onedrive', itemId: item.id, name, webUrl: item.webUrl || u.href, via: 'pasted' }
         : { kind: 'url', name, webUrl: u.href, via: 'pasted' }) });
@@ -520,26 +538,39 @@ async function api(req, res, url) {
   }
   if (route === 'DELETE /api/me/links') {
     const b = await readJson(req);
+    if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key || typeof b.linkId !== 'string') return send(res, 400, { error: 'Bad link' });
     return send(res, 200, { removed: removeLink(username, key, b.linkId) });
   }
 
-  // Disconnect: forget the Schoology key and the account. Needs the password again.
+  // Disconnect only this site's account. Never delete or revoke provider data.
   if (route === 'DELETE /api/me') {
-    if (viaSchoology) return send(res, 400, { error: 'Signed in with Schoology: nothing is saved here. Tap Sign out to end the session.' });
-    const { password } = await readJson(req);
-    if (typeof password !== 'string') return send(res,400,{error:'Password required'});
+    const body = await readJson(req);
     if (!active()) return signedOut();
     if (limited(username + ':delete', 5)) return send(res,429,{error:'Try again later'});
-    if (!checkPassword(password, record.pw)) return send(res, 403, { error: 'Wrong password' });
-    endAllSessions(username);
+    if (viaSchoology) {
+      if (body.confirm !== 'DELETE') return send(res,400,{error:'Type DELETE to confirm'});
+    } else {
+      if (typeof body.password !== 'string') return send(res,400,{error:'Password required'});
+      if (!checkPassword(body.password, record.pw)) return send(res,403,{error:'Wrong password'});
+    }
+
+    // Synchronous cleanup after the last session check. Other devices and
+    // pending provider callbacks must not repopulate deleted local state.
     workspace().erase(owner);
-    deleteUser(username);
-    verified.delete(username);
-    removeKeys(username);
     removeAllLinks(username);
+    endAllSessions(username);
+    for (const pending of [msPending, msHandoffs]) {
+      for (const [id, entry] of pending) if (entry.username === username) pending.delete(id);
+    }
+    verified.delete(username);
     invalidate(username);
+    if (!viaSchoology) {
+      removeKeys(username);
+      deleteUser(username);
+      clearFails(username);
+    }
     return send(res, 200, { deleted: username });
   }
 

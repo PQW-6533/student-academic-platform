@@ -12,17 +12,18 @@ import http from 'node:http';
 const root = process.argv[1];
 const {handle} = await import(root+'/server.js');
 const {putUser} = await import(root+'/lib/store.js');
-const {newSession} = await import(root+'/lib/auth.js');
+const {newSession,hashPassword} = await import(root+'/lib/auth.js');
 global.fetch = async () => { throw Error('Provider network disabled'); };
-putUser('example',{uid:1});
+putUser('example',{uid:1,pw:hashPassword('fixture-password')});
 const tokens = [1,2].map(()=>newSession('example',{key:'fixture',secret:'fixture'}));
+tokens.push(newSession('schoology:1',{token:'fixture',tokenSecret:'fixture'}));
 const server = http.createServer(handle).listen(0,'127.0.0.1',()=>{
   console.log(JSON.stringify([server.address().port,...tokens]));
 });
 """
 
 
-def run(browser, width, origin, token, second):
+def run(browser, width, origin, token, second, oauth):
     errors = []
     unavailable = False
     summary = dict(user=dict(uid=1, name='Sample'), provider='schoology', sync=dict(complete=False, completeness=dict(grades=True, assignments=False, deadlines=False, submissions=False)),
@@ -39,15 +40,17 @@ def run(browser, width, origin, token, second):
             return r.fulfill(json=summary)
         return r.continue_()
 
-    def device(session):
+    def device(session, classic=False):
         page = browser.new_page(viewport=dict(width=width, height=840), timezone_id='Asia/Shanghai')
         page.set_default_timeout(6000)
         page.route('**/*', route)
         page.on('dialog', lambda d: d.accept())
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.add_init_script("localStorage.token="+json.dumps(session)+";localStorage.username='example';")
-        page.goto(origin+'/main.html')
-        page.wait_for_selector('#kpi-todo')
+        # Deliberately leave the same display username on both login types.
+        page.add_init_script("if(!localStorage.boot){localStorage.boot='1';localStorage.token="+
+                             json.dumps(session)+";localStorage.username='example';}")
+        page.goto(origin+('/classic' if classic else '')+'/main.html')
+        page.wait_for_selector('#disconnect' if classic else '#kpi-todo')
         return page
 
     page = device(token)
@@ -148,6 +151,7 @@ def run(browser, width, origin, token, second):
     assert 'Portfolio' not in page.inner_text('#calendar-body')
     page.click('#cal-next')
     assert 'Portfolio' in page.inner_text('#calendar-body')
+    assert 'No time specified' in page.inner_text('#calendar-body')
     page.click('#new-event')
     page.fill('#ws-title','Review')
     page.select_option('#ws-type','study')
@@ -191,6 +195,35 @@ def run(browser, width, origin, token, second):
     page.click('[data-view=assignments]')
     page.click('[data-filter=all]')
     assert 'Portfolio' in page.inner_text('#full-assignment-list')
+    # The OAuth account can delete even during an outage and cannot clear
+    # the password account's work despite the same provider UID.
+    classic = width == 390
+    student = device(oauth, classic)
+    if not classic:
+        student.click('#btn-account')
+    student.click('#disconnect' if classic else '#btn-disconnect')
+    student.wait_for_selector('#disc-confirm')
+    assert not student.is_visible('#disc-password')
+    assert student.inner_text('#disc-account') == 'schoology:1'
+    student.fill('#disc-confirm','wrong')
+    student.click('#disc-submit')
+    assert student.is_visible('#disc-confirm')
+    student.fill('#disc-confirm','DELETE')
+    student.click('#disc-submit')
+    student.wait_for_selector('#login-form')
+    assert not student.evaluate('localStorage.token')
+    student.close()
+    page.reload()
+    page.wait_for_selector('#dash-error')
+    page.click('[data-view=assignments]')
+    page.click('[data-filter=all]')
+    assert 'Portfolio' in page.inner_text('#full-assignment-list')
+    page.click('#btn-account')
+    page.click('#btn-disconnect')
+    page.fill('#disc-password','fixture-password')
+    page.click('#disc-submit')
+    page.wait_for_selector('#login-form')
+    assert not page.evaluate('localStorage.token')
     assert not errors, errors
     page.close()
     print('PASS workspace',width)
@@ -204,7 +237,7 @@ with sync_playwright() as playwright:
             with subprocess.Popen(['node','--input-type=module','-e',SERVER,str(ROOT)], cwd=directory,
                                   stdout=subprocess.PIPE, text=True) as proc:
                 try:
-                    port, token, other = json.loads(proc.stdout.readline())
-                    run(browser,width,'http://127.0.0.1:'+str(port),token,other)
+                    port, token, other, oauth = json.loads(proc.stdout.readline())
+                    run(browser,width,'http://127.0.0.1:'+str(port),token,other,oauth)
                 finally:
                     proc.terminate()

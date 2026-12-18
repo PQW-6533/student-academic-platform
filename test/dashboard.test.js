@@ -231,3 +231,25 @@ test('customization keeps official submission and document routing even when cou
   assert.match(element('modal-detail-body').innerHTML,/ti-send/);
   assert.match(element('modal-detail-body').innerHTML,/docs-box/);
 });
+
+test('a slow cross-device refresh cannot replace a newer workspace save',async()=>{
+  const {run,context}=fixture();
+  const sample=run('sample');
+  let release;
+  context.fetch=async(url,options)=>{
+    if(url==='/api/me/summary?refresh=1') return new Promise(resolve=>{release=()=>resolve(Response.json(sample));});
+    if(url==='/api/me/workspace' && options.method==='POST') {
+      const {version,fields,id,kind}=JSON.parse(options.body);
+      return Response.json({version:version+1,items:[{id,kind,fields}],changed:id});
+    }
+    if(url==='/api/me/workspace') return Response.json({version:0,items:[]});
+    return Response.json({});
+  };
+  run("data=shape(sample,{version:0,items:[]})");
+  const pending=run("load(true)");
+  await run("toggleDone('1:1')");
+  release();
+  await pending;
+  assert.equal(run("data.snapshot.version"),1);
+  assert.equal(run("getA('1:1').done"),true);
+});

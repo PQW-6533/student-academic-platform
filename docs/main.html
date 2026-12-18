@@ -463,29 +463,26 @@
     </div>
   </div>
 
-  <!-- Disconnect -->
-  <div class="modal-overlay hidden" id="modal-disconnect" role="dialog" aria-modal="true" aria-labelledby="disc-title">
-    <div class="modal-box" style="max-width:440px;">
-      <div class="modal-head">
-        <div>
-          <h2 id="disc-title" style="color:var(--coral);" data-i18n="d.title"></h2>
-          <span class="hint" data-i18n="d.sub"></span>
-        </div>
-        <button class="modal-close" data-close-modal="modal-disconnect" data-i18n-aria="close">✕</button>
+  <dialog id="modal-disconnect" aria-labelledby="disc-title" class="modal-box" style="margin:auto;max-width:min(92vw,440px);color:inherit;">
+    <h2 id="disc-title" data-i18n="d.title">Delete site data</h2>
+    <strong id="disc-account"></strong>
+    <p class="hint" data-i18n="d.sub">This permanently removes your workspace, document links and any saved account and API key for this sign-in. All its devices will be signed out. Schoology records and OneDrive files are unaffected.</p>
+    <form id="disconnect-form">
+      <div class="field" id="disc-password-field">
+        <label class="field-label" for="disc-password" data-i18n="d.pw">Enter your site password to confirm</label>
+        <input class="input" id="disc-password" type="password" autocomplete="current-password" required>
       </div>
-      <form id="disconnect-form">
-        <div class="field">
-          <label class="field-label" for="disc-password" data-i18n="d.pw"></label>
-          <input class="input" id="disc-password" type="password" autocomplete="current-password" required>
-        </div>
-        <p class="form-msg" id="disc-msg"></p>
-        <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
-          <button type="button" class="btn btn-ghost" data-close-modal="modal-disconnect" data-i18n="cancel"></button>
-          <button type="submit" class="btn btn-danger-ghost" style="background:var(--coral);color:#fff;" data-i18n="d.confirm"></button>
-        </div>
-      </form>
-    </div>
-  </div>
+      <div class="field" id="disc-confirm-field">
+        <label class="field-label" for="disc-confirm" data-i18n="d.oauth">Type DELETE to confirm</label>
+        <input class="input" id="disc-confirm" type="text" autocomplete="off" pattern="DELETE" required>
+      </div>
+      <p class="form-msg" role="alert" id="disc-msg"></p>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+        <button type="button" class="btn btn-ghost" id="disc-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger-ghost" id="disc-submit" style="background:var(--coral);color:#fff;" data-i18n="d.confirm">Delete permanently</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="i18n.js"></script>
   <script src="client.js"></script>

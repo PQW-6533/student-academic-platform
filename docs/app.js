@@ -389,7 +389,6 @@ function renderAccount() {
   $('acct-avatar').textContent = data.user.initials;
   $('acct-name').textContent = data.user.name || '';
   $('acct-user').textContent = sgy ? t('ac.sgyUser') : u;
-  $('btn-disconnect').classList.toggle('hidden', sgy);
 }
 
 function syncMessage(errors) {
@@ -889,18 +888,7 @@ $('register-form').addEventListener('submit', async (e) => {
   }
 });
 
-$('disconnect-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    await call('DELETE', '/api/me', { password: $('disc-password').value });
-    $('disc-password').value = '';
-    closeModal('modal-disconnect');
-    if (doneKey) localStorage.removeItem(doneKey);
-    clearIdentity();
-  } catch (err) {
-    if (!leaving) $('disc-msg').textContent = err.message;
-  }
-});
+bindAccountDeletion($('btn-disconnect'), showToast);
 
 $('btn-logout').onclick = logout;
 
@@ -932,7 +920,6 @@ $('btn-open-schoology-acct').onclick = () => window.open(SCHOOLOGY_HOME, '_blank
 $('open-schoology-btn').onclick = () => { window.open(SCHOOLOGY_API_PAGE, '_blank', 'noopener'); setOnboardStep(2); };
 $('btn-refresh').onclick = () => load(true);
 $('btn-help').onclick = () => openModal('modal-guide');
-$('btn-disconnect').onclick = () => { $('disc-msg').textContent = ''; openModal('modal-disconnect'); };
 document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
 document.querySelectorAll('.modal-overlay').forEach((ov) => ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.add('hidden'); }));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay').forEach((ov) => ov.classList.add('hidden')); });

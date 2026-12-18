@@ -1,6 +1,7 @@
 for (const [key,[en,zh]] of Object.entries({
   title:['Calendar','日历'], today:['Today','今天'], previous:['Previous period','上一时段'], next:['Next period','下一时段'],
   provider:['All sources','全部来源'], date:['Select date','选择日期'], overdue:['Overdue','已过期'],
+  dateOnly:['No time specified','未指定时间'],
   deadline:['Deadline','截止'], noEvents:['No entries for this date','这一天没有日程'],
   partial:['Some assignments or deadlines could be missing. Refresh to check again.','部分作业或截止日期可能缺失。请刷新后再检查。'],
   schoolTime:['Date-only deadlines follow the school day in Detroit.','仅标明日期的截止日期按底特律当地日期计算。'],
@@ -56,12 +57,14 @@ const PlannerCalendar = (() => {
     const time = ms => new Date(ms).toLocaleTimeString(locale(),{timeZone:tz,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     function entry({event:e,i},date) {
       const deadline = e.kind==='deadline';
-      const when = e.allDay ? t('w.allDay') : deadline ? time(e.startAt) :
+      const when = e.allDay ? t(deadline?'cal.dateOnly':'w.allDay') : deadline ? time(e.startAt) :
         (e.first===date ? time(e.startAt) : t('cal.continues'))+' – '+
         (e.last===date ? time(e.endAt) : '…');
       const late = deadline && !e.completed && Academic.cutoff(e.startAt)<now();
       const status = e.completed ? '✓ ' : late ? t('cal.overdue')+' · ' : '';
+      const personalMark = deadline && e.completed && e.overrides?.completed && !e.verified;
       const detail = [names.get(e.courseKey),deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
+        personalMark ? t('w.completed') : '',
         e.conflict ? '⚠ '+t(e.official?'w.official':'w.personal') : ''].filter(Boolean).join(' · ');
       const color = /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : 'var(--accent)';
       const name = [status+e.title,when,detail].join(' · ');

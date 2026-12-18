@@ -148,8 +148,6 @@ function showLogin() {
 }
 
 function showDashboard() {
-  const current = localStorage.getItem('username');
-  $('disconnect').hidden = (current || '').startsWith('schoology:');
   $('login-view').hidden = true;
   $('dash-view').hidden = false;
   $('who').hidden = false;
@@ -205,16 +203,7 @@ $('refresh').onclick = () => load(true);
 
 $('logout').onclick = logout;
 
-$('disconnect').onclick = async () => {
-  const pw = prompt('Delete your account and Schoology key from this site?\nEnter your password to confirm:');
-  if (pw === null) return;
-  try {
-    await call('DELETE', '/api/me', { password: pw });
-    clearIdentity();
-  } catch (err) {
-    if (!leaving) alert(err.message);
-  }
-};
+bindAccountDeletion($('disconnect'), message => { $('dash-msg').textContent = message; });
 
 // "Sign in with Schoology": the server sends us to Schoology and back with #sap_token=...
 $('sgy-signin').onclick = () => {

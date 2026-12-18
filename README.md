@@ -27,6 +27,12 @@ Personal work persists in `data/workspace.sqlite`. Refresh another device to pic
 
 See [architecture, provider contracts and recovery](ACADEMIC-WORKSPACE.md) and [development handoff](DEVELOPMENT-PROGRESS.md). The classic page remains a Schoology view.
 
+## Deleting site data
+
+Choose **Account → Delete site data** or **Delete site data** on the classic dashboard. Check the account shown in the confirmation dialog. If you used a personal API key, enter your site password. If you signed in with Schoology, type `DELETE`. Deletion removes this sign-in’s workspace and document links, removes the saved account and key where applicable, and signs out all its devices. Schoology records and OneDrive files remain intact. Revoke provider access separately through the provider.
+
+Signing out alone preserves workspace data. The two sign-in methods have separate workspaces even for the same student. No automatic account linking or transfer is enabled.
+
 ## Signing in
 
 ### Schoology API key + password (works now)
@@ -35,7 +41,7 @@ See [architecture, provider contracts and recovery](ACADEMIC-WORKSPACE.md) and [
 2. They paste it into the site once and pick a **username and password** for the site.
 3. The server checks the key with Schoology, then saves it **encrypted in its own file**, `data/keys/<username>.enc`. The file's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. `data/users.json` only holds the username, Schoology user id, name and a scrypt hash of the password.
 4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last a year, renewed on every visit. Legacy sessions without a hard expiration require sign-in again.
-5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Disconnect** deletes the account, personal workspace, document links and key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
+5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Delete site data** deletes the account, personal workspace, document links and key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ### "Sign in with Schoology" (built, waiting for an official app key)
 
@@ -132,6 +138,7 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
 | `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links (`data/links/`) |
+| `lib/account.js` | Resolve the trusted provider identity and isolated workspace owner from server records and the active session |
 | `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 1 year, renewed on each visit), wrong-password lockout |
 | `lib/workspace.js` | SQLite schema, owner checks, validation and transactions |
 | `docs/academic.js`, `docs/workspace.js`, `docs/calendar.js` | Shared models, personal editors, calendar and their bilingual labels |
@@ -148,6 +155,7 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | POST | `/api/users` | `{username, key, secret, password}` | Check the key with Schoology, save it encrypted, set the password, sign in. Same username + key of the same Schoology user again = reset password |
 | POST | `/api/login` | `{username, password}` | Sign in, returns `{token}` |
 | POST | `/api/logout` | | End this session |
+| GET | `/api/me/account` | | Current server-side username and sign-in method for deletion confirmation |
 | GET | `/api/me/workspace` | | Read this account's version and personal items |
 | POST | `/api/me/workspace` | `{op, version, kind, id?, fields?}` | Apply one change and return the new snapshot |
 | GET | `/api/me/summary` | | Courses (each with its full gradebook: periods, category averages, every graded item), assignments (cached 60 s, `?refresh=1` to skip) |
@@ -164,6 +172,6 @@ The past-14-days percentage requires the assignment lists, trustworthy deadlines
 | POST | `/api/me/ms/disconnect` | | Forget this device's Microsoft sign-in |
 | GET | `/api/me/ms/files?folder=ID` or `?q=text` | | OneDrive folder contents or search |
 | POST | `/api/me/ms/create` | `{sectionId, assignmentId, title, course}` | Create a Word document for the assignment and link it |
-| DELETE | `/api/me` | `{password}` | Delete the account, its saved key file, workspace and document links |
+| DELETE | `/api/me` | `{password}` or OAuth `{"confirm":"DELETE"}` | Delete site data and end all sessions for this sign-in |
 
 Calls after sign-in send `Authorization: Bearer <token>`.

@@ -1,6 +1,6 @@
 # Academic Workspace V1 handoff
 
-**Current state** — Implementation and local verification are complete on `feature/academic-workspace-v1`. The branch targets `main`. Base inspected and rechecked before publication at `a6df63333c55b30c35a0e78d2ff6cea2d76d988a`. No newer main commits required reconciliation. The remaining work is PR review, hosted CI verification and external validation. Keep the branch separate. Do not merge, deploy, change Schoology SSO or add Microsoft permissions as part of this assignment.
+**Current state** — Final review of [PR #3](https://github.com/PQW-6533/student-academic-platform/pull/3) covers deletion for both sign-in methods, trusted identity resolution, cross-device conflicts, calendar accuracy and Microsoft compatibility. The original base was `a6df633`. The release procedure is a squash merge after successful CI, followed by verification of main CI and the automatic Pages build. The team server and Schoology authorization flow are outside this change.
 
 ## Checkpoints
 
@@ -14,6 +14,8 @@
 | `c92dde8` | Separated provider projection, retained date-only Schoology values, consolidated partial-sync warnings and tested outage behavior. |
 | `8c05090` | Fixed unreadable root-owned source in the non-root image and added a Docker SQLite restore drill to CI. |
 
+The final review adds server-selected deletion confirmation in both dashboards, checks ownership on imported references and protects against late Microsoft responses. No accounts are automatically joined. See the account continuity section in the technical guide.
+
 The README and [technical guide](ACADEMIC-WORKSPACE.md) describe controls, storage, backup, capability contracts, future integration procedures and limitations. Only the current dashboard at `docs/main.html` hosts the new workspace. The classic page still shows Schoology and respects date-only deadlines. The uploaded demo is independent.
 
 ## Decisions and known limits
@@ -25,7 +27,7 @@ The README and [technical guide](ACADEMIC-WORKSPACE.md) describe controls, stora
 
 ## Verification and resumption
 
-1. Run `git status -sb`, `git fetch origin` and `git log --oneline HEAD..origin/main`. If needed, switch to `feature/academic-workspace-v1` and reconcile new commits with the Microsoft developer. Preserve any local work.
+1. Run `git status -sb`, `git fetch origin` and `gh pr view 3`. Check the PR state before switching branches. For an open PR reconcile any new main commits with the feature branch. After a squash merge use the resulting main commit as the baseline. Preserve local work.
 2. Run the loop below once on Node 22 and once on Node 24, then both Playwright scripts with Python Playwright 1.56.0 and Chromium. Set `CHROMIUM_PATH` to the installed executable if necessary. Run the Docker check from the checkout root.
 
    ```sh
@@ -38,7 +40,7 @@ The README and [technical guide](ACADEMIC-WORKSPACE.md) describe controls, stora
    sh scripts/check-workspace-container.sh
    ```
 
-   Local results on Node 22.24.0 and 24.22.3 were 115 passes, zero failures and zero skips per configuration. Both browser suites passed at 1280 and 390 pixels. The network-disabled Docker drill passed under UID 1000 on Node 22.24.0, including backup, integrity and foreign key checks, owner isolation and a post-restore update.
+   Local results on Node 22.24.0 and 24.22.3 were 124 passes, zero failures and zero skips per configuration. Both browser suites passed at 1280 and 390 pixels. The network-disabled Docker drill passed under UID 1000 on Node 22.24.0, including backup, integrity and foreign key checks, owner isolation and a post-restore update.
 
-3. Locate the PR with `gh pr list --head feature/academic-workspace-v1`. If publication was interrupted and no PR exists, push this branch and open it against main. Check `gh pr checks feature/academic-workspace-v1` and `gh run list --branch feature/academic-workspace-v1`. Fix any failures in new commits and repeat affected checks. Leave the PR open for teammate review.
+3. Inspect `gh pr checks 3` and `gh run list --branch main`. Verify the workflows against the actual PR and squash commit SHAs. Never repeat a completed merge.
 4. Before any future deployment, separately validate a complete volume restoration in an isolated environment, approved district examples, physical mobile and keyboard interaction, data retention and administrator approvals. Do not use live student records in fixtures or CI.

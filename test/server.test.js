@@ -378,3 +378,84 @@ test('workspace follows the signed-in student across devices and logout without 
   assert.equal((await call('POST',url,body,second)).status,409);
   assert.equal(posts,0);
 });
+
+const ssoCreds={token:'fixture',tokenSecret:'fixture'};
+const space='/api/me/workspace';
+const task={op:'create',kind:'assignment',version:0,fields:{title:'Private work'}};
+
+test('OAuth deletion requires explicit confirmation and erases only the authenticated workspace across devices',async t=>{
+  const offline=t.mock.method(global,'fetch',async()=>{ throw Error('offline'); });
+  const login=()=>auth.newSession('schoology:9',ssoCreds);
+  const first=login(), second=login(), unrelated=auth.newSession('schoology:10',ssoCreds);
+  assert.deepEqual((await call('GET','/api/me/account',null,first)).data,{username:'schoology:9',method:'oauth'});
+  for (const session of [first,unrelated,token]) {
+    assert.equal((await call('POST',space,task,session)).status,200);
+    assert.equal((await call('POST','/api/me/links',{sectionId:1,assignmentId:2,url:'https://example.invalid/'},session)).status,200);
+  }
+  const preferences={op:'save',version:1,kind:'preferences',id:'preferences',fields:{timezone:'UTC'}};
+  assert.equal((await call('POST',space,preferences,second)).status,200);
+  assert.equal((await call('POST',space,preferences,first)).status,409);
+  for (const body of [{},{password:'DELETE'},{confirm:true}]) {
+    assert.equal((await call('DELETE','/api/me',body,first)).status,400);
+  }
+  assert.equal((await call('GET',space,null,second)).data.items.length,2);
+  const deleted=await call('DELETE','/api/me',{confirm:'DELETE',username:'schoology:10',uid:10},first);
+  assert.deepEqual(deleted.data,{deleted:'schoology:9'});
+  for (const session of [first,second]) {
+    assert.equal((await call('GET',space,null,session)).status,401);
+    assert.equal((await call('POST',space,task,session)).status,401);
+  }
+  const fresh=login();
+  assert.deepEqual((await call('GET',space,null,fresh)).data,{version:0,items:[]});
+  assert.deepEqual((await call('GET','/api/me/links',null,fresh)).data.links,{});
+  for (const session of [unrelated,token]) {
+    assert.equal((await call('GET',space,null,session)).data.items.length,1);
+    assert.equal((await call('GET','/api/me/links',null,session)).data.links['1:2'].length,1);
+  }
+  assert.equal(offline.mock.callCount(),0);
+});
+
+test('provider identity is verified independently of the private workspace scope and preserves V1 ownership',async()=>{
+  const {resolveAccount}=await import('../lib/account.js');
+  const {ownerKey}=await import('../lib/workspace.js');
+  const username='fixture-'+caseNumber;
+  const manual=resolveAccount({username,creds});
+  const oauth=resolveAccount({username:'schoology:9',creds:ssoCreds});
+  assert.deepEqual(manual.subject,oauth.subject);
+  assert.notEqual(manual.owner,oauth.owner);
+  assert.equal(manual.owner,ownerKey(username,9));
+  assert.equal(oauth.owner,ownerKey('schoology:9','schoology:9'));
+  for(const [user,keys] of [[username,ssoCreds],['schoology:9',creds],['schoology:undefined',ssoCreds],['schoology:9:8',ssoCreds]]) {
+    assert.equal((await call('GET',space,null,auth.newSession(user,keys))).status,401);
+  }
+  const wrong=auth.newSession('schoology:999',ssoCreds);
+  assert.equal((await call('GET','/api/me/summary',null,wrong)).status,409);
+});
+
+test('workspace rejects external references for another subject or provider, regardless of body owner',async()=>{
+  for(const [provider,uid] of [['schoology','99'],['other','9']]){
+    const id='ext:'+JSON.stringify([provider,uid,'course','','1']);
+    const overlay={op:'save',version:0,kind:'course',id,fields:{title:'custom'}};
+    for(const body of [overlay,{...overlay,op:'reset'},{...task,fields:{...task.fields,courseKey:id}}]) {
+      assert.equal((await call('POST',space,{...body,uid,owner:'forged'})).data.code,'reference');
+    }
+  }
+  const own={op:'save',version:0,kind:'course',id:'ext:["schoology","9","course","","1"]',fields:{title:'Mine'}};
+  assert.equal((await call('POST',space,own)).status,200);
+});
+
+test('password remains mandatory and reconnect retains work only until account deletion',async()=>{
+  const signup={username:'workspace-user',password:'temporary',...creds};
+  const register=async()=>(await call('POST','/api/users',signup)).data.token;
+  const initial=await register();
+  assert.equal((await call('POST',space,task,initial)).status,200);
+  const current=await register();
+  assert.equal((await call('GET',space,null,current)).data.items.length,1);
+  assert.equal((await call('DELETE','/api/me',{confirm:'DELETE'},current)).status,400);
+  assert.equal((await call('DELETE','/api/me',{password:'incorrect'},current)).status,403);
+  assert.equal((await call('GET',space,null,current)).data.items.length,1);
+  assert.equal((await call('DELETE','/api/me',{password:signup.password},current)).status,200);
+  assert.equal(store.getUser(signup.username),null);
+  assert.equal(vault.hasKeys(signup.username),false);
+  assert.deepEqual((await call('GET',space,null,await register())).data.items,[]);
+});

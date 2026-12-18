@@ -96,3 +96,31 @@ test('Schoology date-only deadline does not shift when viewed in another zone',(
   assert.equal(A.span(event,'Asia/Shanghai').last,'2026-03-08');
   assert.equal(A.cutoff(event.startAt),Date.parse('2026-03-09T03:59:59.999Z'));
 });
+
+test('deadline display keeps personal completion separate from verified submission evidence',()=>{
+  const raw=sample();
+  const id=A.merge(raw).assignments[0].key;
+  const overrides={items:[{id,kind:'assignment',fields:{completed:true,dueAt:'2026-03-08'}}]};
+  const entries=A.calendar(A.merge(raw,overrides));
+  assert.equal(entries.length,2);
+  assert.ok(entries.every(e=>e.completed && !e.verified && e.endAt===null));
+  raw.assignments[0].submission='confirmed';
+  assert.ok(A.calendar(A.merge(raw,overrides)).every(e=>e.verified));
+});
+
+test('exclusive event endings and a timed deadline stay accurate through the fall-back hour',()=>{
+  const zone='America/Detroit';
+  const startAt=Date.parse('2026-11-01T01:30:00-04:00');
+  const endAt=Date.parse('2026-11-01T01:30:00-05:00');
+  assert.equal(A.wall(startAt,zone),A.wall(endAt,zone));
+  const repeated=A.normalize({id:'local',provider:'personal',title:'Study',timezone:zone,allDay:false,startAt,endAt});
+  assert.equal(repeated.endAt-repeated.startAt,3600000);
+  assert.equal(A.span(repeated,zone).last,'2026-11-01');
+  const raw=sample();
+  raw.assignments[0].dueAt=endAt;
+  const [deadline]=A.calendar(A.merge(raw));
+  assert.equal(deadline.startAt,endAt);
+  assert.equal(A.span(deadline,'America/Los_Angeles').first,'2026-10-31');
+  const midnight=Date.parse('2026-11-02T00:00:00-05:00');
+  assert.equal(A.span({...repeated,endAt:midnight},zone).last,'2026-11-01');
+});

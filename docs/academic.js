@@ -116,7 +116,8 @@ const Academic = (() => {
           modified:a.modified, title:present(a.title) ? a.title : '—', description:a.description || '',
           startAt:value, endAt:null, timezone:schoolZone, allDay:typeof value === 'string',
           courseKey:a.courseKey, assignmentKey:a.key, color:courses.get(a.courseKey)?.color,
-          completed:a.done ?? a.completed ?? null, official, conflict:a.conflict, capabilities:a.capabilities,
+          completed:a.done ?? a.completed ?? null, verified:a.submission === 'confirmed',
+          official, conflict:a.conflict, capabilities:a.capabilities,
           original:a.original, overrides:a.overrides,
         }));
       }
