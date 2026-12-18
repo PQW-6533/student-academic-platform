@@ -23,10 +23,13 @@ def run(browser, width, classic):
     tasks[0].update(dueAt=now-3600000, status='Missing', grade=0)
     tasks[1].update(dueAt=now+3*86400000)
     tasks[2].update(status='Excused')
-    tasks[3].update(grade=0)
+    tasks[3].update(grade=0, dueAt=now-7200000)
     tasks[4].update(status='Incomplete', grade=1)
     data = dict(user=dict(uid=1, name='Demo'), provider='schoology',
-                sync=dict(complete=False), courses=[dict(id=1, title='Art', current=True, grade=89.5)],
+                sync=dict(complete=False,
+                          completeness=dict(grades=True, assignments=True, deadlines=True, submissions=True),
+                          errors=[dict(scope='course', reason='forbidden', count=1)]),
+                courses=[dict(id=1, title='Art', current=True, grade=89.5)],
                 assignments=tasks)
     def route(request):
         url = request.request.url
@@ -67,6 +70,9 @@ def run(browser, width, classic):
         page.wait_for_selector('#kpi-todo')
         assert page.inner_text('#kpi-todo .kpi-value')=='153'
         assert page.is_visible('#partial-sync')
+        assert 'Past course details' in page.inner_text('#partial-sync')
+        assert '89.5%' in page.inner_text('#avg-badge')
+        assert page.inner_text('#kpi-recent .ring-center') == '50%'
         page.click('#kpi-todo')
         assert page.locator('#full-assignment-list .task-card').count()==150
         page.click('#more-items')

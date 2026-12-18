@@ -153,3 +153,60 @@ test('a late signed_out response cannot erase the replacement account', async ()
   await assert.rejects(run("call('GET','/api/me/submission')"));
   assert.equal(context.localStorage.getItem('token'), 'new');
 });
+
+test('an inaccessible historical section leaves current averages and completion visible', () => {
+  const {run, element} = fixture();
+  run(`sample.sync = {complete:false, completeness:{grades:true, assignments:true, deadlines:true, submissions:true},
+    errors:[{scope:'course', reason:'forbidden', count:1}]};
+    tasks[3].dueAt = Date.now()-1000;
+    data=shape(sample); renderAll()`);
+  assert.match(element('avg-badge').textContent, /89\.5%/);
+  assert.match(element('kpi-grid').innerHTML, />50%<\/span>/);
+  assert.match(element('partial-sync').textContent, /past course/i);
+});
+
+test('recent completion depends on the list, valid deadlines and relevant progress evidence', () => {
+  const {run, element} = fixture();
+  run(`tasks[3].dueAt = Date.now()-1000;
+    const coverage={grades:true, assignments:true, deadlines:true, submissions:true};
+    sample.sync={complete:false, completeness:coverage};
+    function redraw(){ data=shape(sample); renderAll(); }`);
+  function check(update, avg, pct) {
+    run(update + '; redraw()');
+    assert.equal(element('avg-badge').textContent.includes('89.5%'),avg,update);
+    const card=element('kpi-grid').innerHTML.split('id="kpi-recent"')[1].split('id="kpi-next"')[0];
+    assert.equal(/>\d+%<\/span>/.test(card),pct,update);
+    assert.equal(/>\d+\/\d+</.test(card),pct,update);
+  }
+  check('coverage.assignments=false',true,false);
+  check('coverage.assignments=true; coverage.deadlines=false',true,false);
+  check('coverage.deadlines=true; coverage.grades=false',false,true);
+  check('tasks[3].gradeUnknown=true',false,false);
+  check('coverage.grades=true',true,false);
+  check('tasks[3].gradeUnknown=false; coverage.submissions=false; tasks[1].submissionCheckFailed=true',true,true);
+  check('tasks[1].dueAt=Date.now()-2000',true,false);
+  check('tasks[1].dueAt=null',true,true);
+});
+
+test('unresolved dropbox checks never count as unfinished work in a percentage', () => {
+  const {run,element} = fixture();
+  run(`sample.sync={complete:false, completeness:{grades:true, assignments:true, deadlines:true, submissions:false}};
+    Object.assign(tasks[1],{dueAt:Date.now()-1000,submissionCheckFailed:true});
+    data=shape(sample); renderAll()`);
+  const card = () => element('kpi-grid').innerHTML.split('id="kpi-recent"')[1].split('id="kpi-next"')[0];
+  assert.doesNotMatch(card(),/>0%<|>0\/2</);
+  run("getA('1:1').submission='confirmed'; setProgress(getA('1:1')); renderAll()");
+  assert.match(card(),/>50%<\/span>/);
+});
+
+test('diagnostic rendering only uses known translations, even for legacy errors', () => {
+  const {run,element} = fixture();
+  run(`sample.sync.errors=[{scope:'private title',reason:'secret'}, {scope:'course',sectionId:12345},
+    {scope:'submission',reason:'timeout',count:2,message:'private name'}];
+    data=shape(sample); renderAll()`);
+  const warning = () => element('partial-sync').textContent;
+  assert.match(warning(),/Submission checks.*timed out.*×2/);
+  assert.doesNotMatch(warning(),/private|secret|12345/);
+  run("lang='zh'; applyLang()");
+  assert.match(warning(),/请求超时/);
+});
