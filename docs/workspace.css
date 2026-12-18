@@ -1,4 +1,4 @@
-#editor {
+#calendar-files, #editor {
   margin: auto;
   width: min(42rem, 96vw);
   max-height: 92dvh;
@@ -11,7 +11,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-#editor::backdrop { background: var(--backdrop); }
+#calendar-files::backdrop, #editor::backdrop { background: var(--backdrop); }
 #editor [hidden] { display:none; }
 #editor .btn { white-space: normal; overflow-wrap: anywhere; }
 #editor .input { max-width:100%; min-width:0; color:var(--text); font:inherit; }
@@ -103,3 +103,13 @@
   .q-actions button,.q-actions select { min-height:2.6rem; }
   .q-actions label { display:flex; gap:.25rem; align-items:center; }
 }
+
+#calendar-files { overflow-wrap:anywhere; }
+#calendar-files .input { max-width:100%; color:inherit; }
+#calendar-files label { min-width:0; max-width:100%; }
+#calendar-files p { margin-block:.6rem; }
+#ics-list { max-height:42dvh; overflow:auto; margin:.5rem 0; }
+#ics-list label { display:flex; gap:.75rem; padding:.75rem .25rem; border-top:1px solid var(--border); }
+#ics-list small { display:block; white-space:pre-wrap; }
+#calendar-files input[type=checkbox] { width:1.2rem; height:1.2rem; flex:none; accent-color:var(--accent); }
+#ics-error { color:var(--text); font-weight:bold; }

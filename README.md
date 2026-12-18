@@ -76,7 +76,7 @@ Other environment variables: `PORT` (3000), `HOST`, `ALLOWED_ORIGINS` (pages all
 
 ## Run it
 
-Use a maintained Node 22 release (22.13 or later) or Node 24. The server uses built-in `node:sqlite` and needs no package installation.
+Use a maintained Node 22 release (22.13 or later) or Node 24. The server uses built-in `node:sqlite` and the pinned `ical.js` library. Run `npm install --ignore-scripts` before starting the server or running tests. See [assignment tools and calendar files](QOL-V2.md).
 
 ```sh
 npm start                          # http://127.0.0.1:3000

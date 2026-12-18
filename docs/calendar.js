@@ -57,13 +57,13 @@ const PlannerCalendar = (() => {
     const time = ms => new Date(ms).toLocaleTimeString(locale(),{timeZone:tz,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     function entry({event:e,i},date) {
       const deadline = e.kind==='deadline';
-      const when = e.allDay ? t(deadline?'cal.dateOnly':'w.allDay') : deadline ? time(e.startAt) :
+      const when = e.allDay ? t(deadline?'cal.dateOnly':'w.allDay') : deadline || e.startAt===e.endAt ? time(e.startAt) :
         (e.first===date ? time(e.startAt) : t('cal.continues'))+' – '+
         (e.last===date ? time(e.endAt) : '…');
       const late = deadline && !e.completed && Academic.cutoff(e.startAt)<now();
       const status = e.completed ? '✓ ' : late ? t('cal.overdue')+' · ' : '';
       const personalMark = deadline && e.completed && e.overrides?.completed && !e.verified;
-      const detail = [names.get(e.courseKey),deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
+      const detail = [names.get(e.courseKey),e.ical?CalendarFiles.badge(e):'',deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
         personalMark ? t('w.completed') : '',
         e.conflict ? '⚠ '+t(e.official?'w.official':'w.personal') : ''].filter(Boolean).join(' · ');
       const color = /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : 'var(--accent)';
@@ -97,6 +97,7 @@ const PlannerCalendar = (() => {
     $('calendar-zone').textContent = tz + ' · ' + t('cal.schoolTime');
     $('calendar-incomplete').hidden = data.coverage.assignments && data.coverage.deadlines;
     $('calendar-incomplete').textContent = t('cal.partial') + (data.errors.length ? ' ' + syncMessage(data.errors) : '');
+    CalendarFiles.bind(calendar,course,tz);
     $('calendar-settings').disabled = $('new-event').disabled = !data.snapshot;
     $('calendar-settings').onclick = () => Workspace.edit('preferences',{key:'preferences',timezone:tz,view:defaultView,weekStart});
     $('new-event').onclick = () => Workspace.edit('event',{startAt:Academic.fromWall(selected+'T09:00',tz),
@@ -116,7 +117,7 @@ const PlannerCalendar = (() => {
         <div class="ws-actions">
           <select class="input" id="cal-provider" aria-label="${t('cal.provider')}">
             ${option('',t('cal.provider'),source)}
-            ${[...sources].map(p=>option(p,p==='personal'?t('w.personal'):p==='schoology'?'Schoology':p,source)).join('')}
+            ${[...sources].map(p=>option(p,p==='personal'?t('w.personal'):p==='schoology'?'Schoology':p==='ical'?t('ics.snapshot'):p,source)).join('')}
           </select>
           <select class="input" id="cal-course" aria-label="${t('w.course')}">
             ${option('',t('as.allCourses'),course)}

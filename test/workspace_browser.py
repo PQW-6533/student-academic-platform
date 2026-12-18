@@ -80,13 +80,14 @@ def run(browser, width, origin, token, second, oauth):
     page.click('#q-visible')
     page.select_option('#q-action','high')
     page.click('#q-apply')
-    page.wait_for_function("data.assignments.every(a=>a.priority==='high')")
+    page.wait_for_selector('#q-apply:disabled')
+    assert page.evaluate("data.assignments.every(a=>a.priority==='high')")
     page.click('#full-assignment-list .task-card:has-text("Portfolio") [data-pin]')
     page.wait_for_selector('#full-assignment-list [data-pin][aria-pressed=true]')
     page.check('#q-pinned')
     page.select_option('#q-sort','difficulty')
     page.click('#q-save')
-    page.wait_for_function("data.preferences.filters?.length===1")
+    page.wait_for_selector('#q-saved option[value="Important"]', state='attached')
     page.reload()
     page.wait_for_selector('#kpi-todo')
     page.click('[data-view=assignments]')
@@ -217,6 +218,60 @@ def run(browser, width, origin, token, second, oauth):
     page.click('#ws-delete')
     page.wait_for_selector('#editor',state='hidden')
     assert 'Presentation' not in page.inner_text('#calendar-body')
+    page.click('#ics-export')
+    assert page.locator('#ics-list input:checked').count()==2
+    page.select_option('#ics-kind','personal')
+    page.fill('#ics-from','2026-12-20')
+    page.fill('#ics-to','2026-12-20')
+    with page.expect_download() as download:
+        page.click('#ics-go')
+    exported=download.value.path().read_text()
+    assert 'SUMMARY:Portfolio' in exported and 'Review day' not in exported
+    assert 'DTSTART;VALUE=DATE:20261220' in exported
+    sample = b"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:private@example.test
+DTSTART;VALUE=DATE:20261220
+SUMMARY:Club
+DESCRIPTION:<img src=x>
+END:VEVENT
+BEGIN:VEVENT
+UID:other
+DTSTART:20261220T100000Z
+SUMMARY:Skipped
+END:VEVENT
+END:VCALENDAR"""
+    def preview():
+        page.click('#ics-import')
+        page.set_input_files('#ics-file',dict(name='sample.ics',mimeType='text/calendar',buffer=sample))
+        page.wait_for_selector('#ics-list input')
+        assert '<img src=x>' in page.inner_text('#ics-list')
+        assert page.locator('#ics-list img').count()==0
+    preview()
+    page.check('#ics-list input[value="0"]')
+    page.click('#ics-go')
+    page.wait_for_selector('#calendar-files',state='hidden')
+    preview()
+    assert page.is_disabled('#ics-list input[value="0"]')
+    assert not page.is_disabled('#ics-list input[value="1"]')
+    page.click('#ics-cancel')
+    page.select_option('#cal-course','')
+    page.select_option('#cal-provider','ical')
+    assert 'Skipped' not in page.inner_text('#calendar-body')
+    page.click('.cal-entry:has-text("Club")')
+    page.fill('#ws-title','Club meeting')
+    save()
+    page.click('#ics-export')
+    page.select_option('#ics-kind','events')
+    page.check('#ics-private')
+    with page.expect_download() as download:
+        page.click('#ics-go')
+    masked=download.value.path().read_text()
+    assert 'SUMMARY:Busy' in masked and not any(v in masked for v in ['Club','private@','DESCRIPTION'])
+    page.click('.cal-entry:has-text("Club meeting")')
+    page.click('#ws-delete')
+    page.wait_for_selector('#editor',state='hidden')
     page.click('#cal-today')
     assert page.input_value('#cal-date') == page.evaluate("Academic.day(Date.now(),'Asia/Shanghai')")
     page.click('#btn-lang')

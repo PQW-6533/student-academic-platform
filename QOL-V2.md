@@ -13,3 +13,5 @@ Branch `feature/schoology-qol-v2` starts at `e418a6f` with the integration fixes
 - Added bilingual assignment sorting, named filters, pinning and bulk controls. Server checkpoint passed all four CI jobs. Next implement file interoperability and verify the full suite.
 
 - Added the calendar file API, snapshot metadata and parser/route tests. Next connect the preview and export dialogs, verify browser controls and review CI results.
+
+- Connected bilingual import and export dialogs with privacy controls. Next verify both Chromium layouts, fix failures and document the supported file subset.

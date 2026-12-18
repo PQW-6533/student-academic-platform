@@ -180,6 +180,7 @@ const Workspace = (() => {
     dialog.innerHTML = `<form id="ws-form">
       <div class="modal-head"><h2 id="edit-heading">${label(id && kind!=='preferences' ? (imported?'customize':'edit') : 'new'+kind)}</h2>
       ${button('cancel','ws-cancel')}</div>
+      ${row.ical?`<p class="hint">${CalendarFiles.badge(row)} · ${t('ics.local')}</p>`:''}
       ${imported?`<p>${label('official')} · ${esc(row.original.title)} ${kind==='assignment' ? esc(date(row.original.dueAt)) : ''}</p>
         <p class="hint">${label('localOnly')}</p>${warning(row)}`:''}
       ${['assignment','event'].includes(kind)?`<p class="hint">${esc(tz)} · ${kind==='assignment'? label('dateHint'):label('endAt')}</p>`:''}
