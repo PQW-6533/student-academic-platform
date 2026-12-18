@@ -8,8 +8,10 @@ Not an official Troy School District or Schoology site.
 
 ## Features
 
-- **Dashboard:** upcoming assignments and the last 14 days, each linked to its Schoology page.
-- **Grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Grades kept under an older section of the same course (e.g. after a schedule change) are shown in the current course.
+- **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
+- **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle marks an assignment done on this device only.
+- **English / 中文** button and light / dark / match-system themes (remembered per device).
+- **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). Grades kept under an older section of the same course (e.g. after a schedule change) are shown in the current course.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
 - **Stays signed in** on each device for a year (renewed on every visit); the sign-in screen never shows while signed in.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
@@ -80,7 +82,8 @@ The page lives in `docs/`, served by GitHub Pages from `main` / `/docs`. GitHub 
 | `lib/store.js` | Account list in `data/users.json` (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key files (`data/keys/<username>.enc`) and per-session sealing |
 | `lib/auth.js` | Password hashing, sessions (`data/sessions.json`, 365 days, sliding), wrong-password lockout |
-| `docs/` | The web page (`main.html`, plain HTML/CSS/JS); also the GitHub Pages folder |
+| `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (all English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
+| `docs/classic/` | The previous, plain version of the page (also on branch `backup-old-ui`), at `/classic/main.html` |
 | `Dockerfile`, `docker-compose.yml` | Container setup for the server |
 
 ## API

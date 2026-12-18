@@ -134,6 +134,9 @@ async function buildSummary(creds) {
         url: a.web_url || null,
         maxPoints: a.max_points != null ? Number(a.max_points) : null,
         grade: g && g.grade !== null && g.grade !== '' ? g.grade : null,
+        status: (g && ({ 1: 'Excused', 2: 'Incomplete', 3: 'Missing' })[g.exception]) || null,
+        type: a.type || 'assignment',
+        description: String(a.description || '').slice(0, 2000),
       });
     }
   });

@@ -1,0 +1,58 @@
+:root { --bg:#f5f6f8; --card:#fff; --text:#1d2330; --muted:#667085; --line:#e4e7ec; --accent:#2f5bd3; --bad:#c4320a; }
+@media (prefers-color-scheme: dark) { :root { --bg:#111318; --card:#1b1e25; --text:#e7e9ee; --muted:#98a2b3; --line:#2b2f38; --accent:#7ea2ff; --bad:#ff8a65; } }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; padding:1rem 1.25rem; border-bottom:1px solid var(--line); background:var(--card); }
+h1 { font-size:1.15rem; margin:0; }
+h2 { font-size:1rem; margin:0 0 .75rem; }
+main { max-width:1100px; margin:0 auto; padding:1.25rem; }
+#login-view { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+.grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; }
+label { display:block; margin:.6rem 0; font-size:.9rem; color:var(--muted); }
+input { display:block; width:100%; margin-top:.25rem; padding:.55rem .65rem; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+button { font:inherit; padding:.5rem 1rem; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+button.link { background:none; color:var(--accent); padding:0 .25rem; }
+ol { padding-left:1.2rem; margin:.25rem 0 .5rem; color:var(--muted); font-size:.9rem; }
+a { color:var(--accent); }
+.msg { color:var(--bad); min-height:1em; margin:.5rem 0 0; font-size:.9rem; }
+.list { list-style:none; margin:0; padding:0; }
+.list li { padding:.55rem 0; border-top:1px solid var(--line); }
+.list li:first-child { border-top:0; }
+.meta { color:var(--muted); font-size:.85rem; }
+.grade { float:right; font-variant-numeric:tabular-nums; }
+.empty { color:var(--muted); }
+.actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.help { width:2rem; height:2rem; padding:0; border-radius:50%; font-weight:700; }
+button.secondary { background:none; color:var(--accent); border:1px solid var(--accent); }
+button.link.danger { color:var(--bad); }
+.step { margin:.75rem 0 .35rem; font-size:.9rem; }
+.hint { color:var(--muted); font-size:.82rem; }
+label .hint { margin-left:.25rem; }
+dialog { max-width:560px; width:calc(100% - 2rem); border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); padding:1rem 1.25rem 1.25rem; }
+dialog::backdrop { background:rgba(0,0,0,.45); }
+dialog h2 { margin-top:.5rem; }
+dialog ol, dialog ul { padding-left:1.2rem; color:var(--text); font-size:.92rem; }
+dialog li { margin:.35rem 0; }
+.close-row { display:flex; justify-content:flex-end; margin:0; }
+textarea { display:block; width:100%; margin-top:.25rem; padding:.55rem .65rem; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; resize:vertical; }
+button.small { padding:.2rem .6rem; font-size:.82rem; margin-top:.35rem; }
+.ok { color:#2e7d32; font-size:.85rem; }
+@media (prefers-color-scheme: dark) { .ok { color:#81c784; } }
+.grades-card { margin-top:1rem; }
+.course { border-top:1px solid var(--line); }
+.course:first-of-type { border-top:0; }
+.course > summary { cursor:pointer; padding:.7rem 0; list-style:none; display:flex; justify-content:space-between; gap:1rem; align-items:baseline; }
+.course > summary::-webkit-details-marker { display:none; }
+.course > summary::before { content:'▸'; color:var(--muted); margin-right:.4rem; }
+.course[open] > summary::before { content:'▾'; }
+.course > summary .name { flex:1; }
+.course .big { font-weight:700; font-variant-numeric:tabular-nums; }
+.period { margin:0 0 1rem 1.1rem; }
+.period h3 { font-size:.92rem; margin:.25rem 0 .4rem; display:flex; justify-content:space-between; }
+.chips { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.5rem; }
+.chip { font-size:.78rem; padding:.15rem .5rem; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
+.status { font-size:.78rem; padding:.05rem .4rem; border-radius:4px; margin-left:.35rem; background:var(--bg); }
+.status.Missing { color:var(--bad); border:1px solid var(--bad); }
+.comment { font-size:.82rem; color:var(--muted); font-style:italic; margin-top:.15rem; }
+.past { color:var(--muted); font-size:.78rem; margin-left:.35rem; }

@@ -1,0 +1,163 @@
+// All page text in English and Chinese. {name} marks a value filled in by app.js.
+// Keys ending in .body/.safety (used with data-i18n-html) are HTML written here, never user data.
+window.I18N = {
+  en: {
+    'nav.label': 'Main navigation', 'nav.overview': 'Overview', 'nav.assignments': 'Assignments', 'nav.courses': 'Courses', 'nav.account': 'Account',
+    'lang.switch': '切换到中文', 'theme.label': 'Appearance', 'theme.light': 'Light', 'theme.system': 'Match system', 'theme.dark': 'Dark',
+    'theme.toast.light': 'Light mode', 'theme.toast.dark': 'Dark mode', 'theme.toast.system': 'Following your system',
+    refresh: 'Refresh from Schoology', 'help.title': 'Guide and safety notes', close: 'Close', cancel: 'Cancel',
+
+    'ov.hello': 'Hi, {name} 👋', 'ov.loading': 'Loading from Schoology…', 'ov.updated': 'Updated {time}', 'ov.dueSoon': '{n} due in 48 hours',
+    'ov.seeAll': 'All assignments', 'ov.week': 'Due in the next 7 days', 'ov.weekHint': 'Tap a bar', 'ov.grades': 'Grades by course',
+    'ov.avg': 'Average {v}', 'ov.upcoming': 'Upcoming', 'ov.manage': 'See all →', 'ov.recent': 'Past 14 days', 'ov.items': '{n} items',
+    'ov.nothingDue': 'Nothing due. 🎉', 'ov.nothingRecent': 'Nothing in the last two weeks.', 'ov.noGrades': 'No grades yet.',
+    'day.today': 'Today', 'day.tomorrow': 'Tmrw', 'ov.dayTip': '{day}: {n} due',
+
+    'k.avg': 'Average grade', 'k.avgFoot': 'across {n} courses', 'k.todo': 'To do', 'k.todoFoot': '{n} due within 48 hours',
+    'k.recent': 'Past 14 days', 'k.recentFoot': '{n} missing', 'k.recentFootOk': 'none missing', 'k.next': 'Next due', 'k.allDone': 'All caught up 🎉', 'k.keepUp': 'Nice work',
+
+    'r.hour': 'Due within 1 hour', 'r.hours': 'Due in {n} h', 'r.tomorrow': 'Due tomorrow', 'r.days': 'Due in {n} days', 'r.ago': '{n} d ago', 'r.noDue': 'No due date', 'r.pastDue': 'Past due',
+    'status.Missing': 'Missing', 'status.Excused': 'Excused', 'status.Incomplete': 'Incomplete', 'status.Pending': 'Pending', 'status.done': 'Done', 'status.turnedIn': 'Turned in',
+
+    'as.title': 'Assignments', 'as.sub': 'Tap a card for details, grades and Turn in. The circle marks it done on this device only.',
+    'as.grid': 'Grid', 'as.list': 'List', 'as.search': 'Search assignments or courses…', 'as.allCourses': 'All courses', 'as.none': 'No assignments match. ✨',
+    'as.more': 'Showing the first {n}. Search or pick a course to narrow it down.',
+    'f.all': 'All', 'f.upcoming': 'Upcoming', 'f.soon': 'Next 48 h', 'f.recent': 'Past 14 days', 'f.missing': 'Missing', 'f.done': 'Done',
+    'tog.done': 'Marked done on this device', 'tog.undone': 'Marked not done',
+
+    'co.title': 'Courses', 'co.sub': 'Tap a course to see every grade, by grading period and category.', 'co.count': '{n} courses',
+    'co.todo': '{n} to do', 'co.graded': '{n} graded', 'co.past': 'Past course', 'co.trend': 'Grade by grading period',
+    'co.upcoming': 'Coming up in this course', 'co.grades': 'All grades', 'co.noGradebook': 'No grades yet for this course.', 'co.loadErr': 'Could not load assignments for this course.', 'co.noItems': 'No graded items.',
+
+    'm.type.assignment': 'Assignment', 'm.type.assessment': 'Test/Quiz', 'm.type.assessment_v2': 'Test/Quiz', 'm.type.discussion': 'Discussion',
+    'm.score': 'Score: {g} / {max}', 'm.scoreNoMax': 'Score: {g}', 'm.max': 'Out of {max} points (not graded yet)', 'm.notGraded': 'Not graded yet',
+    'm.due': 'Due {when}', 'm.markDone': '✓ Mark done', 'm.markUndone': 'Mark not done', 'm.open': 'Open in Schoology ↗', 'm.doneLabel': 'Done', 'm.todoLabel': 'To do',
+
+    'ti.title': 'Turn in', 'ti.files': 'Files (up to 25 MB each)', 'ti.text': 'Or type your answer', 'ti.send': 'Turn in to Schoology',
+    'ti.note': 'This is a real submission: your teacher will see it. If you add files, the typed answer isn\'t sent.',
+    'ti.pick': 'Pick a file or type your answer first.', 'ti.big': '{name} is bigger than 25 MB.', 'ti.confirm': 'Turn this in to Schoology for "{title}"?\nYour teacher will see it.',
+    'ti.uploading': 'Uploading {i}/{n}: {name}…', 'ti.sending': 'Turning in…', 'ti.ok': 'Turned in! ✓', 'ti.late': 'Turned in (marked late by Schoology).', 'ti.again': 'Turned in ✓ (you can send another)',
+
+    'ac.title': 'Account', 'ac.sub': 'This device stays signed in for a year, unless you sign out.',
+    'ac.signOut': 'Sign out', 'ac.openSgy': 'Open Schoology ↗', 'ac.disconnect': 'Disconnect / delete account',
+    'ac.note': 'Disconnect deletes your account and your saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
+    'ac.sgyUser': 'Signed in with Schoology',
+
+    'au.title': 'Sign in', 'au.sub': 'See all your Schoology work and grades in one place.',
+    'au.sgyTitle': 'Sign in with Schoology', 'au.sgyText': 'Use your normal Troy school login (Microsoft) on Schoology\'s own page. Nothing to copy, no extra password.', 'au.sgyBtn': 'Sign in with Schoology',
+    'au.loginTitle': 'Have an account? Sign in', 'au.username': 'Username', 'au.password': 'Password', 'au.showPw': 'Show or hide password',
+    'au.loginBtn': 'Sign in →', 'au.lockNote': '5 wrong passwords in a row lock the account for 5 minutes.',
+    'au.signingIn': 'Signing in…', 'au.ended': 'Your sign-in ended. Please sign in again.', 'au.disconnected': 'Disconnected. Your key was deleted from this site.',
+    'au.regTitle': 'First time? Connect Schoology',
+    'st.1': 'Get key', 'st.1s': 'Open API page', 'st.2': 'Paste key', 'st.3': 'Account', 'st.3s': 'New password',
+    'st.1text': 'Open your Schoology API page (sign in with your school Microsoft account if asked):', 'st.1btn': 'Open troyschools.schoology.com/api ↗',
+    'st.1copy': 'Copy these two values from that page:', 'st.next1': 'Copied, next →',
+    'st.keyPh': 'Paste your Consumer Key', 'st.secretPh': 'Paste your Consumer Secret', 'st.back': '← Back', 'st.next2': 'Next: password →',
+    'st.user': 'Choose a username', 'st.userPh': 'e.g. alex.chen', 'st.pw': 'Password (8+ characters, not your school password)', 'st.pw2': 'Password again',
+    'st.connect': 'Connect →', 'st.resetNote': 'Forgot your password? Connect again with the same key and username to set a new one.',
+    'st.checking': 'Checking with Schoology…', 'st.short': 'Use at least 8 characters for the password.', 'st.mismatch': 'The two passwords don\'t match.', 'st.needKey': 'Paste your Consumer Key and Secret first (step 2).',
+    'pw.0': 'Empty', 'pw.1': 'Weak', 'pw.2': 'OK', 'pw.3': 'Good', 'pw.4': 'Strong',
+
+    'd.title': 'Disconnect Schoology', 'd.sub': 'Deletes your account and saved API key from this site.', 'd.pw': 'Enter your password to confirm', 'd.confirm': 'Disconnect and delete',
+
+    'err.server': 'Can\'t reach the server. Is it running?', 'err.retry': '{msg} Tap refresh to try again.',
+
+    'g.title': 'Guide and safety notes', 'g.sub': 'How to connect, turn in work, and stay safe',
+    'g.body': `
+      <h3>Easiest: Sign in with Schoology</h3>
+      <p>If you see the <b>Sign in with Schoology</b> button, tap it, sign in with your school Microsoft account on the real Schoology/Microsoft page, and tap <b>Approve</b>. You come straight back here. Your school password never goes through this site.</p>
+      <h3>Other way: connect with an API key</h3>
+      <ol>
+        <li>Tap <b>Open troyschools.schoology.com/api</b> and sign in with your school Microsoft account if asked.</li>
+        <li>Copy the <b>Consumer Key</b> and <b>Consumer Secret</b> (tap the button to request or show them first, if there is one).</li>
+        <li>Paste them in step 2, then pick a username and a new password in step 3. Next time just sign in with those.</li>
+      </ol>
+      <h3>Turning in homework</h3>
+      <p>Open an assignment that takes submissions and use <b>Turn in</b>: pick files or type your answer. It goes straight to your teacher's Schoology dropbox, the same as turning it in on Schoology. Check there if you're unsure.</p>`,
+    'g.safety': `
+      <div class="safety-tile"><strong style="color:var(--amber);">🔑 Your key is like a password</strong>Anyone with your Consumer Key and Secret can read your classes and grades and act as you in Schoology. Never screenshot or send them to anyone.</div>
+      <div class="safety-tile"><strong style="color:var(--sage);">🛡️ Locked with your password</strong>Your key is saved in its own encrypted file, locked with your username + password. The site keeps only a scrambled hash of your password. 5 wrong tries lock the account for 5 minutes.</div>
+      <div class="safety-tile"><strong style="color:var(--coral);">⚠️ Not an official site</strong>This is a student-made project, not a Troy School District or Schoology site. Only type your school password on schoology.com or microsoftonline.com pages, never here.</div>
+      <div class="safety-tile"><strong style="color:var(--accent);">🚪 Shared devices</strong>Sign out when you're done on a shared computer. Use Disconnect any time to delete your account and key from this site.</div>`,
+  },
+
+  zh: {
+    'nav.label': '主导航', 'nav.overview': '总览', 'nav.assignments': '作业清单', 'nav.courses': '课程中心', 'nav.account': '账户',
+    'lang.switch': 'Switch to English', 'theme.label': '外观模式', 'theme.light': '浅色', 'theme.system': '跟随系统', 'theme.dark': '深色',
+    'theme.toast.light': '已切换至浅色模式', 'theme.toast.dark': '已切换至深色模式', 'theme.toast.system': '已设为跟随系统外观',
+    refresh: '从 Schoology 刷新', 'help.title': '连接指南与安全说明', close: '关闭', cancel: '取消',
+
+    'ov.hello': '你好，{name} 👋', 'ov.loading': '正在从 Schoology 加载…', 'ov.updated': '更新于 {time}', 'ov.dueSoon': '{n} 项 48 小时内截止',
+    'ov.seeAll': '查看全部作业', 'ov.week': '未来 7 天作业分布', 'ov.weekHint': '点击柱子查看', 'ov.grades': '各科成绩对比',
+    'ov.avg': '均分 {v}', 'ov.upcoming': '即将截止', 'ov.manage': '查看全部 →', 'ov.recent': '过去 14 天', 'ov.items': '{n} 项',
+    'ov.nothingDue': '暂无待交作业 🎉', 'ov.nothingRecent': '过去两周没有作业。', 'ov.noGrades': '暂无成绩。',
+    'day.today': '今天', 'day.tomorrow': '明天', 'ov.dayTip': '{day}：{n} 项截止',
+
+    'k.avg': '平均成绩', 'k.avgFoot': '共 {n} 门课程', 'k.todo': '待完成', 'k.todoFoot': '其中 {n} 项 48 小时内截止',
+    'k.recent': '过去 14 天', 'k.recentFoot': '{n} 项缺交', 'k.recentFootOk': '没有缺交', 'k.next': '最近截止', 'k.allDone': '全部完成 🎉', 'k.keepUp': '保持好节奏',
+
+    'r.hour': '1 小时内截止', 'r.hours': '{n} 小时后截止', 'r.tomorrow': '明天截止', 'r.days': '{n} 天后截止', 'r.ago': '{n} 天前', 'r.noDue': '无截止日期', 'r.pastDue': '已过期',
+    'status.Missing': '缺交', 'status.Excused': '免交', 'status.Incomplete': '未完成', 'status.Pending': '待评分', 'status.done': '已完成', 'status.turnedIn': '已提交',
+
+    'as.title': '作业清单', 'as.sub': '点击卡片查看详情、成绩并提交作业。圆圈仅在本设备上标记完成。',
+    'as.grid': '网格视图', 'as.list': '列表视图', 'as.search': '搜索作业或课程…', 'as.allCourses': '全部课程', 'as.none': '没有符合条件的作业 ✨',
+    'as.more': '仅显示前 {n} 项，可搜索或选择课程缩小范围。',
+    'f.all': '全部', 'f.upcoming': '即将截止', 'f.soon': '48 小时内', 'f.recent': '近 14 天', 'f.missing': '缺交', 'f.done': '已完成',
+    'tog.done': '已在本设备标记完成', 'tog.undone': '已恢复为待完成',
+
+    'co.title': '课程中心', 'co.sub': '点击课程查看每一项成绩（按学期和类别）。', 'co.count': '{n} 门课程',
+    'co.todo': '{n} 项待办', 'co.graded': '{n} 项已评分', 'co.past': '往期课程', 'co.trend': '各学期成绩',
+    'co.upcoming': '本课程即将截止', 'co.grades': '全部成绩', 'co.noGradebook': '这门课还没有成绩。', 'co.loadErr': '无法加载这门课的作业。', 'co.noItems': '没有已评分项目。',
+
+    'm.type.assignment': '作业', 'm.type.assessment': '测验', 'm.type.assessment_v2': '测验', 'm.type.discussion': '讨论',
+    'm.score': '得分：{g} / {max}', 'm.scoreNoMax': '得分：{g}', 'm.max': '满分 {max} 分（尚未评分）', 'm.notGraded': '尚未评分',
+    'm.due': '截止：{when}', 'm.markDone': '✓ 标记为已完成', 'm.markUndone': '标记为未完成', 'm.open': '在 Schoology 打开 ↗', 'm.doneLabel': '完成', 'm.todoLabel': '待交',
+
+    'ti.title': '提交作业', 'ti.files': '文件（每个最大 25 MB）', 'ti.text': '或直接输入答案', 'ti.send': '提交到 Schoology',
+    'ti.note': '这是真实提交，老师会看到。如果添加了文件，输入的文字不会发送。',
+    'ti.pick': '请先选择文件或输入答案。', 'ti.big': '{name} 超过 25 MB。', 'ti.confirm': '确定把「{title}」提交到 Schoology 吗？\n老师会看到。',
+    'ti.uploading': '正在上传 {i}/{n}：{name}…', 'ti.sending': '正在提交…', 'ti.ok': '已提交！✓', 'ti.late': '已提交（Schoology 标记为迟交）。', 'ti.again': '已提交 ✓（可以再交一份）',
+
+    'ac.title': '账户', 'ac.sub': '本设备会保持登录一年，除非你退出登录。',
+    'ac.signOut': '退出登录', 'ac.openSgy': '打开 Schoology ↗', 'ac.disconnect': '断开连接 / 删除账户',
+    'ac.note': '断开连接会从本站删除你的账户和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',
+    'ac.sgyUser': '通过 Schoology 登录',
+
+    'au.title': '登录', 'au.sub': '在一个地方查看你所有的 Schoology 作业和成绩。',
+    'au.sgyTitle': '用 Schoology 登录', 'au.sgyText': '在 Schoology 官方页面用学校账号（Microsoft）登录，无需复制密钥，也不用另设密码。', 'au.sgyBtn': '用 Schoology 登录',
+    'au.loginTitle': '已有账号？登录', 'au.username': '用户名', 'au.password': '密码', 'au.showPw': '显示或隐藏密码',
+    'au.loginBtn': '进入仪表盘 →', 'au.lockNote': '连续输错 5 次密码将锁定 5 分钟。',
+    'au.signingIn': '正在登录…', 'au.ended': '登录已过期，请重新登录。', 'au.disconnected': '已断开连接，你的密钥已从本站删除。',
+    'au.regTitle': '首次使用？连接 Schoology',
+    'st.1': '获取密钥', 'st.1s': '打开 API 页', 'st.2': '粘贴 Key', 'st.3': '设置账号', 'st.3s': '独立新密码',
+    'st.1text': '前往 Schoology 个人 API 页面（如需登录，请使用学校 Microsoft 账号）：', 'st.1btn': '打开 troyschools.schoology.com/api ↗',
+    'st.1copy': '从页面上复制这两个值：', 'st.next1': '我已复制，下一步 →',
+    'st.keyPh': '粘贴 Consumer Key', 'st.secretPh': '粘贴 Consumer Secret', 'st.back': '← 上一步', 'st.next2': '继续设置密码 →',
+    'st.user': '设置用户名', 'st.userPh': '例如 alex.chen', 'st.pw': '设置密码（8 位以上，勿用学校密码）', 'st.pw2': '再次输入密码',
+    'st.connect': '完成连接 →', 'st.resetNote': '忘记密码？用同一个密钥和用户名重新连接即可设置新密码。',
+    'st.checking': '正在向 Schoology 验证…', 'st.short': '密码至少需要 8 位。', 'st.mismatch': '两次输入的密码不一致。', 'st.needKey': '请先在第 2 步粘贴 Consumer Key 和 Secret。',
+    'pw.0': '未输入', 'pw.1': '较弱', 'pw.2': '一般', 'pw.3': '良好', 'pw.4': '很强',
+
+    'd.title': '断开 Schoology 连接', 'd.sub': '将删除本站保存的账号与 API 密钥', 'd.pw': '请输入密码确认删除', 'd.confirm': '确认断开并删除',
+
+    'err.server': '无法连接服务器，它在运行吗？', 'err.retry': '{msg} 点击刷新重试。',
+
+    'g.title': '连接指南与安全说明', 'g.sub': '如何连接、提交作业以及保护账号',
+    'g.body': `
+      <h3>最简单：用 Schoology 登录</h3>
+      <p>如果看到<b>用 Schoology 登录</b>按钮，点击后在 Schoology/Microsoft 官方页面用学校账号登录，再点 <b>Approve</b> 即可直接回到这里。学校密码不会经过本站。</p>
+      <h3>另一种方式：用 API 密钥连接</h3>
+      <ol>
+        <li>点击<b>打开 troyschools.schoology.com/api</b>，如需登录请用学校 Microsoft 账号。</li>
+        <li>复制 <b>Consumer Key</b> 和 <b>Consumer Secret</b>（如果页面有申请或显示密钥的按钮，先点它）。</li>
+        <li>在第 2 步粘贴，然后在第 3 步设置用户名和新密码。以后直接用它们登录。</li>
+      </ol>
+      <h3>提交作业</h3>
+      <p>打开可以提交的作业，使用<b>提交作业</b>：选择文件或输入答案。它会直接进入老师的 Schoology 收件箱，和在 Schoology 上提交一样。不确定的话可以去 Schoology 确认。</p>`,
+    'g.safety': `
+      <div class="safety-tile"><strong style="color:var(--amber);">🔑 密钥等同于密码</strong>拿到你 Consumer Key 和 Secret 的人可以查看你的课程和成绩，并以你的身份操作 Schoology。切勿截图或发给他人。</div>
+      <div class="safety-tile"><strong style="color:var(--sage);">🛡️ 用你的密码加密</strong>密钥保存在单独的加密文件中，用你的用户名 + 密码锁定。本站只保存密码的哈希值。连续错 5 次锁定 5 分钟。</div>
+      <div class="safety-tile"><strong style="color:var(--coral);">⚠️ 非官方站点</strong>这是学生自制项目，不是 Troy 学区或 Schoology 官方网站。学校密码只能在 schoology.com 或 microsoftonline.com 页面输入，不要在这里输入。</div>
+      <div class="safety-tile"><strong style="color:var(--accent);">🚪 公共设备提醒</strong>在公共电脑上用完请退出登录。可随时“断开连接”，从本站删除账户和密钥。</div>`,
+  },
+};

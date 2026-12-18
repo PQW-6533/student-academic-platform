@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Academic Platform</title>
+  <script>
+    // github.io is only the public link: open the app on the team server itself, so the browser
+    // talks to one site (no "access devices on your local network" prompt when Tailscale is on).
+    // A custom server set with ?api= keeps using this page instead.
+    if (location.hostname.endsWith('github.io') && !location.search.includes('api=') && !localStorage.getItem('api'))
+      location.replace('https://zimaos-1.tail78c82d.ts.net/main.html' + location.hash);
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Student Academic Platform</h1>
+    <div class="actions">
+      <span id="who" hidden><span id="who-name"></span>
+        <button id="refresh" class="link">Refresh</button>
+        <button id="logout" class="link">Sign out</button>
+        <button id="disconnect" class="link danger">Disconnect</button>
+      </span>
+      <button id="help" class="help" aria-label="Guide and safety notes" title="Guide and safety notes">?</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="login-view" hidden>
+      <div id="sgy-card" class="card" hidden>
+        <h2>Sign in with Schoology</h2>
+        <p class="hint">Uses your normal Troy school login (Microsoft). You type your school email and password on Schoology/Microsoft's own pages, never here. Nothing to copy, no extra password.</p>
+        <button type="button" id="sgy-signin">Sign in with Schoology</button>
+        <p id="sgy-msg" class="msg"></p>
+      </div>
+
+      <form id="login-form" class="card">
+        <h2 id="login-title">Sign in</h2>
+        <label>Username <input id="login-username" autocomplete="username" required></label>
+        <label>Password <input id="login-password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+        <p id="login-msg" class="msg"></p>
+      </form>
+
+      <form id="register-form" class="card">
+        <h2>First time? Connect Schoology</h2>
+        <p class="step"><b>1.</b> Get your key from Schoology (sign in with your school Microsoft account if asked):</p>
+        <button type="button" id="open-schoology" class="secondary">Open Schoology API page ↗</button>
+        <p class="step"><b>2.</b> Copy the <b>Consumer Key</b> and <b>Consumer Secret</b>, come back, and paste them here:</p>
+        <label>Consumer Key <input id="reg-key" required autocomplete="off"></label>
+        <label>Consumer Secret <input id="reg-secret" type="password" required autocomplete="off"></label>
+        <p class="step"><b>3.</b> Pick a username and password for this site:</p>
+        <label>Username <input id="reg-username" autocomplete="username" required></label>
+        <label>Password <span class="hint">(8+ characters, not your Microsoft password)</span><input id="reg-password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>Password again <input id="reg-password2" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button type="submit">Connect</button>
+        <p class="hint">Already connected but have no password yet? Fill this in with the same key and username to set one.</p>
+        <p id="reg-msg" class="msg"></p>
+      </form>
+    </section>
+
+    <section id="dash-view" hidden>
+      <p id="dash-msg" class="msg"></p>
+      <div class="grid">
+        <div class="card">
+          <h2>Upcoming</h2>
+          <ul id="upcoming" class="list"></ul>
+        </div>
+        <div class="card">
+          <h2>Past 14 days</h2>
+          <ul id="recent" class="list"></ul>
+        </div>
+      </div>
+      <div class="card grades-card">
+        <h2>Grades</h2>
+        <p class="hint">Tap a course to see every grade.</p>
+        <div id="courses"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="turnin">
+    <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
+    <h2>Turn in: <span id="ti-title"></span></h2>
+    <p class="meta" id="ti-course"></p>
+    <label>Files <span class="hint">(up to 25 MB each)</span><input id="ti-files" type="file" multiple></label>
+    <label>Or type your answer <textarea id="ti-text" rows="5"></textarea></label>
+    <p class="hint">This is a real submission to Schoology: your teacher will see it. If you add files, the typed answer isn't sent; you can only have one submission in progress, so later changes need a new one on Schoology.</p>
+    <button type="button" id="ti-send">Turn in to Schoology</button>
+    <p id="ti-msg" class="msg"></p>
+  </dialog>
+
+  <dialog id="guide">
+    <form method="dialog" class="close-row"><button class="link" aria-label="Close">✕</button></form>
+    <h2>How to sign in</h2>
+    <p><b>Easiest: Sign in with Schoology.</b> Tap the button, sign in with your school Microsoft account on the real Schoology/Microsoft page, and tap <b>Approve</b> or <b>Allow</b>. You come straight back to your dashboard. Your school password never goes through this site, and no key is saved here.</p>
+    <h2>Other way: link with an API key</h2>
+    <ol>
+      <li>Tap <b>Open Schoology API page</b>. It opens <a href="https://troyschools.schoology.com/api" target="_blank" rel="noopener">troyschools.schoology.com/api</a>.</li>
+      <li>Sign in with your Troy school Microsoft account if Schoology asks.</li>
+      <li>On that page you'll see a <b>Consumer Key</b> and a <b>Consumer Secret</b>. If there is a button to request or show the key, tap it first.</li>
+      <li>Copy both, come back here, and paste them into <b>Connect Schoology</b>.</li>
+      <li>Choose a username and a password for this site, then tap <b>Connect</b>. Next time just sign in with them.</li>
+    </ol>
+    <p>Each assignment and course links straight to its Schoology page.</p>
+    <h2>Turning in homework</h2>
+    <p>Assignments that take submissions have a <b>Turn in</b> button. Pick files (or type your answer) and tap <b>Turn in to Schoology</b>. It goes straight to your teacher's Schoology dropbox, the same as turning it in on Schoology. Check it there if you're unsure.</p>
+
+    <h2>Safety notes</h2>
+    <ul>
+      <li><b>Only type your school email and password on Schoology or Microsoft pages</b> (check the address bar says schoology.com or microsoftonline.com). This site will never ask for them.</li>
+      <li><b>Your key and secret work like a password to your Schoology account.</b> Anyone who has them can read your classes and grades and act as you in Schoology. Only paste them into this site, never into chats, screenshots, or messages.</li>
+      <li><b>Use a new password here.</b> Don't reuse your Microsoft/school password. This site stores only a scrambled hash of it, not the password itself.</li>
+      <li><b>Your key is saved in its own locked file</b> on the server, encrypted with your username + password. The server can't open it without your password, so <b>if you forget your password, just connect again</b> with your Schoology key. Still, only use a copy of this site run by people you trust: this is an early student-made project.</li>
+      <li><b>This is not an official Troy School District or Schoology site.</b></li>
+      <li><b>On shared or school computers,</b> tap <b>Sign out</b> when you're done.</li>
+      <li><b>Changing your mind?</b> Tap <b>Disconnect</b> to delete your account and key from this site. If you think your key leaked, also reset it on the Schoology API page if it offers that, or ask school IT.</li>
+      <li>5 wrong passwords in a row lock the account for 5 minutes.</li>
+    </ul>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
