@@ -223,9 +223,10 @@ async function api(req, res, url) {
     if (!APP_KEY || !APP_SECRET) return backTo(res, returnTo, { sap_error: 'Sign in with Schoology is not set up on this server yet' });
     const now = Date.now();
     for (const [k, v] of pendingLogins) if (v.exp < now) pendingLogins.delete(k);
-    const rt = await requestToken(APP_KEY, APP_SECRET);
-    pendingLogins.set(rt.token, { tokenSecret: rt.tokenSecret, returnTo, exp: now + 15 * 60_000 });
     const callback = (PUBLIC_URL || `http://${req.headers.host}`) + '/api/oauth/callback';
+    const rt = await requestToken(APP_KEY, APP_SECRET, callback);
+    pendingLogins.set(rt.token, { tokenSecret: rt.tokenSecret, returnTo, exp: now + 15 * 60_000 });
+    console.log(new Date().toISOString(), 'oauth start');
     res.writeHead(302, { Location: authorizeUrl(SCHOOLOGY_DOMAIN, rt.token, callback), 'Cache-Control': 'no-store' });
     return res.end();
   }
@@ -234,6 +235,7 @@ async function api(req, res, url) {
   if (route === 'GET /api/oauth/callback') {
     const rtoken = url.searchParams.get('oauth_token') || '';
     const pending = pendingLogins.get(rtoken);
+    console.log(new Date().toISOString(), 'oauth callback', pending ? 'matched' : 'unknown token', 'params:', [...url.searchParams.keys()].join(','));
     pendingLogins.delete(rtoken);
     if (!pending || pending.exp < Date.now()) return backTo(res, safeReturn(req, ''), { sap_error: 'Sign-in took too long or was cancelled. Please try again.' });
     try {
