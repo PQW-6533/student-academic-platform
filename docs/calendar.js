@@ -48,8 +48,9 @@ const PlannerCalendar = (() => {
       .sort((a,b)=>Number(b.allDay)-Number(a.allDay) || (a.allDay?a.startAt.localeCompare(b.startAt):a.startAt-b.startAt));
     const names = new Map(data.allCourses.map(c=>[c.key,c.name]));
     const byDay = new Map();
+    const indexed = records.map((event,i)=>({event,i}));
     const onDay = date => {
-      if (!byDay.has(date)) byDay.set(date,records.map((event,i)=>({event,i})).filter(({event:e})=>e.first<=date && e.last>=date));
+      if (!byDay.has(date)) byDay.set(date,indexed.filter(({event:e})=>e.first<=date && e.last>=date));
       return byDay.get(date);
     };
     const time = ms => new Date(ms).toLocaleTimeString(locale(),{timeZone:tz,hour:'numeric',minute:'2-digit',timeZoneName:'short'});
@@ -60,7 +61,7 @@ const PlannerCalendar = (() => {
         (e.last===date ? time(e.endAt) : '…');
       const late = deadline && !e.completed && Academic.cutoff(e.startAt)<now();
       const status = e.completed ? '✓ ' : late ? t('cal.overdue')+' · ' : '';
-      const detail = [names.get(e.courseKey),deadline?t('cal.deadline'):t('w.'+e.type),
+      const detail = [names.get(e.courseKey),deadline?t('cal.deadline'):t('w.'+(e.type || 'event')),
         e.conflict ? '⚠ '+t(e.official?'w.official':'w.personal') : ''].filter(Boolean).join(' · ');
       const color = /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : 'var(--accent)';
       const name = [status+e.title,when,detail].join(' · ');
@@ -75,9 +76,10 @@ const PlannerCalendar = (() => {
     function month() {
       const headings = Array.from({length:7},(_,i)=>`<div class="cal-heading">${format(shift(first,i),{weekday:'short'})}</div>`);
       const cells = [];
+      const nextMonth = monthStart(changeMonth(selected,1));
       for (let i=0;i<42;i++) {
         const date = shift(first,i);
-        if (i%7===0 && date>=monthStart(changeMonth(selected,1))) break;
+        if (i%7===0 && date>=nextMonth) break;
         const items = onDay(date);
         cells.push(`<div class="cal-cell ${monthStart(date)!==monthStart(selected)?'outside':''} ${date===selected?'selected':''}">
           <button class="cal-date" data-day="${date}" aria-label="${esc(full(date))}" aria-pressed="${date===selected}"
@@ -90,7 +92,8 @@ const PlannerCalendar = (() => {
       return `<div class="cal-month">${headings.join('')}${cells.join('')}</div>${agendaDay(selected)}`;
     }
     $('calendar-zone').textContent = tz + ' · ' + t('cal.schoolTime');
-    $('calendar-incomplete').hidden = data.coverage.assignments && data.coverage.deadlines && !!data.snapshot;
+    $('calendar-incomplete').hidden = data.coverage.assignments && data.coverage.deadlines;
+    $('calendar-incomplete').textContent = t('cal.partial') + (data.errors.length ? ' ' + syncMessage(data.errors) : '');
     $('calendar-settings').disabled = $('new-event').disabled = !data.snapshot;
     $('calendar-settings').onclick = () => Workspace.edit('preferences',{key:'preferences',timezone:tz,view:defaultView,weekStart});
     $('new-event').onclick = () => Workspace.edit('event',{startAt:Academic.fromWall(selected+'T09:00',tz),
@@ -133,7 +136,8 @@ const PlannerCalendar = (() => {
     });
     for (const [name,direction] of [['prev',-1],['next',1]]) {
       $('cal-'+name).onclick=()=>{
-        selected=monthly?changeMonth(selected,direction):shift(selected,direction*(view==='week'?7:1));
+        const next=monthly?changeMonth(selected,direction):shift(selected,direction*(view==='week'?7:1));
+        if (Academic.validDay(next)) selected=next;
         redraw('#cal-'+name);
       };
     }

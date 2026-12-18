@@ -47,6 +47,9 @@ const Workspace = (() => {
     return `<div class="ws-details">
       ${original ? `<div class="hint">${label('official')} · ${esc(original.title)} ${a ? ' · '+esc(original.course)+' · '+esc(date(original.dueAt)) : ''}</div>` : label('personal')}
       ${a ? warning(row) : grades(row)}
+      ${a && row.startAt != null ? `<p>${label('startAt')} · ${esc(date(row.startAt))}</p>` : ''}
+      ${(a ? ['priority','difficulty','estimatedMinutes','remainingMinutes'] : ['importance'])
+        .filter(k=>row[k]!=null).map(k=>`<div class="hint">${label(k)} · ${esc(choices[k] ? label(row[k]) : row[k])}</div>`).join('')}
       ${a && row.completed ? `<span class="badge-soft badge-sage">✓ ${label('completed')}</span>` : ''}
       ${!a && row.description ? `<p>${esc(row.description)}</p>` : ''}
       ${row.notes ? `<p>${label('notes')} · ${esc(row.notes)}</p>` : ''}
@@ -58,7 +61,11 @@ const Workspace = (() => {
 
   function bind(row) {
     if (!data.snapshot) return;
-    $('ws-edit').onclick = () => edit(row.kind,row);
+    const version = data.snapshot.version;
+    $('ws-edit').onclick = () => {
+      if (version !== data.snapshot?.version) return showToast(label('stale'));
+      edit(row.kind,row);
+    };
     if (row.kind === 'assignment') $('ws-copy').onclick = () => edit(row.kind,row,true);
   }
   function message(error) {
@@ -170,7 +177,7 @@ const Workspace = (() => {
         <div class="ws-control">${control(k,initial[k],kind,tz)}</div></div>`;
     }
     dialog.innerHTML = `<form id="ws-form">
-      <div class="modal-head"><h2 id="edit-heading">${label(id ? (imported?'customize':'edit') : 'new'+kind)}</h2>
+      <div class="modal-head"><h2 id="edit-heading">${label(id && kind!=='preferences' ? (imported?'customize':'edit') : 'new'+kind)}</h2>
       ${button('cancel','ws-cancel')}</div>
       ${imported?`<p>${label('official')} · ${esc(row.original.title)} ${kind==='assignment' ? esc(date(row.original.dueAt)) : ''}</p>
         <p class="hint">${label('localOnly')}</p>${warning(row)}`:''}
@@ -183,6 +190,8 @@ const Workspace = (() => {
           <button class="btn btn-primary" id="ws-save">${label('save')}</button>
         </div></div></form>`;
     const form = $('ws-form');
+    let pending = false;
+    dialog.oncancel = e => { if (pending) e.preventDefault(); };
     const touch = k => { dirty.add(k); resets.delete(k); };
     function adjustTime() {
       if (kind !== 'event') return;
@@ -209,7 +218,7 @@ const Workspace = (() => {
     };
     form.onclick = e => {
       const b = e.target.closest('button');
-      if (!b) return;
+      if (!b || pending) return;
       if (b.id==='ws-cancel') dialog.close();
       if (b.id==='ws-add') {
         $('ws-subtasks').insertAdjacentHTML('beforeend',taskLine({}));
@@ -231,7 +240,6 @@ const Workspace = (() => {
       if (b.id==='ws-delete' && confirm(label('confirm'))) submit('delete');
       if (b.id==='ws-restore' && confirm(label('revert'))) submit('reset');
     };
-    let pending = false;
     async function submit(op) {
       if (pending) return;
       pending = true;
@@ -247,7 +255,7 @@ const Workspace = (() => {
             else values[k] = value(k,kind,tz);
           }
           if (kind==='event') values.timezone = tz;
-          if (kind==='assignment' && (values.startAt ?? null) != null) {
+          if (kind==='assignment' && values.startAt != null && (!imported || dirty.has('startAt') || dirty.has('dueAt'))) {
             const due = Object.hasOwn(values,'dueAt') ? values.dueAt : row.original?.dueAt;
             if (due!=null && (typeof values.startAt==='string' ? values.startAt > Academic.day(due) :
                 values.startAt > Academic.cutoff(due))) throw Error('range');

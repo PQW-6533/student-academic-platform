@@ -77,7 +77,7 @@ window.I18N = {
     'pk.title': 'Pick a file from OneDrive', 'pk.search': 'Search OneDrive…', 'pk.root': 'OneDrive', 'pk.empty': 'Nothing here.', 'pk.loading': 'Loading…', 'pk.for': 'For: {title}',
     'ac.title': 'Account', 'ac.sub': 'This device stays signed in for a year (renewed each visit), unless you sign out.',
     'ac.signOut': 'Sign out', 'ac.openSgy': 'Open Schoology ↗', 'ac.disconnect': 'Disconnect / delete account',
-    'ac.note': 'Disconnect deletes your account and your saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
+    'ac.note': 'Disconnect deletes your account, personal workspace and saved Schoology key from this site. Signed in with Schoology? Remove access in Schoology instead.',
     'ac.sgyUser': 'Signed in with Schoology',
 
     'au.title': 'Sign in', 'au.sub': 'See all your Schoology work and grades in one place.',
@@ -95,7 +95,7 @@ window.I18N = {
     'st.checking': 'Checking with Schoology…', 'st.short': 'Use at least 8 characters for the password.', 'st.mismatch': 'The two passwords don\'t match.', 'st.needKey': 'Paste your Consumer Key and Secret first (step 2).',
     'pw.0': 'Empty', 'pw.1': 'Weak', 'pw.2': 'OK', 'pw.3': 'Good', 'pw.4': 'Strong',
 
-    'd.title': 'Disconnect Schoology', 'd.sub': 'Deletes your account and saved API key from this site.', 'd.pw': 'Enter your password to confirm', 'd.confirm': 'Disconnect and delete',
+    'd.title': 'Disconnect Schoology', 'd.sub': 'Deletes your account, personal workspace and saved API key from this site.', 'd.pw': 'Enter your password to confirm', 'd.confirm': 'Disconnect and delete',
 
     'err.server': 'Can\'t reach the server. Is it running?', 'err.retry': '{msg} Tap refresh to try again.',
 
@@ -117,7 +117,7 @@ window.I18N = {
       <div class="safety-tile"><strong style="color:var(--amber);">🔑 Your key is like a password</strong>Anyone with your Consumer Key and Secret can read your classes and grades and act as you in Schoology. Never screenshot or send them to anyone.</div>
       <div class="safety-tile"><strong style="color:var(--sage);">🛡️ Locked with your password</strong>Your key is saved in its own encrypted file, locked with your username + password. The site keeps only a scrambled hash of your password. 5 wrong tries lock the account for 5 minutes.</div>
       <div class="safety-tile"><strong style="color:var(--coral);">⚠️ Not an official site</strong>This is a student-made project, not a Troy School District or Schoology site. Only type your school password on schoology.com or microsoftonline.com pages, never here.</div>
-      <div class="safety-tile"><strong style="color:var(--accent);">🚪 Shared devices</strong>Sign out when you're done on a shared computer. Use Disconnect any time to delete your account and key from this site.</div>`,
+      <div class="safety-tile"><strong style="color:var(--accent);">🚪 Shared devices</strong>Sign out when you're done on a shared computer. Use Disconnect any time to delete your account, personal workspace and key from this site.</div>`,
   },
 
   zh: {
@@ -196,7 +196,7 @@ window.I18N = {
     'pk.title': '从 OneDrive 选择文件', 'pk.search': '搜索 OneDrive…', 'pk.root': 'OneDrive', 'pk.empty': '这里没有内容。', 'pk.loading': '加载中…', 'pk.for': '用于：{title}',
     'ac.title': '账户', 'ac.sub': '本设备会保持登录一年（每次访问自动续期），除非你退出登录。',
     'ac.signOut': '退出登录', 'ac.openSgy': '打开 Schoology ↗', 'ac.disconnect': '断开连接 / 删除账户',
-    'ac.note': '断开连接会从本站删除你的账户和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',
+    'ac.note': '断开连接会从本站删除你的账户、个人工作区和保存的 Schoology 密钥。如果是用 Schoology 登录的，请在 Schoology 里取消授权。',
     'ac.sgyUser': '通过 Schoology 登录',
 
     'au.title': '登录', 'au.sub': '在一个地方查看你所有的 Schoology 作业和成绩。',
@@ -214,7 +214,7 @@ window.I18N = {
     'st.checking': '正在向 Schoology 验证…', 'st.short': '密码至少需要 8 位。', 'st.mismatch': '两次输入的密码不一致。', 'st.needKey': '请先在第 2 步粘贴 Consumer Key 和 Secret。',
     'pw.0': '未输入', 'pw.1': '较弱', 'pw.2': '一般', 'pw.3': '良好', 'pw.4': '很强',
 
-    'd.title': '断开 Schoology 连接', 'd.sub': '将删除本站保存的账号与 API 密钥', 'd.pw': '请输入密码确认删除', 'd.confirm': '确认断开并删除',
+    'd.title': '断开 Schoology 连接', 'd.sub': '将删除本站保存的账号、个人工作区与 API 密钥', 'd.pw': '请输入密码确认删除', 'd.confirm': '确认断开并删除',
 
     'err.server': '无法连接服务器，它在运行吗？', 'err.retry': '{msg} 点击刷新重试。',
 
@@ -236,6 +236,6 @@ window.I18N = {
       <div class="safety-tile"><strong style="color:var(--amber);">🔑 密钥等同于密码</strong>拿到你 Consumer Key 和 Secret 的人可以查看你的课程和成绩，并以你的身份操作 Schoology。切勿截图或发给他人。</div>
       <div class="safety-tile"><strong style="color:var(--sage);">🛡️ 用你的密码加密</strong>密钥保存在单独的加密文件中，用你的用户名 + 密码锁定。本站只保存密码的哈希值。连续错 5 次锁定 5 分钟。</div>
       <div class="safety-tile"><strong style="color:var(--coral);">⚠️ 非官方站点</strong>这是学生自制项目，不是 Troy 学区或 Schoology 官方网站。学校密码只能在 schoology.com 或 microsoftonline.com 页面输入，不要在这里输入。</div>
-      <div class="safety-tile"><strong style="color:var(--accent);">🚪 公共设备提醒</strong>在公共电脑上用完请退出登录。可随时“断开连接”，从本站删除账户和密钥。</div>`,
+      <div class="safety-tile"><strong style="color:var(--accent);">🚪 公共设备提醒</strong>在公共电脑上用完请退出登录。可随时“断开连接”，从本站删除账户、个人工作区和密钥。</div>`,
   },
 };

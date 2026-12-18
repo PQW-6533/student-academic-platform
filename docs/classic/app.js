@@ -11,7 +11,7 @@ function item(a) {
     li.append(g);
   }
   li.append(title);
-  const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + fmtDue(a.dueDate)].filter(Boolean).join(' · ') });
+  const meta = Object.assign(document.createElement('div'), { className: 'meta', textContent: [a.course, a.dueDate && 'due ' + (a.dueDay || fmtDue(a.dueDate))].filter(Boolean).join(' · ') });
   li.append(meta);
   if (a.canSubmit) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'small secondary', textContent: a.submission === 'confirmed' ? 'Turned in ✓ (again?)' : 'Turn in' });
@@ -32,7 +32,7 @@ function openTurnIn(a) {
   }
   turnInFor = a;
   $('ti-title').textContent = a.title;
-  $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + fmtDue(a.dueDate) : '');
+  $('ti-course').textContent = a.course + (a.dueDate ? ' · due ' + (a.dueDay || fmtDue(a.dueDate)) : '');
   $('ti-files').value = '';
   $('ti-text').value = '';
   $('ti-msg').textContent = '';

@@ -7,7 +7,7 @@ const Academic = (() => {
       timeZone:zone, year:'numeric', month:'2-digit', day:'2-digit',
       hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
     }));
-    return formats.get(zone).format(ms).replace(' ', 'T');
+    return formats.get(zone).format(ms).replace(' ', 'T').padStart(19,'0');
   }
   const day = (v, zone) => typeof v === 'string' ? v : wall(v,zone).slice(0,10);
   const advance = (date, n) => new Date(Date.parse(date) + n * 86400000).toISOString().slice(0,10);
@@ -29,7 +29,7 @@ const Academic = (() => {
     return matches[0];
   }
   // Only for ordering and overdue comparisons. Never display a fabricated deadline time.
-  const cutoff = v => typeof v === 'string' ? fromWall(advance(v,1) + 'T00:00') - 1 : v;
+  const cutoff = v => typeof v === 'string' ? fromWall(v + 'T23:59:59') + 999 : v;
   const present = v => typeof v === 'string' && v.trim() !== '';
   function reference(provider, account, kind, externalId, parent = '') {
     if (![provider,account,kind,externalId].every(present) || typeof parent !== 'string') throw Error('identity');
@@ -37,27 +37,37 @@ const Academic = (() => {
   }
   const personal = Object.freeze({ edit:true, writeExternal:false });
   const readOnly = Object.freeze({ edit:false, writeExternal:false });
+  // This is the only translation from the existing section-based summary.
+  // Other providers can call project() with their own scoped reference and values.
   function merge(raw, snapshot) {
+    const ref = (kind,id,parent = '') => reference(raw.provider,String(raw.user.uid),kind,String(id),String(parent));
+    const sync = {at:raw.fetchedAt,complete:raw.sync?.complete === true};
+    const records = [
+      ...raw.courses.map(c => ({kind:'course',ref:ref('course',c.id),sync,original:{...c}})),
+      ...raw.assignments.map(a => ({
+        kind:'assignment',ref:ref('assignment',a.id,a.sectionId),sync,
+        original:{...a,courseKey:ref('course',a.sectionId).key,dueAt:a.dueDay ?? a.dueAt},
+      })),
+    ];
+    return project(records,snapshot);
+  }
+
+  function project(records, snapshot) {
     const items = snapshot?.items || [];
     const personalByKey = new Map(items.map(i => [i.id,i]));
-    const {provider,user} = raw;
-    const ref = (kind,id,parent = '') => reference(provider,String(user.uid),kind,String(id),String(parent));
-    function imported(kind,source,parent) {
-      const identity = ref(kind,source.id,parent);
-      const record = personalByKey.get(identity.key);
+    function imported({kind,ref,sync,original}) {
+      const record = personalByKey.get(ref.key);
       const overrides = record?.fields || {};
-      const original = kind === 'course' ? {...source} :
-        {...source,courseKey:ref('course',source.sectionId).key};
-      return {...original, ...overrides, ...identity, original, overrides, kind, manual:false,
-        modified:record?.modified ?? null, sync:{at:raw.fetchedAt,complete:raw.sync?.complete === true},
-        capabilities:{...readOnly,customize:true}};
+      return {...original, ...overrides, ...ref, original, overrides, kind, manual:false,
+        modified:record?.modified ?? null, sync, capabilities:{...readOnly,customize:true}};
     }
     const manual = kind => items.filter(i => i.kind === kind && i.id.startsWith('local:')).map(i => ({
       ...i.fields, kind, key:i.id, id:i.id, provider:'personal', manual:true, modified:i.modified,
       account:null, externalId:null, original:null, overrides:{}, sync:{local:true}, capabilities:personal,
     }));
-    const courses = [...raw.courses.map(c => imported('course',c)), ...manual('course')];
-    const assignments = [...raw.assignments.map(a => imported('assignment',a,a.sectionId)), ...manual('assignment')];
+    const rows = kind => [...records.filter(r=>r.kind===kind).map(imported),...manual(kind)];
+    const courses = rows('course');
+    const assignments = rows('assignment');
     for (const a of assignments) {
       a.conflict = Object.hasOwn(a.overrides,'dueAt') && a.dueAt !== a.original.dueAt;
     }
@@ -68,7 +78,7 @@ const Academic = (() => {
     const {startAt,endAt,timezone,allDay} = event;
     const deadline = event.kind === 'deadline';
     const isTime = allDay ? validDay : instant;
-    if (!present(event.title) || !present(event.id) || !present(timezone) || typeof allDay !== 'boolean' ||
+    if (!present(event.provider) || !present(event.title) || !present(event.id) || !present(timezone) || typeof allDay !== 'boolean' ||
         !isTime(startAt) || (deadline ? endAt != null : !isTime(endAt) || endAt <= startAt)) throw Error('range');
     wall(0,timezone);
     return {description:'', courseKey:null, assignmentKey:null, color:null, completed:null,
@@ -84,7 +94,10 @@ const Academic = (() => {
       const {provider,account,externalId,occurrence = ''} = change;
       const {key:id} = reference(provider,account,'event',externalId,occurrence);
       if (change.deleted) byId.delete(id);
-      else byId.set(id,normalize({...change,kind:'event',id,capabilities:readOnly}));
+      else {
+        if (!change.original || !change.sync) throw Error('metadata');
+        byId.set(id,normalize({...change,kind:'event',id,capabilities:readOnly}));
+      }
     }
     return [...byId.values()];
   }
@@ -100,7 +113,7 @@ const Academic = (() => {
         events.push(normalize({
           id:JSON.stringify(['deadline',a.key,official]), kind:'deadline', type:a.type,
           provider:a.provider, account:a.account, externalId:a.externalId, sync:a.sync,
-          modified:a.modified, title:a.title, description:a.description || '',
+          modified:a.modified, title:present(a.title) ? a.title : '—', description:a.description || '',
           startAt:value, endAt:null, timezone:schoolZone, allDay:typeof value === 'string',
           courseKey:a.courseKey, assignmentKey:a.key, color:courses.get(a.courseKey)?.color,
           completed:a.done ?? a.completed ?? null, official, conflict:a.conflict, capabilities:a.capabilities,
@@ -117,5 +130,5 @@ const Academic = (() => {
     const last = event.endAt == null ? first : event.allDay ? advance(event.endAt,-1) : day(event.endAt-1,zone);
     return {first,last};
   }
-  return {schoolZone,wall,day,advance,validDay,fromWall,cutoff,reference,merge,normalize,applyChanges,calendar,span};
+  return {schoolZone,wall,day,advance,validDay,fromWall,cutoff,reference,merge,project,normalize,applyChanges,calendar,span};
 })();

@@ -211,3 +211,23 @@ test('diagnostic rendering only uses known translations, even for legacy errors'
   run("lang='zh'; applyLang()");
   assert.match(warning(),/请求超时/);
 });
+
+test('customization keeps official submission and document routing even when course and title change',()=>{
+  const {run,element}=fixture();
+  run(`tasks[1].canSubmit=true;
+    const key=getA("1:1").key;
+    data=shape(sample,{version:2,items:[
+      {kind:'assignment',id:key,fields:{title:'Personal',courseKey:'local:abc',completed:true}},
+      {kind:'course',id:'local:abc',fields:{title:'Robotics',color:'#112233',estimate:99}},
+    ]});
+    renderAll();openAssignment('1:1')`);
+  assert.equal(run('getA("1:1").course.name'),'Robotics');
+  assert.equal(run('getA("1:1").done'),true);
+  assert.equal(run('getA("1:1").confirmed'),false);
+  assert.equal(run('getA("1:1").original.title'),'Task1');
+  assert.equal(run('getA("1:1").sectionId'),1);
+  assert.equal(run('getA("1:1").sourceId'),1);
+  assert.equal(run('currentGraded().length'),1);
+  assert.match(element('modal-detail-body').innerHTML,/ti-send/);
+  assert.match(element('modal-detail-body').innerHTML,/docs-box/);
+});

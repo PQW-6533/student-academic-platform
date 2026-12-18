@@ -24,6 +24,7 @@ const server = http.createServer(handle).listen(0,'127.0.0.1',()=>{
 
 def run(browser, width, origin, token, second):
     errors = []
+    unavailable = False
     summary = dict(user=dict(uid=1, name='Sample'), provider='schoology', sync=dict(complete=False, completeness=dict(grades=True, assignments=False, deadlines=False, submissions=False)),
                    courses=[dict(id=1, title='Physics', current=True, grade=88)],
                    assignments=[dict(id=2, sectionId=1, title='Lab', type='assignment',
@@ -33,6 +34,8 @@ def run(browser, width, origin, token, second):
             errors.append('external request')
             return r.abort()
         if '/api/me/summary' in r.request.url:
+            if unavailable:
+                return r.fulfill(status=503, json=dict(error='Fixture outage'))
             return r.fulfill(json=summary)
         return r.continue_()
 
@@ -116,6 +119,20 @@ def run(browser, width, origin, token, second):
     other.click('[data-view=courses]')
     other.wait_for_selector('.course-card:has-text("Design")')
     other.close()
+    page.click('[data-view=courses]')
+    page.click('.course-card:has-text("Design")')
+    page.click('#ws-edit')
+    page.click('#ws-delete')
+    page.wait_for_selector('#ws-error:not(:empty)')
+    assert 'Reassign' in page.inner_text('#ws-error')
+    page.fill('#ws-title','Visual Design')
+    save()
+    page.click('.course-card:has-text("Physics")')
+    page.click('#ws-edit')
+    page.fill('#ws-title','Mechanics')
+    save()
+    page.click('[data-view=assignments]')
+    assert 'Mechanics' in page.inner_text('#course-filters')
     page.click('[data-view=calendar]')
     assert page.is_visible('#calendar-incomplete')
     page.fill('#cal-date', '2026-12-19')
@@ -134,7 +151,7 @@ def run(browser, width, origin, token, second):
     page.click('#new-event')
     page.fill('#ws-title','Review')
     page.select_option('#ws-type','study')
-    page.select_option('#ws-courseKey',label='Design')
+    page.select_option('#ws-courseKey',label='Visual Design')
     page.check('#ws-allDay')
     assert page.input_value('#ws-endAt')=='2026-12-21'
     save()
@@ -143,7 +160,7 @@ def run(browser, width, origin, token, second):
     save()
     page.click('[data-period=week]')
     assert page.locator('.cal-agenda').count()==7
-    page.select_option('#cal-course',label='Design')
+    page.select_option('#cal-course',label='Visual Design')
     assert 'Review day' in page.inner_text('#calendar-body')
     page.select_option('#cal-provider','schoology')
     assert 'Review day' not in page.inner_text('#calendar-body')
@@ -168,6 +185,12 @@ def run(browser, width, origin, token, second):
     page.click('#btn-lang')
     assert '日历' in page.inner_text('#view-calendar')
     assert page.evaluate("document.querySelector('#calendar-body').getBoundingClientRect().right <= innerWidth")
+    unavailable = True
+    page.reload()
+    page.wait_for_selector('#dash-error')
+    page.click('[data-view=assignments]')
+    page.click('[data-filter=all]')
+    assert 'Portfolio' in page.inner_text('#full-assignment-list')
     assert not errors, errors
     page.close()
     print('PASS workspace',width)

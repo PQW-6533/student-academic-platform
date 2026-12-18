@@ -21,7 +21,10 @@ function applyLang() {
   $('btn-lang').textContent = lang === 'zh' ? 'EN' : '中';
   updatePasswordStrength($('reg-password').value);
   renderSwatches();
-  if (data) renderAll();
+  if (data) {
+    data = shape(data.raw,data.snapshot);
+    renderAll();
+  }
   requestAnimationFrame(moveNavIndicator);
 }
 
@@ -64,7 +67,10 @@ function shape(raw, snapshot = null) {
   const byKey = new Map(allCourses.map(c => [c.key,c]));
   const allAssignments = model.assignments.map(a => {
     const id = a.manual ? a.key : a.sectionId + ':' + a.id;
-    const course = byKey.get(a.courseKey) || { name:a.courseKey && a.course || t('w.none'), color:COLORS[0], id:'' };
+    const course = byKey.get(a.courseKey) || {
+      name:!a.courseKey ? t('w.none') : (a.courseKey === a.original?.courseKey && a.course) || t('w.missing'),
+      color:COLORS[0], id:'',
+    };
     const due = Academic.cutoff(a.dueAt);
     return setProgress({ ...a, sourceId:a.id, id, course, due, day:due == null ? null : schoolDay(due), url:safeUrl(a.url) });
   });
@@ -155,7 +161,8 @@ function ring(pct, color, label) {
     <span class="ring-center num" style="color:${color};">${esc(label)}</span></div>`;
 }
 function relTime(a) {
-  if (!a.due) return { text: t(a.invalidDue ? 'invalidDue' : 'r.noDue'), cls: '' };
+  if (a.due == null) return { text: t(a.invalidDue ? 'invalidDue' : 'r.noDue'), cls: '' };
+  if (typeof a.dueAt === 'string' && a.due >= now()) return {text:a.dueAt,cls:''};
   const diff = a.due - Date.now();
   const h = Math.floor(Math.abs(diff) / HOUR);
   if (diff >= 0) {
@@ -170,7 +177,7 @@ function relTime(a) {
   if (!a.done) return { text: t('r.pastDue'), cls: 'badge-coral' };
   return { text: t('r.ago', { n: Math.max(1, Math.floor(h / 24)) }), cls: 'badge-sage' };
 }
-const typeName = (ty) => I18N[lang]['m.type.' + ty] ?? I18N.en['m.type.' + ty] ?? String(ty || '');
+const typeName = (ty) => I18N[lang]['m.type.' + ty] ?? I18N.en['m.type.' + ty] ?? (['exam','project','task'].includes(ty) ? t('w.'+ty) : String(ty || ''));
 const scoreText = (a) => (a.maxPoints ? `${a.grade}/${a.maxPoints}` : String(a.grade));
 function statusBadge(a) {
   const score = a.grade == null ? '' : '<span class="badge-soft num">' + esc(scoreText(a)) + '</span>';
@@ -187,7 +194,7 @@ function taskCard(a) {
   const pct = n !== null && a.maxPoints ? Math.round((n / a.maxPoints) * 100) : null;
   return `<article class="task-card ${a.done ? 'is-done' : ''}" style="--course-color:${a.course.color};" data-task-id="${esc(a.id)}">
     <div class="task-top">
-      <button type="button" class="check-circle ${a.done ? 'checked' : ''}" ${a.fixed ? 'disabled' : ''} data-toggle-done="${esc(a.id)}" aria-label="${esc(a.done ? t('m.markUndone') : t('m.markDone'))}">
+      <button type="button" class="check-circle ${a.done ? 'checked' : ''}" ${a.fixed || !data.snapshot ? 'disabled' : ''} data-toggle-done="${esc(a.id)}" aria-label="${esc(a.done ? t('m.markUndone') : t('m.markDone'))}">
         ${a.done ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
       </button>
       <button class="task-title" type="button">${esc(a.title)}</button>
@@ -196,7 +203,7 @@ function taskCard(a) {
     <div class="task-meta">
       <span><span class="course-dot"></span> ${esc(a.course.name)}</span>
       <span>·</span><span>${esc(typeName(a.type))}</span>
-      ${a.due ? `<span>·</span><span class="num">${esc(Workspace.date(a.dueAt))}</span>` : ''}
+      ${a.due != null ? `<span>·</span><span class="num">${esc(Workspace.date(a.dueAt))}</span>` : ''}
       ${a.manual ? esc(t('w.personal')) : ''}
       ${a.conflict ? Workspace.warning(a) : ''}
       ${linksOf(a).length ? `<span>·</span><span class="doc-count">📄 ${linksOf(a).length}</span>` : ''}
@@ -218,8 +225,8 @@ function toggleDone(id) {
 }
 
 const now = () => Date.now();
-const upcomingList = () => data.assignments.filter((a) => a.due && a.due >= now()).sort((x, y) => x.due - y.due);
-const recentList = () => data.assignments.filter((a) => a.due && a.due < now() && now() - a.due < 14 * DAY).sort((x, y) => y.due - x.due);
+const upcomingList = () => data.assignments.filter((a) => a.due != null && a.due >= now()).sort((x, y) => x.due - y.due);
+const recentList = () => data.assignments.filter((a) => a.due != null && a.due < now() && now() - a.due < 14 * DAY).sort((x, y) => y.due - x.due);
 const currentGraded = () => data.courses.filter((c) => c.current && c.pct !== null);
 
 function renderOverview() {
@@ -278,7 +285,7 @@ function renderOverview() {
   const days = [...Array(7)].map((_, i) => {
     const s = start + i * DAY;
     const label = i === 0 ? t('day.today') : i === 1 ? t('day.tomorrow') : new Date(s).toLocaleDateString(locale(), { timeZone: 'UTC', weekday: 'short' });
-    return { day: s, label, n: data.assignments.filter((a) => a.due && a.day === s && !a.done).length };
+    return { day: s, label, n: data.assignments.filter((a) => a.due != null && a.day === s && !a.done).length };
   });
   const maxC = Math.max(2, ...days.map((d) => d.n));
   $('weekly-chart').innerHTML = days.map((d, i) => `
@@ -334,9 +341,9 @@ function renderAssignments() {
     if (state.courseFilter !== 'all' && a.course.id !== state.courseFilter) return false;
     if (f === 'todo' && a.done) return false;
     if (f === 'day' && (a.done || a.day !== state.day)) return false;
-    if (f === 'upcoming' && !(a.due && a.due >= now())) return false;
-    if (f === 'soon' && !(a.due && a.due >= now() && a.due - now() <= 48 * HOUR)) return false;
-    if (f === 'recent' && !(a.due && a.due < now() && now() - a.due < 14 * DAY)) return false;
+    if (f === 'upcoming' && !(a.due != null && a.due >= now())) return false;
+    if (f === 'soon' && !(a.due != null && a.due >= now() && a.due - now() <= 48 * HOUR)) return false;
+    if (f === 'recent' && !(a.due != null && a.due < now() && now() - a.due < 14 * DAY)) return false;
     if (f === 'missing' && !a.missing) return false;
     if (f === 'done' && !a.done) return false;
     if (q && !`${a.title} ${a.course.name} ${a.type}`.toLowerCase().includes(q)) return false;
@@ -403,7 +410,7 @@ function renderAll() {
   $('user-display').textContent = data.user.name || '';
   $('user-avatar').textContent = data.user.initials;
   if (data.fetchedAt) $('sync-status').textContent = t('ov.updated', { time: new Date(data.fetchedAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) });
-  $('partial-sync').classList.toggle('hidden', data.complete);
+  $('partial-sync').classList.toggle('hidden', data.complete || state.view === 'calendar');
   $('partial-sync').textContent = data.complete ? '' : syncMessage(data.errors);
   renderOverview();
   renderAssignments();
@@ -425,7 +432,7 @@ function openAssignment(id) {
   const pct = n !== null && a.maxPoints ? Math.round((n / a.maxPoints) * 100) : null;
 
   const graded = a.grade != null;
-  const canMark = !a.fixed;
+  const canMark = !a.fixed && !!data.snapshot;
   $('modal-detail-body').innerHTML = `
     <div class="modal-head">
       <div>
@@ -439,7 +446,7 @@ function openAssignment(id) {
       <div>
         <div style="font-weight:700;font-size:0.95rem;">${graded ? esc(a.maxPoints ? t('m.score', { g: a.grade, max: a.maxPoints }) : t('m.scoreNoMax', { g: a.grade })) : a.maxPoints ? t('m.max', { max: a.maxPoints }) : t('m.notGraded')}</div>
         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.2rem;">
-          ${a.due ? esc(t('m.due', { when: Workspace.date(a.dueAt) })) + ' · ' : ''}${statusBadge(a)}
+          ${a.due != null ? esc(t('m.due', { when: Workspace.date(a.dueAt) })) + ' · ' : ''}${statusBadge(a)}
         </div>
       </div>
     </div>
@@ -550,7 +557,7 @@ function openCourse(id) {
         ${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--surface)" stroke="${c.color}" stroke-width="2.5"/>`).join('')}
       </svg></div>`;
   }
-  const upcoming = data.assignments.filter((a) => a.course.id === c.id && a.due && a.due >= now()).sort((x, y) => x.due - y.due);
+  const upcoming = data.assignments.filter((a) => a.course.id === c.id && a.due != null && a.due >= now()).sort((x, y) => x.due - y.due);
   const gb = periods.length ? periods.map((p) => `
     <div class="gb-period">
       <div class="gb-period-head"><span>${esc(p.title)}</span><span class="num" style="color:${c.color};">${esc(pctText(p.grade))}</span></div>
@@ -825,6 +832,7 @@ async function load(refresh = false, quiet = false) {
     const raw = summary.value || { ...(data?.raw || {provider:'schoology', user:{}, courses:[], assignments:[]}),
       sync:{complete:false} };
     const latest = personal.value;
+    // A slower GET must never replace a newer successful POST.
     const snapshot = data?.snapshot?.version > latest?.version ? data.snapshot : latest;
     data = shape(raw, snapshot);
     if (!extrasLoaded) { extrasLoaded = true; loadLinks(); loadMs(); }
@@ -833,7 +841,6 @@ async function load(refresh = false, quiet = false) {
     renderAll();
   } catch (e) {
     if (leaving) return;
-    // A failed refresh does not change the coverage of the last successful snapshot.
     $('dash-error').textContent = t('err.retry', { msg: e.message });
     $('dash-error').classList.remove('hidden');
     if (data) renderAll(); else $('sync-status').textContent = '';

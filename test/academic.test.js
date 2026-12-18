@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { mockCalendars } from './calendar-fixtures.js';
+import { mockCalendars } from '../examples/calendar-fixtures.js';
 const A = vm.runInNewContext(readFileSync(new URL('../docs/academic.js',import.meta.url),'utf8')+';Academic');
 
 function sample() {
@@ -64,6 +64,35 @@ test('invalid and missing dates do not turn into made-up events',()=>{
   const raw = sample();
   raw.assignments[0].dueAt=null;
   assert.equal(A.calendar(A.merge(raw)).length,0);
-  const event = {title:'X',id:'id',allDay:true,startAt:'2026-01-02',timezone:'UTC'};
+  const event = {provider:'personal',title:'X',id:'id',allDay:true,startAt:'2026-01-02',timezone:'UTC'};
   for (const endAt of ['2026-01-01','2026-02-30',null,42]) assert.throws(()=>A.normalize({...event,endAt}),/range/);
+});
+
+test('a course overlay on an opaque provider key propagates to dated work without altering the official grade',()=>{
+  const course = A.reference('campus','a/b','course','c:7');
+  const assignment = A.reference('campus','a/b','assignment','unit/1','c:7');
+  const sync = {revision:'v1'};
+  const rows = [
+    {kind:'course',ref:course,original:{title:'Art',grade:0},sync},
+    {kind:'assignment',ref:assignment,original:{courseKey:course.key,dueAt:'2026-12-01'},sync},
+  ];
+  const fields = {title:'Studio',color:'#ff1200',estimate:90,target:92,archived:true};
+  const model = A.project(rows,{items:[{kind:'course',id:course.key,fields}]});
+  assert.equal(model.courses[0].grade,0);
+  assert.equal(model.courses[0].title,'Studio');
+  assert.equal(model.courses[0].original.title,'Art');
+  const [event] = A.calendar(model);
+  assert.equal(event.title,'—');
+  assert.equal(event.color,fields.color);
+  assert.equal(event.allDay,true);
+  assert.equal(event.startAt,'2026-12-01');
+  assert.equal(event.sync.revision,'v1');
+});
+test('Schoology date-only deadline does not shift when viewed in another zone',()=>{
+  const raw = sample();
+  raw.assignments[0].dueDay='2026-03-08';
+  const [event] = A.calendar(A.merge(raw));
+  assert.equal(event.startAt,'2026-03-08');
+  assert.equal(A.span(event,'Asia/Shanghai').last,'2026-03-08');
+  assert.equal(A.cutoff(event.startAt),Date.parse('2026-03-09T03:59:59.999Z'));
 });
