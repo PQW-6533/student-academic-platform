@@ -23,7 +23,8 @@ import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/st
 import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
-import { courseFolder, myResources, assignmentFiles } from './lib/materials.js';
+import { courseFolder, myResources, assignmentFiles, clearMaterials } from './lib/materials.js';
+import { scrubBackups, flushDeleted } from './lib/db.js';
 import { InputError, clientIp, checkRequestLine, checkJsonType, checkJsonShape, fields, rules, uploadName, uploadType, uploadBytes, securityHeaders } from './lib/guard.js';
 import { listLinks, addLink, removeLink, removeAllLinks, linkKey, nameForUrl } from './lib/links.js';
 
@@ -34,6 +35,7 @@ const CACHE_MS = 60_000;
 const cache = new Map();
 const requests = new Map();
 const budgets = new Map();
+const identified = new Map(); // session hash -> until: Schoology confirmed whose key this is
 const submitting = new Set();
 const uploading = new Set();
 const verified = new Map(); // username -> bounded, short-lived receipt evidence
@@ -68,6 +70,7 @@ setInterval(() => {
     if (!items.size) verified.delete(user);
   }
   for (const [key, entry] of budgets) if (entry.until <= Date.now()) budgets.delete(key);
+  for (const [key, until] of identified) if (until <= Date.now()) identified.delete(key);
   for (const [key, entry] of cache) if (Date.now() - entry.at > CACHE_MS) cache.delete(key);
 }, 60000).unref();
 
@@ -264,6 +267,7 @@ async function api(req, res, url) {
     endAllSessions(username);
     saveAccountKeys(username, password, creds, () =>
       putUser(username, { uid, name: me.name_display, pw, savedAt: new Date().toISOString() }));
+    scrubBackups(username); // the old backup would keep the replaced key and password
     verified.delete(username);
     clearFails(username);
     invalidate(username);
@@ -293,6 +297,7 @@ async function api(req, res, url) {
       creds = { key: record.key, secret: record.secret };
       const { key, secret, ...rest } = record;
       saveAccountKeys(username, password, creds, () => putUser(username, rest));
+      scrubBackups(username); // its backup holds the same key in plain text
     } else {
       creds = unlockKeys(username, password);
     }
@@ -442,35 +447,48 @@ async function api(req, res, url) {
     }
   }
 
+  // Read-only Schoology data. Like homework, it is returned only if the key still belongs to this
+  // student and the session is still open. The identity check runs alongside the request (it takes
+  // ~2 s) and counts for 5 minutes in this session.
+  const readSchoology = async (load) => {
+    const client = clientFor(session.creds, record.uid);
+    client.deadline = Date.now() + 50_000;
+    const id = sessionId(req);
+    const who = identified.get(id) > Date.now() ? null : client.me();
+    who?.catch(() => {}); // awaited below
+    let data;
+    try { data = await load(client); }
+    catch (e) { await who; throw e; } // a changed identity is the real reason; report it instead
+    if (who) { await who; identified.set(id, Date.now() + 5 * 60_000); }
+    return active() ? send(res, 200, data) : signedOut();
+  };
+
   // Course materials: one folder at a time (folder 0 = the course's top level).
   if (route === 'GET /api/me/course/materials') {
     const section = url.searchParams.get('section') || '';
     const folder = url.searchParams.get('folder') || '0';
     if (!validId(section) || !(folder === '0' || validId(folder))) return send(res, 400, { error: 'Bad course or folder' });
     if (limited(username + ':materials', 60)) return send(res, 429, { error: 'Try again later' });
-    return send(res, 200, await courseFolder(clientFor(session.creds, record.uid), username, SCHOOLOGY_DOMAIN, section, folder));
+    return readSchoology((client) => courseFolder(client, owner, SCHOOLOGY_DOMAIN, section, folder));
   }
   // An assignment's attachments and the student's own turned-in files.
   if (route === 'GET /api/me/assignment/files') {
     const section = url.searchParams.get('sectionId') || '', assignment = url.searchParams.get('assignmentId') || '';
     if (!validId(section) || !validId(assignment)) return send(res, 400, { error: 'Bad assignment' });
     if (limited(username + ':materials', 60)) return send(res, 429, { error: 'Try again later' });
-    return send(res, 200, await assignmentFiles(clientFor(session.creds, record.uid), String(record.uid), section, assignment));
+    return readSchoology((client) => assignmentFiles(client, String(record.uid), section, assignment));
   }
   // A file's Schoology download path -> a temporary link the browser can open.
   if (route === 'POST /api/me/file') {
     const { path: filePath } = fields(await readJson(req), { path: [rules.text(300, { min: 20 }), true] });
     if (limited(username + ':file', 60)) return send(res, 429, { error: 'Try again later' });
-    const link = await clientFor(session.creds, record.uid).fileLink(filePath);
     if (!active()) return signedOut();
-    return send(res, 200, { url: link });
+    return readSchoology(async (client) => ({ url: await client.fileLink(filePath) }));
   }
   // The student's own Schoology Resources.
   if (route === 'GET /api/me/resources') {
     if (limited(username + ':resources', 20)) return send(res, 429, { error: 'Try again later' });
-    const client = clientFor(session.creds, record.uid);
-    const uid = record.uid ?? (await client.me()).uid;
-    return send(res, 200, { collections: await myResources(client, uid) });
+    return readSchoology((client) => myResources(client, record.uid));
   }
 
   // --- Microsoft / OneDrive and documents linked to assignments ---
@@ -608,7 +626,10 @@ async function api(req, res, url) {
 
     // Synchronous cleanup after the last session check. Other devices and
     // pending provider callbacks must not repopulate deleted local state.
+    // Backups go first: if one can't be cleaned, nothing is deleted and the student can retry.
+    scrubBackups(username);
     workspace().erase(owner);
+    clearMaterials(owner);
     removeAllLinks(username);
     endAllSessions(username);
     for (const pending of [msPending, msHandoffs]) {
@@ -621,6 +642,7 @@ async function api(req, res, url) {
       deleteUser(username);
       clearFails(username);
     }
+    flushDeleted();
     return send(res, 200, { deleted: username });
   }
 

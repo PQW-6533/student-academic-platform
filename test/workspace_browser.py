@@ -124,16 +124,32 @@ def run(browser, width, origin, token, second, oauth):
     other.close()
     page.click('[data-view=courses]')
     page.click('.course-card:has-text("Design")')
-    page.click('#ws-edit')
+    assert not page.is_visible('[data-ctab=files]'), 'personal courses have no Schoology files'
+    page.click('#ws-edit-course')
     page.click('#ws-delete')
     page.wait_for_selector('#ws-error:not(:empty)')
     assert 'Reassign' in page.inner_text('#ws-error')
     page.fill('#ws-title','Visual Design')
     save()
+    assert 'Visual Design' in page.inner_text('#course-head'), 'the open course page shows the edit'
+    page.click('#course-back')
     page.click('.course-card:has-text("Physics")')
+    for tab in ['files','assign','grades']:
+        page.click(f'[data-ctab={tab}]')
+        assert page.is_visible('#ws-edit-course'), tab
+    # An assignment opened over the course page keeps its own Customize button.
+    page.click('[data-ctab=assign]')
+    page.click('#course-assign .task-card:has-text("Updated lab")')
     page.click('#ws-edit')
-    page.fill('#ws-title','Mechanics')
-    save()
+    assert page.input_value('#ws-title') == 'Updated lab'
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#editor', state='hidden')
+    page.evaluate("closeModal('modal-detail')")
+    # Two edits in a row: the second must not be refused as stale.
+    for name in ['Physics B','Mechanics']:
+        page.click('#ws-edit-course')
+        page.fill('#ws-title',name)
+        save()
     page.click('[data-view=assignments]')
     assert 'Mechanics' in page.inner_text('#course-filters')
     page.click('[data-view=calendar]')

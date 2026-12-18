@@ -465,3 +465,80 @@ test('password remains mandatory and reconnect retains work only until account d
   assert.equal(vault.hasKeys(signup.username),false);
   assert.deepEqual((await call('GET',space,null,await register())).data.items,[]);
 });
+
+const reads = [
+  ['GET', '/api/me/course/materials?section=1'],
+  ['GET', '/api/me/assignment/files?sectionId=1&assignmentId=2'],
+  ['GET', '/api/me/resources'],
+  ['POST', '/api/me/file', { path: 'https://api.schoology.com/v1/attachment/12/source/0a1b.pdf' }],
+];
+const readMock = (me) => async (url) => {
+  const p = new URL(url).pathname;
+  if (p.endsWith('/me')) return me();
+  if (p.includes('/source/')) return new Response(null, { status: 302, headers: { location: 'https://files-cdn.schoology.com/x' } });
+  return Response.json({ total: 0 });
+};
+
+test('materials, files and resources return nothing when the Schoology identity changed', async t => {
+  t.mock.method(global, 'fetch', readMock(() => Response.json({ uid: 10 })));
+  for (const args of reads) {
+    const r = await call(...args);
+    assert.deepEqual(r, { status: 409, data: { error: 'Account identity changed' } }, args[1]);
+  }
+});
+test('materials, files and resources return nothing when the session ends meanwhile', async t => {
+  for (const args of reads) {
+    const session = auth.newSession('fixture-' + caseNumber, creds);
+    const mock = t.mock.method(global, 'fetch', readMock(async () => {
+      await call('POST', '/api/logout', null, session);
+      return Response.json({ uid: 9 });
+    }));
+    assert.equal((await call(...args, ...(args.length === 2 ? [null] : []), session)).status, 401, args[1]);
+    mock.mock.restore();
+  }
+});
+test('the identity answer is reused within a session, never across sessions', async t => {
+  let asked = 0;
+  t.mock.method(global, 'fetch', readMock(() => { asked++; return Response.json({ uid: 9 }); }));
+  for (const args of reads) assert.equal((await call(...args)).status, 200, args[1]);
+  assert.equal(asked, 1);
+  await call(...reads[2], null, auth.newSession('fixture-' + caseNumber, creds));
+  assert.equal(asked, 2);
+});
+
+test('deleting an account also clears it from the old-format backups', async () => {
+  const user = { username: 'leaver', password: 'temporary', ...creds };
+  const session = (await call('POST', '/api/users', user)).data.token;
+  assert.equal((await call('POST', '/api/me/links', { sectionId: 1, assignmentId: 2, url: 'https://example.invalid/' }, session)).status, 200);
+  fs.mkdirSync('data/keys', { recursive: true });
+  const linkFile = 'data/' + appDb().prepare("SELECT collection FROM records WHERE collection LIKE 'links/%' AND value LIKE '%example.invalid%'").all().at(-1).collection;
+  fs.mkdirSync(path.dirname(linkFile), { recursive: true });
+  const kept = { uid: 5, name: 'Stays' };
+  fs.writeFileSync('data/users.json.migrated', JSON.stringify({ leaver: { uid: 9, key: 'PLAIN' }, stayer: kept }));
+  fs.writeFileSync('data/sessions.json.migrated', JSON.stringify({ a: { username: 'leaver' }, b: { username: 'stayer' } }));
+  fs.writeFileSync('data/keys/leaver.enc.migrated', '{}');
+  fs.writeFileSync('data/keys/stayer.enc.migrated', '{}');
+  fs.writeFileSync(linkFile + '.migrated', '{}');
+
+  // A backup that can't be read stops the deletion instead of claiming success.
+  const good = fs.readFileSync('data/sessions.json.migrated');
+  fs.writeFileSync('data/sessions.json.migrated', '{broken');
+  assert.equal((await call('DELETE', '/api/me', { password: user.password }, session)).status, 500);
+  assert.ok(store.getUser('leaver'));
+  fs.writeFileSync('data/sessions.json.migrated', good);
+
+  assert.equal((await call('DELETE', '/api/me', { password: user.password }, session)).status, 200);
+  assert.deepEqual(JSON.parse(fs.readFileSync('data/users.json.migrated')), { stayer: kept });
+  assert.equal(fs.statSync('data/users.json.migrated').mode & 0o777, 0o600);
+  assert.deepEqual(JSON.parse(fs.readFileSync('data/sessions.json.migrated')), { b: { username: 'stayer' } });
+  assert.ok(!fs.existsSync('data/keys/leaver.enc.migrated') && fs.existsSync('data/keys/stayer.enc.migrated'));
+  assert.ok(!fs.existsSync(linkFile + '.migrated'));
+  for (const f of ['data/app.sqlite', 'data/app.sqlite-wal'])
+    assert.ok(!fs.existsSync(f) || !fs.readFileSync(f).includes('leaver'), f + ' keeps no trace');
+});
+test('signing in an old plain-text account removes the key from the backup too', async () => {
+  store.putUser('veteran', { uid: 9, key: 'PLAINKEY', secret: 'PLAINSECRET', pw: auth.hashPassword('temporary') });
+  fs.writeFileSync('data/users.json.migrated', JSON.stringify({ veteran: { uid: 9, key: 'PLAINKEY', secret: 'PLAINSECRET' } }));
+  assert.equal((await call('POST', '/api/login', { username: 'veteran', password: 'temporary' })).status, 200);
+  assert.ok(!fs.readFileSync('data/users.json.migrated', 'utf8').includes('PLAIN'));
+});

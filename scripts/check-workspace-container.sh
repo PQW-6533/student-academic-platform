@@ -34,3 +34,6 @@ assert.equal(recovered.read(owner).version,3);
 recovered.close();
 console.log('PASS',process.version,'non-root Docker SQLite backup, restore, integrity, foreign keys, isolation and subsequent write');
 JS
+
+# The same drill for accounts, encrypted keys, sessions and document links (data/app.sqlite).
+docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges -e SAP_ROOT=/app -i "$image" node --input-type=module < scripts/check-account-recovery.mjs

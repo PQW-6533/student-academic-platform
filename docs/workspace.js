@@ -54,7 +54,7 @@ const Workspace = (() => {
       ${!a && row.description ? `<p>${esc(row.description)}</p>` : ''}
       ${row.notes ? `<p>${label('notes')} · ${esc(row.notes)}</p>` : ''}
       ${(row.subtasks||[]).map(s=>`<div>${s.done?'☑':'☐'} ${esc(s.title)}</div>`).join('')}
-      ${data.snapshot ? `<div class="ws-actions">${button(row.manual?'edit':'customize','ws-edit')}
+      ${data.snapshot ? `<div class="ws-actions">${button(row.manual?'edit':'customize',a?'ws-edit':'ws-edit-course')}
         ${a?button('duplicate','ws-copy'):''}</div>` : ''}
     </div>`;
   }
@@ -62,7 +62,8 @@ const Workspace = (() => {
   function bind(row) {
     if (!data.snapshot) return;
     const version = data.snapshot.version;
-    $('ws-edit').onclick = () => {
+    // The course page stays in the document behind an open assignment, so each has its own button ID.
+    $(row.kind === 'assignment' ? 'ws-edit' : 'ws-edit-course').onclick = () => {
       if (version !== data.snapshot?.version) return showToast(label('stale'));
       edit(row.kind,row);
     };
