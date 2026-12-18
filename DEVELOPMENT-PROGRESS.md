@@ -1,6 +1,19 @@
+# Public school calendar handoff
+
+PR #4 was squash-merged at `e5b180274c97d187d8c744408f67907fd8c98acc` with the lockfile, clean installation and server-side privacy changes. [Main CI](https://github.com/PQW-6533/student-academic-platform/actions/runs/50405600567) passed. The separate `feature/troy-public-calendars` branch adds [verified public calendars](TROY-CALENDARS.md).
+
+| Commit | Completed work |
+| --- | --- |
+| `9481741` | Shared SQLite snapshots, public event normalization, district and board classification |
+| `45e7f1f` | Both Troy High sources, empty feed handling and source preferences |
+| `c403e29` | Calendar switches, attribution, deduplication and read-only details with desktop and mobile tests |
+| `29652d5` | Detroit date ranges, grading markers, expiry and deadline independence tests |
+
+Before rollout, review the separate calendar PR and verify the four fixed feeds from the intended hosting network. Check that each source refreshes after six hours and an outage leaves a clearly labeled cached snapshot. No team server change is part of this work.
+
 # Quality of life V2 handoff
 
-See [QOL-V2.md](QOL-V2.md) for the implementation, limits and external test plan. The feature branch is `feature/schoology-qol-v2`, based on `e418a6f`. Keep this branch separate for review. The merge instructions below are historical and apply only to V1.
+See [QOL-V2.md](QOL-V2.md) for the implementation, limits and external test plan. The feature branch is `feature/schoology-qol-v2`, based on `e418a6f`. The V2 merge is complete. The merge instructions below are historical and apply only to V1.
 
 | Commit | Completed work |
 | --- | --- |

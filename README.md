@@ -18,6 +18,12 @@ Not an official Troy School District or Schoology site.
 - **Stays signed in** on each device until 60 days pass without a visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
+## Public school calendars
+
+The unified calendar includes read-only Troy district and Troy High School events. Choose sources under **Public school calendars**. Board meetings are off by default. The server checks the official feeds every six hours. School notices never move assignment deadlines. Use district email and phone announcements for emergency changes.
+
+See [verified calendars, synchronization and school-day data](TROY-CALENDARS.md).
+
 ## Academic Workspace V1
 
 On the main dashboard, use **+ Assignment** or **+ Course** for personal work. Open a card to edit, duplicate an assignment, or customize an imported record. **Reset** removes one override when saved. **Restore originals** clears all personal fields on that item, including notes. **Archived** lets you reopen hidden items and clear their archive checkbox. Reassign linked work before deleting a personal course.
