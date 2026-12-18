@@ -57,6 +57,7 @@ test('full refresh deduplicates by UID and instance, handles edits, cancellation
   await service.refresh();
   const first=service.snapshot().feeds[0].events;
   assert.equal(first.length,3);
+  assert.deepEqual(service.snapshot().feeds[0].range,{first:'2026-12-20',last:'2026-12-25'});
   assert.equal(first[0].title,'Latest');
   assert.equal(first[0].capabilities.edit,false);
   assert.equal(first[0].capabilities.writeExternal,false);
@@ -111,7 +112,7 @@ test('Detroit days use explicit dates and exclusive ends. Timed or tentative eve
     event('a','No School','20260307',['DTEND;VALUE=DATE:20260309']),
     event('b','No School','20260309',['STATUS:TENTATIVE']),
     event('c','No School').replace('VALUE=DATE:20261220','TZID=America/New_York:20260309T090000'),
-    event('d','Half Day','20260307')
+    event('d','Half Day','20260307'),event('g','End of Quarter 3','20260310')
   ),1);
   const day=date=>schoolDay({complete:true,feeds:[{id:sources[0].id,events,syncedAt:1}]},date);
   assert.equal(day('2026-03-07').conflict,true);
@@ -120,6 +121,7 @@ test('Detroit days use explicit dates and exclusive ends. Timed or tentative eve
   assert.equal(day('2026-03-08').status,'closed');
   assert.equal(day('2026-03-09').status,'unknown');
   assert.equal(day('2026-03-10').status,'unknown');
+  assert.ok(day('2026-03-10').markers[0].grading);
   assert.equal(day('2026-03-10').emergencyFeedVerified,false);
 });
 
@@ -141,4 +143,35 @@ test('four verified source identities, an empty THS calendar, and no duplicated 
   assert.deepEqual(combined[0].publicSources,['troy-district','troy-board']);
   assert.equal(entries(feeds,selected,'troy-activities')[0].title,'Concert');
   assert.throws(()=>publicEvents(sources[1],calendar(event('bad','Wrong source')),1),/calendar/);
+});
+
+test('a published closure never moves a matching official or personal deadline',()=>{
+  const model={courses:[],events:[],assignments:[{provider:'schoology',key:'work',title:'Quiz',conflict:true,
+    original:{dueAt:'2026-12-20'},dueAt:'2026-12-21',manual:false}]};
+  const {events}=publicEvents(sources[0],calendar(event('work','NO SCHOOL')),1);
+  const merged=globalThis.Academic.calendar(model,events);
+  assert.equal(merged.length,3);
+  assert.equal(merged.find(e=>e.official).startAt,'2026-12-20');
+  assert.equal(merged.find(e=>e.kind==='deadline' && !e.official).startAt,'2026-12-21');
+  assert.equal(model.assignments[0].original.dueAt,'2026-12-20');
+});
+
+test('valid empty, recurring, unchanged and expired sources have distinct states',async t=>{
+  const {service,feeds,advance}=fixture(t);
+  const high=sources.find(s=>s.id==='troy-high');
+  feeds.set(high.url,()=>response(calendar().replace(sources[0].name,high.name)));
+  const district=stamp=>response(calendar(event('a','No School','20261220',['RRULE:FREQ=WEEKLY;COUNT=2','DTSTAMP:'+stamp])));
+  feeds.set(sources[0].url,()=>district('20261001T120000Z'));
+  await service.refresh();
+  const prior=service.snapshot().feeds[0];
+  assert.ok(prior.partial && !prior.stale);
+  assert.equal(service.day('2026-12-20').status,'unknown');
+  const empty=service.snapshot().feeds.find(f=>f.id===high.id);
+  assert.ok(empty.partial && !empty.stale && empty.syncedAt && !empty.range);
+  advance(sixHours);
+  feeds.set(sources[0].url,()=>district('20261002T120000Z'));
+  await service.refresh();
+  assert.equal(service.snapshot().feeds[0].changedAt,prior.changedAt);
+  advance(sixHours+600000);
+  assert.ok(service.snapshot().feeds.every(f=>f.stale));
 });

@@ -11,7 +11,7 @@ const SchoolCalendars=(()=>{
     unavailable:['Calendar unavailable','日历暂不可用'],
     cached:['Refresh failed or overdue · cached entries','更新失败或过期 · 显示缓存日程'],
     loading:['Checking school calendars…','正在检查学校日历…'],
-    updated:['Last synced','上次同步'],
+    range:['Event dates','活动日期'], updated:['Last synced','上次同步'],
     hint:['Read-only · Every six hours · Check district messages for emergency changes.','只读 · 每六小时更新 · 紧急变更请查阅学区通知。'],
     source:['Official calendar','官方日历'], event:['School event','学校活动'],
     closure:['No school','停课'], holiday:['Holiday','节日'], break:['School break','学校假期'],
@@ -47,7 +47,8 @@ const SchoolCalendars=(()=>{
   function summary(feed) {
     const state=failed || feed.stale ? (feed.syncedAt?label('cached'):label('unavailable')):
       !feed.events.length ? label('empty') : feed.partial ? label('repeat'):'';
-    return [state,feed.syncedAt?stamp(feed):''].filter(Boolean).join(' · ');
+    const dates=feed.range?label('range')+' '+feed.range.first+' – '+feed.range.last:'';
+    return [state,dates,feed.syncedAt?stamp(feed):''].filter(Boolean).join(' · ');
   }
   function render() {
     reload();
