@@ -112,10 +112,14 @@ test('failed account update restores encrypted bytes',()=>{
   assert.throws(()=>vault.saveAccountKeys('sample','new-password',creds,()=>{throw Error('write failed');}));
   assert.equal(keyBox('sample'),previous);
 });
-test('unused for a year: signed out',t=>{
+test('unused for 60 days: signed out, not a day earlier',t=>{
   const req={headers:{authorization:'Bearer '+auth.newSession('demo',creds)}};
   const base=Date.now();
-  t.mock.method(Date,'now',()=>base+365*86400000);
+  const id=auth.sessionId(req);
+  let days=59;
+  t.mock.method(Date,'now',()=>base+days*86400000);
+  assert.ok(auth.sessionActive(id,'demo'));
+  days=61;
   assert.equal(auth.sessionUser(req),null);
 });
 test('refresh is limited',async()=>{
@@ -123,7 +127,7 @@ test('refresh is limited',async()=>{
   for(let i=0;i<13;i++)response=await call('GET','/api/me/summary?refresh=1');
   assert.equal(response.status,429);
 });
-test('used sessions keep renewing past a year; unused ones end',t=>{
+test('used sessions keep renewing past 60 days; unused ones end',t=>{
   const base=Date.now();
   let days=0;
   t.mock.method(Date,'now',()=>base+days*86400000);
@@ -131,6 +135,23 @@ test('used sessions keep renewing past a year; unused ones end',t=>{
   const idle=session(),active=session();
   for(days=0;days<=500;days+=30)assert.ok(auth.sessionUser(active));
   assert.equal(auth.sessionUser(idle),null);
+});
+test('sessions from the one-year rule end 60 days after their last visit',()=>{
+  const file='data/sessions.json', day=86400000;
+  const make=(visited)=>{
+    const req={headers:{authorization:'Bearer '+auth.newSession('demo',creds)}};
+    const all=records.readRecords(file), s=all[auth.sessionId(req)];
+    s.exp=s.until=Date.now()+(365-visited)*day;
+    records.writeRecords(file,all);
+    return req;
+  };
+  const stale=make(70);
+  assert.equal(auth.sessionUser(stale),null);
+  const recent=make(20);
+  assert.ok(auth.sessionActive(auth.sessionId(recent),'demo'));
+  const left=(records.readRecords(file)[auth.sessionId(recent)].exp-Date.now())/day;
+  assert.ok(left>39 && left<=40,'converted once: '+left);
+  assert.ok(auth.sessionUser(recent));
 });
 test('confirmed file revision, manual check and no duplicate concurrent writes', async t => {
   const revision = {revision_id:22,uid:9,draft:0,late:0};

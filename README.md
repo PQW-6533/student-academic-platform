@@ -15,7 +15,7 @@ Not an official Troy School District or Schoology site.
 - **Courses / grades** shows overall grades, grading periods, category averages, individual scores, exceptions and teacher comments. After a schedule change, a previous gradebook can appear under a uniquely matching current course without its own gradebook. An assignment can inherit a grade from past sections only when all copies agree. The overview averages numeric current course grades without weighting.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
 - **Documents on assignments:** each Schoology assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
-- **Stays signed in** on each device for a year, renewed on every visit.
+- **Stays signed in** on each device until 60 days pass without a visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
 ## Academic Workspace V1
@@ -41,7 +41,7 @@ Signing out alone preserves workspace data. The two sign-in methods have separat
 1. The student gets their own API key at <https://troyschools.schoology.com/api> (Microsoft school login) and copies the **Consumer Key** and **Secret**.
 2. They paste it into the site once and pick a **username and password** for the site.
 3. The server checks the key with Schoology, then saves it **encrypted in its own box** (table `keyfiles` in `data/app.sqlite`). The box's password is username + login password (AES-256-GCM, key from scrypt), so **the server cannot read a key without the student's password**. The account record only holds the username, Schoology user id, name and a scrypt hash of the password.
-4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and last a year, renewed on every visit. Legacy sessions without a hard expiration require sign-in again.
+4. At sign-in the key file is unlocked and re-sealed for that session with the session's random token, which only the browser keeps (the server stores just its SHA-256). Sessions survive server restarts and end after 60 days without a visit. Legacy sessions without a hard expiration require sign-in again.
 5. Forgot password = connect again with a key of the same Schoology user (the username stays tied to that Schoology account). **Delete site data** deletes the account, personal workspace, document links and key file. 5 wrong passwords lock an account for 5 minutes. Old accounts with a plain-text key are moved into an encrypted file at their next sign-in.
 
 ### "Sign in with Schoology" (built, waiting for an official app key)
@@ -156,7 +156,7 @@ Every request goes through `lib/guard.js` before anything else happens:
 | `lib/materials.js` | Course folders/files and personal Schoology resources |
 | `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links |
 | `lib/account.js` | Resolve the trusted provider identity and isolated workspace owner from server records and the active session |
-| `lib/auth.js` | Password hashing, sessions (1 year, renewed on each visit), wrong-password lockout |
+| `lib/auth.js` | Password hashing, sessions (60 days, renewed on each visit), wrong-password lockout |
 | `lib/workspace.js` | SQLite schema, owner checks, validation and transactions |
 | `docs/academic.js`, `docs/workspace.js`, `docs/calendar.js` | Shared models, personal editors, calendar and their bilingual labels |
 | `docs/` | The web page: `main.html`, `app.js`, `i18n.js` (shared English and Chinese text), `style.css`; also the GitHub Pages folder. Design by huangchenghao114514-beep (`student_academic_platform.html` is the original mockup) |
