@@ -23,10 +23,13 @@ def run(browser, width, classic):
     tasks[0].update(dueAt=now-3600000, status='Missing', grade=0)
     tasks[1].update(dueAt=now+3*86400000)
     tasks[2].update(status='Excused')
-    tasks[3].update(grade=0)
+    tasks[3].update(grade=0, dueAt=now-7200000)
     tasks[4].update(status='Incomplete', grade=1)
     data = dict(user=dict(uid=1, name='Demo'), provider='schoology',
-                sync=dict(complete=False), courses=[dict(id=1, title='Art', current=True, grade=89.5)],
+                sync=dict(complete=False,
+                          completeness=dict(grades=True, assignments=True, deadlines=True, submissions=True),
+                          errors=[dict(scope='course', reason='forbidden', count=1)]),
+                courses=[dict(id=1, title='Art', current=True, grade=89.5)],
                 assignments=tasks)
     def route(request):
         url = request.request.url
@@ -35,7 +38,17 @@ def run(browser, width, classic):
             return request.abort()
         path = url[len(ORIGIN):].split('?')[0]
         if path == '/api/config':
-            return request.fulfill(json={})
+            return request.fulfill(json=dict(microsoft=dict(enabled=True, mock=True)))
+        if path == '/api/me/ms':
+            return request.fulfill(json=dict(connected=True, account=dict(name='Demo')))
+        if path == '/api/me/ms/files':
+            return request.fulfill(json=dict(items=[dict(id='sample', name='Demo.docx', kind='file')]))
+        if path == '/api/me/links':
+            if request.request.method == 'GET':
+                return request.fulfill(json=dict(links={}))
+            assert request.request.post_data_json == dict(sectionId=1, assignmentId=1, itemId='sample')
+            return request.fulfill(json=dict(link=dict(id='link', name='Demo.docx', via='picked',
+                webUrl='https://example.invalid/demo', at=instant.isoformat())))
         if path == '/api/me/summary':
             return request.fulfill(json=data)
         if path == '/api/me/submit':
@@ -67,6 +80,9 @@ def run(browser, width, classic):
         page.wait_for_selector('#kpi-todo')
         assert page.inner_text('#kpi-todo .kpi-value')=='153'
         assert page.is_visible('#partial-sync')
+        assert 'Past course details' in page.inner_text('#partial-sync')
+        assert '89.5%' in page.inner_text('#avg-badge')
+        assert page.inner_text('#kpi-recent .ring-center') == '50%'
         page.click('#kpi-todo')
         assert page.locator('#full-assignment-list .task-card').count()==150
         page.click('#more-items')
@@ -76,6 +92,13 @@ def run(browser, width, classic):
         page.click('.bar-col[data-i="3"]')
         assert page.locator('#full-assignment-list .task-card').count()==1
         page.click('#full-assignment-list .task-card')
+        # A partial Schoology sync must not hide the connected Microsoft tools.
+        assert page.is_visible('#doc-create')
+        page.click('#doc-pick')
+        page.click('#picker-list [data-item="sample"]')
+        page.wait_for_selector('.docs-box .doc-row')
+        assert 'Demo.docx' in page.inner_text('.docs-box')
+        assert page.inner_text('#kpi-recent .ring-center') == '50%'
     page.fill('#ti-text','中文🙂')
     page.set_input_files('#ti-files', {'name': 'demo.txt', 'mimeType': 'text/plain', 'buffer': b'demo'})
     page.click('#ti-send')

@@ -25,7 +25,10 @@ test('partial data contains no upstream error details',async()=>{
   const fail=async()=>{throw Error('synthetic-secret');};
   const d=await buildSummary({...fixture,grades:fail,assignments:fail});
   assert.equal(d.sync.complete,false);
-  assert.equal(d.sync.errors.length,3);
+  assert.deepEqual(d.sync.errors, [
+    {scope:'grades',reason:'requestFailed',count:1},
+    {scope:'assignments',reason:'requestFailed',count:2},
+  ]);
   assert.ok(!JSON.stringify(d).includes('synthetic-secret'));
 });
 for (const [raw,iso] of [
@@ -76,7 +79,10 @@ test('page two failure marks only the affected section partial',async()=>{
     throw Error('failed');
   };
   const d=await buildSummary({...fixture,assignments:id=>id===1?c.assignments(id):fixture.assignments(id)});
-  assert.deepEqual(d.sync.errors,[{scope:'assignments',sectionId:1}]);
+  assert.deepEqual(d.sync.errors,[{scope:'assignments',reason:'requestFailed',count:1}]);
+  assert.equal(d.courses[0].error,'assignments');
+  assert.equal(d.sync.completeness.assignments,false);
+  assert.equal(d.sync.completeness.grades,true);
   assert.equal(d.assignments[0].sectionId,2);
 });
 test('period array order never picks a grade, ambiguous deadlines flagged',async()=>{
@@ -137,4 +143,99 @@ test('turned-in ungraded work is marked confirmed',async()=>{
     grades:async()=>[],
     submissions:async(sec,id)=>({'3':[{revision_id:1,draft:0}],'4':[],'5':[{revision_id:1,draft:1}]})[id]});
   assert.deepEqual(d.assignments.map(a=>a.submission),['confirmed','unknown','unknown']);
+});
+
+const allKnown = {grades:true, assignments:true, deadlines:true, submissions:true};
+
+test('inaccessible historical metadata produces only a safe, scoped diagnostic', async () => {
+  const summary = await buildSummary({
+    ...fixture,
+    section: async () => { throw Object.assign(Error('private name, ID, token'), {status:403}); },
+  });
+  assert.deepEqual(summary.sync, {
+    complete:false, completeness:allKnown, errors:[{scope:'course', reason:'forbidden', count:1}],
+  });
+  assert.equal(summary.courses[1].grade,89.5);
+});
+
+test('invalid dates only affect deadline coverage and zero dates are undated', async () => {
+  const summary = await buildSummary({
+    ...fixture, assignments: async id => [{id:3, due:id === 1 ? '0000-00-00 00:00:00' : '2026-11-01 01:30:00'}],
+  });
+  assert.deepEqual(summary.sync.completeness, {...allKnown, deadlines:false});
+  assert.deepEqual(summary.assignments.map(a => a.invalidDue), [false,true]);
+  assert.deepEqual(summary.sync.errors,[{scope:'deadline',reason:'invalidDate',count:1}]);
+});
+
+test('conflicting totals affect only current course averages, identical totals agree', async () => {
+  const grades = async section_id => [{section_id, final_grade: [
+    {period_id:'final',grade:90}, {period_id:'final',grade:91}, {period_id:0,grade:71},
+  ]}];
+  const current = await buildSummary({...fixture, grades:() => grades(1)});
+  assert.deepEqual(current.sync.completeness,{...allKnown, grades:false});
+  assert.equal(current.courses[0].grade,null);
+  assert.equal(current.assignments[0].gradeUnknown,false);
+  const past = await buildSummary({...fixture, grades:() => grades(9)});
+  assert.deepEqual(past.sync.completeness,allKnown);
+  assert.equal(past.sync.errors[0].scope,'pastOverall');
+  const same = await buildSummary({...fixture, grades:async () => [{section_id:1, final_grade:[
+    {period_id:'final',grade:0}, {period_id:'final',grade:'0'},
+  ]}]});
+  assert.equal(same.sync.complete,true);
+  assert.equal(same.courses[0].grade,0);
+});
+
+test('a grade service outage makes exception and grade evidence unknown', async () => {
+  const summary = await buildSummary({...fixture, grades:async () => { throw {status:503}; }});
+  assert.deepEqual(summary.sync.completeness,{...allKnown, grades:false});
+  assert.ok(summary.assignments.every(a => a.gradeUnknown));
+  assert.deepEqual(summary.sync.errors,[{scope:'grades',reason:'unavailable',count:1}]);
+});
+
+test('submission failures are aggregated without IDs, student fields, or raw errors', async () => {
+  const summary = await buildSummary({
+    ...fixture, me:async () => ({uid:56789, name_display:'private name'}),
+    sections:async () => [{id:2345}], grades:async () => [],
+    assignments:async () => [111,222,333,444].map(id => ({id,allow_dropbox:1,title:'private title'})),
+    submissions:async (_,id) => {
+      if (id === '444') return [];
+      throw Object.assign(Error('private credentials'), {status:id === '333' ? 504 : 429});
+    },
+  });
+  assert.deepEqual(summary.sync.completeness,{...allKnown,submissions:false});
+  assert.equal(summary.sync.complete,false);
+  assert.deepEqual(summary.sync.errors,[
+    {scope:'submission',reason:'rateLimit',count:2}, {scope:'submission',reason:'timeout',count:1},
+  ]);
+  assert.deepEqual(summary.assignments.map(a => !!a.submissionCheckFailed),[true,true,true,false]);
+  assert.doesNotMatch(JSON.stringify(summary.sync),/56789|2345|111|222|333|444|private/);
+});
+
+test('streaming keeps diagnostics isolated and waits for submission evidence', async () => {
+  const snapshots = [];
+  const source = {
+    ...fixture,
+    me: async () => ({uid:789}),
+    grades: async () => [{section_id:1, final_grade:[{period_id:'final',grade:94}]}],
+    assignments: async section => [{id:3, allow_dropbox:1, due:section === 1 ? 'invalid' : null}],
+    submissions: async () => { throw Object.assign(Error('private'), {status:403}); },
+  };
+  const final = await buildSummary(source, {uid:'789'}, snapshot => snapshots.push(snapshot));
+  assert.ok(snapshots.length >= 3);
+  assert.ok(snapshots.every(s => s.partial && !s.sync.complete && !s.sync.completeness.submissions));
+  assert.equal(snapshots[0].sync.completeness.assignments, false);
+  assert.equal(snapshots.at(-1).sync.completeness.assignments, true);
+  assert.deepEqual(snapshots.at(-1).sync.errors, [{scope:'deadline',reason:'invalidDate',count:1}]);
+  assert.deepEqual(final.sync.errors, [
+    {scope:'deadline',reason:'invalidDate',count:1},
+    {scope:'submission',reason:'forbidden',count:2},
+  ]);
+  assert.equal(final.sync.completeness.grades, true);
+  assert.deepEqual(final.sync, (await buildSummary(source, {uid:789})).sync);
+});
+
+test('streaming never publishes a snapshot before account identity matches', async () => {
+  const snapshots = [];
+  await assert.rejects(buildSummary(fixture, {uid:999}, s => snapshots.push(s)), {status:409});
+  assert.deepEqual(snapshots, []);
 });

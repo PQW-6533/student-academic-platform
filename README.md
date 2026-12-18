@@ -11,7 +11,7 @@ Not an official Troy School District or Schoology site.
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
 - **Assignments:** every assignment as a card with filters (Upcoming, Next 48 h, Past 14 days, Missing, Done, All), course chips, search, grid/list view. Tap a card for details, score, description, **Open in Schoology** and **Turn in**. The circle marks an assignment done on this device only.
 - **English / 中文** button and light / dark / match-system themes (remembered per device).
-- **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). After a schedule change, grades Schoology keeps under the old section are shown in the current course of the same name (borrowed only from sections the student has left, and only when every copy agrees). Numeric grades keep their original values. The overview mean is unweighted.
+- **Courses / grades** shows overall grades, grading periods, category averages, individual scores, exceptions and teacher comments. After a schedule change, a previous gradebook can appear under a uniquely matching current course without its own gradebook. An assignment can inherit a grade from past sections only when all copies agree. The overview averages numeric current course grades without weighting.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
 - **Documents on assignments:** each assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
 - **Stays signed in** on each device for a year, renewed on every visit.
@@ -92,9 +92,24 @@ GitHub Actions runs the Node suite on Node 22 and 24 in UTC, America/Detroit and
 Run `npm test` from the checkout root with Node 22 or 24. The suite uses Node's built-in test runner, temporary stores, synthetic records and a loopback HTTP smoke test. No district account is needed. The optional `python test/browser.py` requires Python Playwright and its Chromium installation or a `CHROMIUM_PATH` executable. All page requests in that suite are intercepted.
 
 - The summary includes `provider`, `sync.complete`, `sync.errors`, and assignments with `sectionId`, `id`, `dueAt` (epoch milliseconds or null), `invalidDue`, `status`, and `submission`. Preserve the provider, user, section and assignment identifiers together. Unknown submission state does not prove non-submission.
-- Offset-free times use America/Detroit. Ambiguous or nonexistent local times need review. Only a unique unscoped or period 0 total is displayed as an overall grade. Confirm these conventions with sanitized district examples.
+- Offset-free times use America/Detroit. Ambiguous or nonexistent local times need review. Course totals prefer the `final` period and fall back to period 0 or unscoped totals. Conflicting totals are excluded. Confirm these conventions with sanitized district examples.
 - An upload host outside the API origin requires an explicitly approved HTTPS origin in `SCHOOLOGY_UPLOAD_ORIGINS` (comma separated). External uploads never receive the OAuth header. Leave this empty until the upload contract is confirmed.
 - If the revision history is unavailable, malformed or incomplete, HTTP 503 with `status: not_sent` means the server stopped before submitting. A first submission requires an explicit empty history. A submission needs a fresh non-draft receipt and matching student revision to display success. HTTP 202 with `status: unverified` means check Schoology before retrying. A historical revision alone cannot confirm a new write. Verified evidence is cached in memory for up to one hour. This server uses single-process file storage and in-memory limits.
+
+### Diagnosing a partial dashboard
+
+The partial-sync banner describes failed operations in English or Chinese. Only share the banner text or the `sync.errors` array when reporting an issue. Its entries contain a fixed `scope`, a fixed `reason` and a count. The rest of the summary includes private student data.
+
+`sync.complete` controls the general warning and whether the server can cache the whole result. The dashboard uses `sync.completeness` for individual calculations.
+
+| Field | What it covers |
+|---|---|
+| `grades` | Current course totals. The mean uses available numeric grades, including zero. Missing historical course names do not hide it. |
+| `assignments` | All current assignment lists loaded. |
+| `deadlines` | Dates on loaded assignments can be placed on the calendar or are explicitly undated. |
+| `submissions` | Requested dropbox checks completed. Failures also mark the affected assignments. |
+
+The past-14-days percentage requires the assignment lists, trustworthy deadlines, at least one recent item and reliable completion evidence for those items. A failed submission check outside that window does not block the percentage. A gradebook outage can also hide completion because grades and exceptions affect whether work is done. A failed refresh preserves the last snapshot and its timestamp.
 
 ## Layout
 

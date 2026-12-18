@@ -75,7 +75,10 @@ function shape(raw) {
   });
   const first = (raw.user.name || '').split(' ')[0];
   const initials = (raw.user.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  return { complete: raw.sync?.complete === true, user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
+  // Older servers only report overall completeness. Fail closed for an unknown partial result.
+  const complete = raw.sync?.complete === true;
+  const coverage = raw.sync?.completeness ?? { grades: complete, assignments: complete, deadlines: complete, submissions: complete };
+  return { complete, coverage, errors: raw.sync?.errors || [], user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
 }
 const getA = (id) => data.assignments.find((a) => a.id === String(id));
 const getC = (id) => data.courses.find((c) => c.id === String(id));
@@ -230,9 +233,17 @@ function renderOverview() {
   const recent = recentList();
   const missing = recent.filter((a) => a.missing).length;
   const recentDone = recent.filter((a) => a.done).length;
-  const recentPct = recent.length ? Math.round((recentDone / recent.length) * 100) : 0;
+  const { grades, assignments, deadlines, submissions } = data.coverage;
+  const scheduleKnown = assignments && deadlines;
+  // Only failed checks that could change an item's completion affect this window.
+  const checksLocated = submissions || data.assignments.some(a => a.submissionCheckFailed);
+  const progressKnown = a => !a.gradeUnknown &&
+    (!a.submissionCheckFailed || a.done || a.blocked || a.submissionChecked);
+  const recentKnown = scheduleKnown && checksLocated && recent.every(progressKnown);
+  const caughtUp = scheduleKnown && checksLocated && !todo.length && data.assignments.every(progressKnown);
+  const recentPct = recentKnown && recent.length ? Math.round((recentDone / recent.length) * 100) : null;
   const gc = currentGraded();
-  const avg = data.complete && gc.length ? gc.reduce((s, c) => s + c.pct, 0) / gc.length : null;
+  const avg = grades && gc.length ? gc.reduce((s, c) => s + c.pct, 0) / gc.length : null;
   const next = up.find(a => !a.done);
 
   $('greeting-heading').textContent = t('ov.hello', { name: data.user.first || data.user.name || '' });
@@ -253,14 +264,14 @@ function renderOverview() {
       <div class="seg-bar"><span style="width:${todo.length ? (soon.length / todo.length) * 100 : 0}%;background:var(--coral);"></span><span style="width:${todo.length ? 100 - (soon.length / todo.length) * 100 : 0}%;background:var(--accent);"></span></div></div>
     </div>
     <div class="card card-hover kpi-card anim-rise d3" style="cursor:pointer;" id="kpi-recent">
-      <div><div class="kpi-label">${t('k.recent')}</div><div class="kpi-value num">${recentDone}/${recent.length}</div>
-      <div class="kpi-foot" style="${missing ? 'color:var(--coral);' : ''}">${missing ? t('k.recentFoot', { n: missing }) : (data.complete ? t('k.recentFootOk') : '—')}</div></div>
-      ${ring(recentPct, missing ? 'var(--coral)' : 'var(--accent)', recent.length && data.complete ? recentPct + '%' : '—')}
+      <div><div class="kpi-label">${t('k.recent')}</div><div class="kpi-value num">${recentKnown ? recentDone + '/' + recent.length : '—'}</div>
+      <div class="kpi-foot" style="${missing ? 'color:var(--coral);' : ''}">${missing ? t('k.recentFoot', { n: missing }) : (recentKnown ? t('k.recentFootOk') : '—')}</div></div>
+      ${ring(recentPct, missing ? 'var(--coral)' : 'var(--accent)', recentPct !== null ? recentPct + '%' : '—')}
     </div>
     <div class="card card-hover kpi-card anim-rise d4" style="cursor:pointer;" id="kpi-next">
       <div style="min-width:0;"><div class="kpi-label">${t('k.next')}</div>
-      <div style="font-weight:700;font-size:0.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${next ? esc(next.title) : (!data.complete || todo.length ? '—' : t('k.allDone'))}</div>
-      <div class="kpi-foot">${next ? `<span class="badge-soft ${relTime(next).cls}">${esc(relTime(next).text)}</span>` : (!data.complete || todo.length ? '' : t('k.keepUp'))}</div></div>
+      <div style="font-weight:700;font-size:0.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${next ? esc(next.title) : (!caughtUp ? '—' : t('k.allDone'))}</div>
+      <div class="kpi-foot">${next ? `<span class="badge-soft ${relTime(next).cls}">${esc(relTime(next).text)}</span>` : (!caughtUp ? '' : t('k.keepUp'))}</div></div>
     </div>`;
   $('kpi-todo').onclick = () => showTasks('todo');
   $('kpi-recent').onclick = () => showTasks('recent');
@@ -294,8 +305,8 @@ function renderOverview() {
   $('course-bars').querySelectorAll('.h-bar-row').forEach((r) => r.addEventListener('click', () => openCourse(r.dataset.courseId)));
 
   const upShow = up.filter((a) => !a.done).concat(up.filter((a) => a.done)).slice(0, 6);
-  $('overview-upcoming').innerHTML = upShow.length ? upShow.map(taskCard).join('') : `<div class="empty-note">${data.complete ? t('ov.nothingDue') : '—'}</div>`;
-  $('overview-recent').innerHTML = recent.length ? recent.slice(0, 6).map(taskCard).join('') : `<div class="empty-note">${t('ov.nothingRecent')}</div>`;
+  $('overview-upcoming').innerHTML = upShow.length ? upShow.map(taskCard).join('') : `<div class="empty-note">${scheduleKnown ? t('ov.nothingDue') : '—'}</div>`;
+  $('overview-recent').innerHTML = recent.length ? recent.slice(0, 6).map(taskCard).join('') : `<div class="empty-note">${scheduleKnown ? t('ov.nothingRecent') : '—'}</div>`;
   bindTasks($('overview-upcoming'));
   bindTasks($('overview-recent'));
 }
@@ -376,12 +387,26 @@ function renderAccount() {
   $('btn-disconnect').classList.toggle('hidden', sgy);
 }
 
+function syncMessage(errors) {
+  // Display only known local translations and numeric counts, never upstream text.
+  const messages = [];
+  for (const { scope, reason, count } of errors) {
+    const label = 'sync.scope.' + scope;
+    const detail = 'sync.reason.' + reason;
+    if (!Object.hasOwn(I18N.en, label) || !Object.hasOwn(I18N.en, detail)) continue;
+    const n = Number.isSafeInteger(count) && count > 1 ? ' ×' + count : '';
+    messages.push(t(label) + ' (' + t(detail) + ')' + n);
+  }
+  return messages.length ? t('sync.partial') + ' ' + messages.join(' · ') : t('partial');
+}
+
 function renderAll() {
   if (!data) return;
   $('user-display').textContent = data.user.name || '';
   $('user-avatar').textContent = data.user.initials;
   if (data.fetchedAt) $('sync-status').textContent = t('ov.updated', { time: new Date(data.fetchedAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) });
   $('partial-sync').classList.toggle('hidden', data.complete);
+  $('partial-sync').textContent = data.complete ? '' : syncMessage(data.errors);
   renderOverview();
   renderAssignments();
   renderCourses();
@@ -450,6 +475,7 @@ function openAssignment(id) {
       try {
         const params = new URLSearchParams({sectionId:a.sectionId, assignmentId:a.sourceId});
         const receipt = await call('GET', '/api/me/submission?' + params);
+        a.submissionChecked = true;
         a.submission = receipt.confirmed ? 'confirmed' : 'unknown';
         setProgress(a);
         result.textContent = receipt.confirmed ? t('ti.found') : t('ti.none');
@@ -786,10 +812,10 @@ async function load(refresh = false, quiet = false) {
     renderAll();
   } catch (e) {
     if (leaving) return;
-    if (data) { data.complete = false; renderOverview(); }
+    // A failed refresh does not change the coverage of the last successful snapshot.
     $('dash-error').textContent = t('err.retry', { msg: e.message });
     $('dash-error').classList.remove('hidden');
-    $('sync-status').textContent = '';
+    if (data) renderAll(); else $('sync-status').textContent = '';
   } finally {
     loading = false;
     if (!leaving) $('btn-refresh').classList.remove('spinning');
