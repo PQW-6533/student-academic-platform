@@ -15,7 +15,7 @@ window.I18N = {
     'theme.toast.light': 'Light mode', 'theme.toast.dark': 'Dark mode', 'theme.toast.system': 'Following your system',
     refresh: 'Refresh from Schoology', 'help.title': 'Guide and safety notes', close: 'Close', cancel: 'Cancel',
 
-    'ov.hello': 'Hi, {name} 👋', 'ov.loading': 'Loading from Schoology…', 'ov.loadingAssign': 'Loading assignments… ({n} courses left)', 'ov.checking': 'Checking what you turned in…', 'ov.updated': 'Updated {time}', 'ov.dueSoon': '{n} due in 48 hours',
+    'ov.hello': 'Hi, {name} 👋', 'ov.loading': 'Loading from Schoology…', 'ov.updated': 'Updated {time}', 'ov.dueSoon': '{n} due in 48 hours',
     'ov.seeAll': 'All assignments', 'ov.week': 'Due in the next 7 days', 'ov.weekHint': 'Tap a bar', 'ov.grades': 'Grades by course',
     'ov.avg': 'Average {v}', 'ov.upcoming': 'Upcoming', 'ov.manage': 'See all →', 'ov.recent': 'Past 14 days', 'ov.items': '{n} items',
     'ov.nothingDue': 'Nothing due. 🎉', 'ov.nothingRecent': 'Nothing in the last two weeks.', 'ov.noGrades': 'No grades yet.',
@@ -116,7 +116,7 @@ window.I18N = {
     'theme.toast.light': '已切换至浅色模式', 'theme.toast.dark': '已切换至深色模式', 'theme.toast.system': '已设为跟随系统外观',
     refresh: '从 Schoology 刷新', 'help.title': '连接指南与安全说明', close: '关闭', cancel: '取消',
 
-    'ov.hello': '你好，{name} 👋', 'ov.loading': '正在从 Schoology 加载…', 'ov.loadingAssign': '正在加载作业…（还剩 {n} 门课）', 'ov.checking': '正在检查已提交的作业…', 'ov.updated': '更新于 {time}', 'ov.dueSoon': '{n} 项 48 小时内截止',
+    'ov.hello': '你好，{name} 👋', 'ov.loading': '正在从 Schoology 加载…', 'ov.updated': '更新于 {time}', 'ov.dueSoon': '{n} 项 48 小时内截止',
     'ov.seeAll': '查看全部作业', 'ov.week': '未来 7 天作业分布', 'ov.weekHint': '点击柱子查看', 'ov.grades': '各科成绩对比',
     'ov.avg': '均分 {v}', 'ov.upcoming': '即将截止', 'ov.manage': '查看全部 →', 'ov.recent': '过去 14 天', 'ov.items': '{n} 项',
     'ov.nothingDue': '暂无待交作业 🎉', 'ov.nothingRecent': '过去两周没有作业。', 'ov.noGrades': '暂无成绩。',

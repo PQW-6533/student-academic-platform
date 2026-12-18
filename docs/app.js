@@ -779,14 +779,7 @@ async function load(refresh = false, quiet = false) {
   $('btn-refresh').classList.add('spinning');
   if (!quiet) $('sync-status').textContent = t('ov.loading');
   try {
-    // Show each stage as it arrives: grades first, then each course's assignments.
-    const raw = await streamSummary(refresh, (part) => {
-      data = shape(part);
-      $('dash-error').classList.add('hidden');
-      renderAll();
-      const left = part.courses.filter((c) => c.loading).length;
-      $('sync-status').textContent = left ? t('ov.loadingAssign', { n: left }) : t('ov.checking');
-    });
+    const raw = await call('GET', `/api/me/summary${refresh ? '?refresh=1' : ''}`);
     data = shape(raw);
     if (!extrasLoaded) { extrasLoaded = true; loadLinks(); loadMs(); }
     $('dash-error').classList.add('hidden');

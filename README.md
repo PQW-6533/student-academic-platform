@@ -14,7 +14,6 @@ Not an official Troy School District or Schoology site.
 - **Courses / grades:** every course with its overall grade; tap a course to see each grading period, category averages and every graded item (score, Missing / Excused / Incomplete, teacher comment, date). After a schedule change, grades Schoology keeps under the old section are shown in the current course of the same name (borrowed only from sections the student has left, and only when every copy agrees). Numeric grades keep their original values. The overview mean is unweighted.
 - **Turn in homework:** assignments with an open Schoology dropbox get a **Turn in** button: upload files (up to 25 MB each) or type an answer; it goes straight to the teacher's Schoology dropbox.
 - **Documents on assignments:** each assignment has a **Documents** list. **Paste a link** works for anything (Word, Notability, Google Docs...). With Microsoft connected: **Create Word document** (makes `School/<course>/<assignment>.docx` in the student's OneDrive, with the title on top, and opens it in Word) and **Pick from OneDrive** (browse or search). The site saves which document belongs to which assignment, and OneDrive files are kept by their ID, so renaming or moving them doesn't break the link.
-- **Shows each part as it arrives:** courses and grades first, then each course's assignments, then turned-in checks.
 - **Stays signed in** on each device for a year, renewed on every visit.
 - **?** button: how to link Schoology, how to turn in homework, and safety notes.
 
