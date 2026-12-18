@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Student Academic Platform</title>
+  <script>
+    // github.io is only the public link: open the app on the team server itself, so the browser
+    // talks to one site (no "access devices on your local network" prompt when Tailscale is on).
+    // A custom server set with ?api= keeps using this page instead.
+    if (location.hostname.endsWith('github.io') && !location.search.includes('api=') && !localStorage.getItem('api'))
+      location.replace('https://zimaos-1.tail78c82d.ts.net/main.html' + location.hash);
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
