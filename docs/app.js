@@ -728,7 +728,7 @@ async function loadResources() {
 /* ---------- Documents linked to assignments (Word / OneDrive / any link) ---------- */
 let extrasLoaded = false;
 let links = {}; // "sectionId:assignmentId" -> [{id, kind, itemId, name, webUrl, via, at}]
-let ms = { enabled: false, mock: false, connected: false, account: null };
+let ms = { enabled: false, mock: false, calendar: false, connected: false, account: null };
 const linksOf = (a) => a.manual ? [] : links[`${a.sectionId}:${a.sourceId}`] || [];
 async function loadLinks() {
   try { links = (await call('GET', '/api/me/links')).links || {}; } catch {}
@@ -880,6 +880,7 @@ async function msConnect() {
   } catch (e) { showToast(e.message); }
 }
 function renderMsCard() {
+  if (data && state.view === 'calendar') PlannerCalendar.render(); // its Outlook box and events
   $('ms-card').classList.toggle('hidden', !ms.enabled);
   if (!ms.enabled) return;
   $('ms-mock').classList.toggle('hidden', !ms.mock);
@@ -951,6 +952,7 @@ async function load(refresh = false, quiet = false) {
   if (loading) return;
   loading = true;
   if (!data) setSignedIn(true);
+  if (refresh) OutlookCalendar.refresh();
   $('btn-refresh').classList.add('spinning');
   if (!quiet) $('sync-status').textContent = t('ov.loading');
   try {
@@ -1084,6 +1086,7 @@ function init() {
     if (c.schoologySignIn) $('sgy-card').classList.remove('hidden');
     ms.enabled = Boolean(c.microsoft?.enabled);
     ms.mock = Boolean(c.microsoft?.mock);
+    ms.calendar = Boolean(c.microsoft?.calendar);
   }).catch(() => {});
   if (localStorage.getItem('token')) config.then(takeMsFromHash).then(loadMs);
   const u = localStorage.getItem('username') || '';

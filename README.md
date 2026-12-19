@@ -73,10 +73,11 @@ Microsoft (Word/OneDrive). Needs Troy IT to approve the app for students (reques
 MS_CLIENT_ID=c88ab2da-1345-4f31-bcb6-1be9bb683bcf   # Azure app "Student Academic Platform" (multi-tenant)
 MS_CLIENT_SECRET=...                                # Azure: Certificates & secrets
 # In Azure > Authentication add a Web redirect URI: https://zimaos-1.tail78c82d.ts.net/api/ms/callback
-MS_MOCK=1      # instead of the two above: a built-in sample OneDrive, for building and testing
+MS_CALENDAR=1  # Outlook calendar too. Only after IT approved Calendars.ReadBasic, or Microsoft sign-in stops working
+MS_MOCK=1      # instead of all the above: a built-in sample OneDrive and Outlook calendar, for building and testing
 ```
 
-Each device connects Microsoft on its own; the Microsoft sign-in is sealed with that device's session token like the Schoology key. Permissions asked: `User.Read`, `Files.ReadWrite`, `offline_access`.
+Each device connects Microsoft on its own; the Microsoft sign-in is sealed with that device's session token like the Schoology key. Permissions asked: `User.Read`, `Files.ReadWrite`, `offline_access`, and with `MS_CALENDAR=1` also `Calendars.ReadBasic` (titles, times and places, not descriptions or attachments). Outlook events are read for the days on screen and never stored; only the main calendar is shown, and nothing is written to Outlook.
 
 Other environment variables: `PORT` (3000), `HOST`, `ALLOWED_ORIGINS` (pages allowed to call the API from a browser, comma-separated, default `https://pqw-6533.github.io`), `SCHOOLOGY_DOMAIN` (default `troyschools.schoology.com`), `DATA_DIR` (Docker volume path).
 
@@ -160,6 +161,7 @@ Every request goes through `lib/guard.js` before anything else happens:
 | `lib/store.js` | Account list (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key boxes and per-session sealing |
 | `lib/materials.js` | Course folders/files and personal Schoology resources |
+| `lib/outlook.js`, `docs/outlook.js` | Outlook events in the calendar (read-only) and the sample events |
 | `lib/msgraph.js`, `lib/docx.js`, `lib/links.js` | Microsoft sign-in + OneDrive (Graph) calls and the sample drive (`MS_MOCK=1`); blank .docx maker; per-student document links |
 | `lib/account.js` | Resolve the trusted provider identity and isolated workspace owner from server records and the active session |
 | `lib/auth.js` | Password hashing, sessions (60 days, renewed on each visit), wrong-password lockout |

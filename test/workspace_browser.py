@@ -377,6 +377,55 @@ END:VCALENDAR"""
     print('PASS workspace',width)
 
 
+def run_outlook(browser, width, origin, token):
+    """The sample Outlook calendar: connect, browse, hide, disconnect."""
+    errors = []
+    page = browser.new_page(viewport=dict(width=width, height=840), timezone_id='America/Detroit')
+    page.set_default_timeout(6000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.route('**/api/me/summary*', lambda r: r.fulfill(json=dict(user=dict(uid=1, name='Sample'), provider='schoology',
+                                                                   sync=dict(complete=True), courses=[], assignments=[])))
+    page.add_init_script("localStorage.token="+json.dumps(token)+";localStorage.username='example';")
+    page.goto(origin+'/main.html')
+    page.click('[data-view=calendar]')
+    page.click('#ol-connect')
+    page.wait_for_selector('.toast')
+    page.click('[data-view=calendar]')
+    page.fill('#cal-date','2026-12-15')
+    page.wait_for_selector('.cal-agenda .cal-entry:has-text("Robotics club")')
+    assert 'Sample data' in page.inner_text('#outlook-calendar')
+    assert 'Room 214' in page.inner_text('.cal-agenda')
+    page.click('.cal-date[data-day="2026-12-17"]')
+    assert 'Book drive' in page.inner_text('.cal-agenda') and 'Math tutoring' in page.inner_text('.cal-agenda')
+    page.click('.cal-agenda .cal-entry:has-text("Math tutoring")')
+    assert '2026-12-17 14:30' in page.inner_text('#public-detail')
+    page.click('#school-close')
+    page.select_option('#cal-provider','outlook')
+    assert 'Math tutoring' in page.inner_text('.cal-agenda')
+    page.select_option('#cal-provider','')
+    page.click('#cal-next')
+    page.wait_for_selector('.cal-cell:has([data-day="2027-01-05"]):has-text("Robotics club")', state='attached')
+    page.click('#cal-prev')
+    page.uncheck('#ol-show')
+    assert 'Math tutoring' not in page.inner_text('#calendar-body')
+    page.reload()
+    page.click('[data-view=calendar]')
+    page.wait_for_selector('#ol-show')
+    assert not page.is_checked('#ol-show')
+    page.check('#ol-show')
+    page.fill('#cal-date','2026-12-17')
+    page.wait_for_selector('.cal-agenda .cal-entry:has-text("Math tutoring")')
+    page.click('#btn-account')
+    page.click('#ms-disconnect')
+    page.wait_for_selector('#ms-connect')
+    page.click('[data-view=calendar]')
+    assert page.is_visible('#ol-connect')
+    assert 'Math tutoring' not in page.inner_text('#calendar-body')
+    assert not errors, errors
+    page.close()
+    print('PASS outlook',width)
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
     for width in [1280,390]:
@@ -387,5 +436,14 @@ with sync_playwright() as playwright:
                 try:
                     port, token, other, oauth = json.loads(proc.stdout.readline())
                     run(browser,width,'http://127.0.0.1:'+str(port),token,other,oauth)
+                finally:
+                    proc.terminate()
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory,'docs').symlink_to(ROOT/'docs',target_is_directory=True)
+            with subprocess.Popen(['node','--input-type=module','-e',SERVER,str(ROOT)], cwd=directory,
+                                  stdout=subprocess.PIPE, text=True, env={**os.environ,'MS_MOCK':'1'}) as proc:
+                try:
+                    port, token, *_ = json.loads(proc.stdout.readline())
+                    run_outlook(browser,width,'http://127.0.0.1:'+str(port),token)
                 finally:
                     proc.terminate()

@@ -10,6 +10,7 @@ import path from 'node:path';
 delete process.env.MS_MOCK;
 process.env.MS_CLIENT_ID = 'synthetic-client';
 process.env.MS_CLIENT_SECRET = 'synthetic-secret';
+process.env.MS_CALENDAR = '1';
 const cwd = process.cwd();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sap-ms-life-'));
 process.chdir(dir);
@@ -41,7 +42,7 @@ global.fetch = async (url, opt = {}) => {
   if (u.hostname === 'graph.microsoft.com') {
     const access = opt.headers.Authorization.slice('Bearer '.length);
     ms.graphCalls.push(access);
-    const special = await ms.onGraph?.(access);
+    const special = await ms.onGraph?.(access, u, opt);
     return special || Response.json(u.pathname.endsWith('/me') ? { id: 'id', displayName: 'for ' + access } : { value: [{ id: 'f1', name: 'Essay.docx' }] });
   }
   throw Error('unexpected ' + url);
@@ -311,4 +312,47 @@ test('a pasted link that needs no Microsoft lookup works with or without a conne
   const before = ms.graphCalls.length;
   assert.equal((await call('POST', '/api/me/links', { ...A, url: 'https://notability.com/n/1' })).status, 200);
   assert.equal(ms.graphCalls.length, before);
+});
+
+// --- Outlook calendar ---
+const outlook = () => call('GET', '/api/me/ms/calendar?from=2026-12-01&to=2026-12-31');
+const row = (n) => ({ id: 'e' + n, subject: 'Event ' + n, start: { dateTime: '2026-12-15T20:00:00.0000000', timeZone: 'UTC' }, end: { dateTime: '2026-12-15T21:00:00.0000000', timeZone: 'UTC' } });
+test('Outlook: asks for UTC and basic fields, follows every page', async () => {
+  await connect();
+  assert.match(ms.tokenCalls.at(-1).scope, /Calendars\.ReadBasic/);
+  const asked = [];
+  ms.onGraph = async (_, u, opt) => {
+    asked.push([u, opt.headers.Prefer]);
+    return Response.json(asked.length === 1 ? { value: [row(1)], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/calendarView?$skip=1' } : { value: [row(2)] });
+  };
+  const r = await outlook();
+  assert.deepEqual([r.status, r.data.partial, r.data.events.map((e) => e.title)], [200, false, ['Event 1', 'Event 2']]);
+  const [u] = asked[0];
+  assert.equal(u.pathname, '/v1.0/me/calendarView');
+  assert.deepEqual([u.searchParams.get('startDateTime'), u.searchParams.get('endDateTime')], ['2026-11-30T00:00:00Z', '2027-01-02T00:00:00Z']);
+  assert.doesNotMatch(u.searchParams.get('$select'), /body|attendees/);
+  assert.ok(asked.every(([, prefer]) => prefer === 'outlook.timezone="UTC"'));
+});
+test('Outlook: a next page somewhere else is never followed, endless pages are cut off and reported', async () => {
+  await connect();
+  ms.onGraph = async () => Response.json({ value: [row(1)], '@odata.nextLink': 'https://evil.example/v1.0/me' });
+  assert.equal((await outlook()).status, 502);
+  let n = 0;
+  ms.onGraph = async () => Response.json({ value: [row(++n)], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/calendarView?$skip=' + n });
+  const r = await outlook();
+  assert.deepEqual([r.data.partial, r.data.events.length], [true, 10]);
+});
+test('Outlook: not allowed by the school keeps the connection, disconnecting meanwhile returns nothing', async () => {
+  await connect();
+  ms.onGraph = async () => new Response(null, { status: 403 });
+  assert.equal((await outlook()).status, 403);
+  assert.ok(stored());
+  const held = gate(), before = ms.graphCalls.length;
+  ms.onGraph = async () => { await held.wait; return Response.json({ value: [row(1)] }); };
+  const pending = outlook();
+  await until(() => ms.graphCalls.length > before);
+  await call('POST', '/api/me/ms/disconnect');
+  held.open();
+  const r = await pending;
+  assert.deepEqual([r.status, r.data.events], [409, undefined]);
 });

@@ -41,7 +41,7 @@ const A = { sectionId: 111, assignmentId: 222 };
 
 test('config says Microsoft is on in test mode', async () => {
   const r = await call('GET', '/api/config');
-  assert.deepEqual(r.data.microsoft, { enabled: true, mock: true });
+  assert.deepEqual(r.data.microsoft, { enabled: true, mock: true, calendar: true });
 });
 
 test('paste any https link; list; remove', async () => {
@@ -174,4 +174,49 @@ test('Microsoft redirect must still belong to a live session on callback',async(
   const callback=await call('GET',url.pathname+url.search,null,'none');
   assert.doesNotMatch(callback.headers.Location,/ms_handoff/);
   assert.match(callback.headers.Location,/ms_error/);
+});
+
+test('Outlook sample events: connected devices only, checked dates, cancelled ones left out', async () => {
+  const at = (from, to, owner) => call('GET', `/api/me/ms/calendar?from=${from}&to=${to}`, null, owner);
+  assert.equal((await call('GET', '/api/config')).data.microsoft.calendar, true);
+  const device = auth.newSession('student', creds);
+  assert.equal((await at('2026-12-01', '2026-12-31', device)).data.code, 'ms_signed_out');
+  assert.equal((await call('POST', '/api/me/ms/finish', { handoff: await connect(device) }, device)).status, 200);
+  const r = await at('2026-12-01', '2026-12-31', device);
+  assert.equal(r.data.partial, false);
+  const titles = new Set(r.data.events.map((e) => e.title));
+  assert.deepEqual([...titles].sort(), ['Book drive', 'Counselor meeting', 'Math tutoring', 'Robotics club']);
+  const club = r.data.events.find((e) => e.startAt === Date.parse('2026-12-15T15:00:00-05:00'));
+  assert.deepEqual([club.title, club.location, club.repeats, club.capabilities.edit], ['Robotics club', 'Room 214', true, false]);
+  const drive = r.data.events.find((e) => e.allDay);
+  assert.deepEqual([drive.startAt, drive.endAt], ['2026-12-16', '2026-12-18']);
+  const summer = await at('2027-03-16', '2027-03-16', device); // daylight saving time
+  assert.ok(summer.data.events.some((e) => e.startAt === Date.parse('2027-03-16T15:00:00-04:00')));
+  for (const [from, to] of [['2026-12-31', '2026-12-01'], ['2026-12-01', '2027-03-01'], ['2026-02-30', '2026-03-01'], ['', ''], ['x', '2026-12-01']])
+    assert.equal((await at(from, to, device)).status, 400, from + ' ' + to);
+  await call('POST', '/api/me/ms/disconnect', {}, device);
+  assert.equal((await at('2026-12-01', '2026-12-31', device)).status, 409);
+});
+
+test('Outlook rows: odd ones are reported, never guessed', async () => {
+  const { shapeEvents } = await import('../lib/outlook.js');
+  const t = (dateTime, timeZone = 'UTC') => ({ dateTime, timeZone });
+  const ok = { id: 'a', subject: ' Club\n', start: t('2026-12-15T20:00:00.0000000'), end: t('2026-12-15T21:00:00.0000000'), webLink: 'https://outlook.office365.com/owa/?x=1' };
+  const good = shapeEvents([ok, { ...ok, id: 'b', subject: null, end: ok.start }, { ...ok, id: 'c', isCancelled: true }]);
+  assert.equal(good.partial, false);
+  assert.deepEqual(good.events.map((e) => [e.title, e.point, e.url]), [['Club', false, 'https://outlook.office365.com/owa/?x=1'], ['—', true, 'https://outlook.office365.com/owa/?x=1']]);
+  for (const bad of [{ ...ok, id: '' }, { ...ok, start: t('soon') }, { ...ok, start: t('2026-12-15T20:00:00', 'Eastern Standard Time') },
+    { ...ok, end: t('2026-12-15T19:00:00') }, { ...ok, isAllDay: true }, null]) {
+    assert.deepEqual(shapeEvents([bad]), { events: [], partial: true });
+  }
+  for (const webLink of ['javascript:alert(1)', 'https://outlook.com.evil.example/', 'http://outlook.com/'])
+    assert.equal(shapeEvents([{ ...ok, webLink }]).events[0].url, null);
+  assert.equal(shapeEvents([ok], false).partial, true, 'a list that was cut off');
+});
+
+test('the calendar permission is asked only when it is turned on', async () => {
+  const { msConfig, authorizeUrl } = await import('../lib/msgraph.js');
+  const scope = (extra) => new URL(authorizeUrl(msConfig({ MS_CLIENT_ID: 'a', MS_CLIENT_SECRET: 'b', ...extra }), 'https://x.example/', 's', 'v')).searchParams.get('scope');
+  assert.doesNotMatch(scope({}), /Calendars/);
+  assert.match(scope({ MS_CALENDAR: '1' }), / Calendars\.ReadBasic$/);
 });

@@ -25,6 +25,7 @@ import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/st
 import { saveAccountKeys, unlockKeys, removeKeys, dropOldKeyFile } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
+import { eventRange, shapeEvents } from './lib/outlook.js';
 import { courseFolder, myResources, assignmentFiles, clearMaterials } from './lib/materials.js';
 import { scrubBackups, flushDeleted } from './lib/db.js';
 import { InputError, clientIp, checkRequestLine, checkJsonType, checkJsonShape, fields, rules, uploadName, uploadType, uploadBytes, securityHeaders } from './lib/guard.js';
@@ -196,7 +197,7 @@ async function api(req, res, url) {
     return send(res,200,publicCalendar.day(date));
   }
   if (route === 'GET /api/config') {
-    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock } });
+    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock, calendar: MS.enabled && MS.calendar } });
   }
 
   // "Sign in with Schoology", step 1: get a request token and send the browser to Schoology.
@@ -602,6 +603,19 @@ async function api(req, res, url) {
     try {
       const items = q ? await g.search(q) : await g.children(folder);
       return active() && g.connected() ? send(res, 200, { items }) : msGone();
+    } catch (e) { return msFail(e, g); }
+  }
+  // Outlook events for the days on screen. Read every time, never stored.
+  if (route === 'GET /api/me/ms/calendar') {
+    if (!MS.calendar) return send(res, 404, { error: 'The Outlook calendar is not turned on here' });
+    const g = graph();
+    if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
+    const range = eventRange(url.searchParams.get('from'), url.searchParams.get('to'));
+    if (!range) return send(res, 400, { error: 'Bad dates' });
+    if (limited(username + ':mscalendar', 40)) return send(res, 429, { error: 'Try again later' });
+    try {
+      const { rows, complete } = await g.calendarView(range);
+      return active() && g.connected() ? send(res, 200, shapeEvents(rows, complete)) : msGone();
     } catch (e) { return msFail(e, g); }
   }
   if (route === 'POST /api/me/ms/create') {

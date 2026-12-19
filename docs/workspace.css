@@ -127,11 +127,11 @@
 #calendar-files input[type=checkbox] { width:1.2rem; height:1.2rem; flex:none; accent-color:var(--accent); }
 #ics-error { color:var(--text); font-weight:bold; }
 
-#public-calendars fieldset { min-width:0; border:1px solid var(--border); border-radius:var(--radius-lg); padding:.65rem 1rem; margin-block: .8rem; }
+#public-calendars fieldset, #outlook-calendar fieldset { min-width:0; border:1px solid var(--border); border-radius:var(--radius-lg); padding:.65rem 1rem; margin-block: .8rem; }
 #public-calendars .sources { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
-#public-calendars label { display:flex; flex:1 1 13rem; gap:.5rem; align-items:center; padding-block:.4rem; cursor:pointer; }
-#public-calendars small { display:block; color:var(--text); opacity:.85; }
-#public-calendars input { accent-color:var(--accent); width:1.15rem; height:1.15rem; flex:none; }
+#public-calendars label, #outlook-calendar label { display:flex; flex:1 1 13rem; gap:.5rem; align-items:center; padding-block:.4rem; cursor:pointer; }
+#public-calendars small, #outlook-calendar small { display:block; color:var(--text); opacity:.85; }
+#public-calendars input, #outlook-calendar input { accent-color:var(--accent); width:1.15rem; height:1.15rem; flex:none; }
 #public-detail { overflow-wrap:anywhere; }
 #public-detail p { white-space:pre-wrap; margin-block:.8rem; }
 #public-detail a { color:var(--accent); }
