@@ -189,7 +189,13 @@ def run(browser, width, origin, token, second, oauth):
     page.click('#cal-next')
     assert page.input_value('#cal-date') == '2027-01-19'
     page.click('#cal-prev')
-    page.click('[data-day="2026-12-19"]')
+    page.click('.cal-date[data-day="2026-12-18"]')
+    page.click('.cal-date[data-day="2026-12-19"]')
+    assert page.get_attribute('[data-period=month]','aria-pressed') == 'true', 'choosing a day keeps the month'
+    assert page.locator('.cal-month').count() == 1 and page.locator('.cal-agenda').count() == 1
+    assert page.get_attribute('.cal-date[data-day="2026-12-19"]','aria-pressed') == 'true'
+    assert 'December 19' in page.inner_text('.cal-agenda h3') and 'Portfolio' in page.inner_text('.cal-agenda')
+    page.click('[data-period=day]')
     board='[data-school="troy-board"]'
     page.wait_for_selector(board)
     assert not page.is_checked(board)

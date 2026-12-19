@@ -539,7 +539,7 @@ async function api(req, res, url) {
     const used = g.used;
     if (used) setSessionSecret(req, 'ms', null, (now) => now?.conn === used.conn && now.access === used.access && now.refresh === used.refresh);
   };
-  const msGone = () => (active() ? send(res, 409, { error: 'Microsoft was disconnected', code: 'ms_signed_out' }) : signedOut());
+  const msGone = (error = 'Microsoft was disconnected') => (active() ? send(res, 409, { error, code: 'ms_signed_out' }) : signedOut());
   const msFail = (e, g) => {
     if (!(e instanceof GraphError)) throw e;
     if (!active()) return signedOut();
@@ -615,7 +615,8 @@ async function api(req, res, url) {
     const title = String(b.title || '').slice(0, 200);
     try {
       const item = await g.createDocx(`School/${safeName(b.course, 60)}`, safeName(title) + '.docx', title);
-      if (!active()) return signedOut();
+      // The sign-in that made it must still be the connected one, or nothing is linked.
+      if (!active() || !g.connected()) return msGone('Microsoft was disconnected. The document is in your OneDrive but was not linked.');
       const link = addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'created' });
       return send(res, 200, { link, item });
     } catch (e) { return msFail(e, g); }
@@ -634,16 +635,17 @@ async function api(req, res, url) {
       if (b.itemId) { // picked from OneDrive
         if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
         const item = await g.item(String(b.itemId).slice(0, 200));
-        if (!active()) return signedOut();
+        if (!active() || !g.connected()) return msGone();
         if (item.kind !== 'file') return send(res, 400, { error: 'Pick a file, not a folder' });
         return send(res, 200, { link: addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'picked' }) });
       }
       let u;
       try { u = new URL(String(b.url || '').trim()); } catch { return send(res, 400, { error: 'Paste a full link that starts with https://' }); }
       if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2000) return send(res, 400, { error: 'Paste a full link that starts with https://' });
-      const item = g && /sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$|\.invalid$/.test(u.hostname) ? await g.fromShareUrl(u.href) : null;
+      const lookup = g && /sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$|\.invalid$/.test(u.hostname);
+      const item = lookup ? await g.fromShareUrl(u.href) : null;
       const name = safeName(b.name, 120) !== 'Untitled' ? safeName(b.name, 120) : (item?.name || nameForUrl(u));
-      if (!active()) return signedOut();
+      if (!active() || (lookup && !g.connected())) return msGone(); // a link that never asked Microsoft is unaffected
       return send(res, 200, { link: addLink(username, key, item
         ? { kind: 'onedrive', itemId: item.id, name, webUrl: item.webUrl || u.href, via: 'pasted' }
         : { kind: 'url', name, webUrl: u.href, via: 'pasted' }) });

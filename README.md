@@ -28,7 +28,7 @@ See [verified calendars, synchronization and school-day data](TROY-CALENDARS.md)
 
 On the main dashboard, use **+ Assignment** or **+ Course** for personal work. Open a card to edit, duplicate an assignment, or customize an imported record. **Reset** removes one override when saved. **Restore originals** clears all personal fields on that item, including notes. **Archived** lets you reopen hidden items and clear their archive checkbox. Reassign linked work before deleting a personal course.
 
-Open **Calendar** for month, week and day views. Select a day, add a personal event or study session, or open an assignment and change its personal deadline. Conflicting deadlines appear together. All-day events end on the first day outside the event. Use **Calendar settings** for the display timezone, first weekday and default view.
+Open **Calendar** for month, week and day views. Select a day in the month to list its entries below, add a personal event or study session, or open an assignment and change its personal deadline. Conflicting deadlines appear together. All-day events end on the first day outside the event. Use **Calendar settings** for the display timezone, first weekday and default view.
 
 Personal work persists in `data/workspace.sqlite`. Refresh another device to pick up changes. If edits conflict, copy the unsaved text, refresh and review the latest version. Previously saved device-only checks stay in their original browser storage and are not imported.
 

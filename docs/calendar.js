@@ -134,10 +134,11 @@ const PlannerCalendar = (() => {
       view=b.dataset.period;
       redraw(`[data-period="${view}"]`);
     });
+    // Stay in the month: the chosen day's entries are listed under it.
     body.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
       selected=b.dataset.day;
-      view='day';
-      redraw('[data-period="day"]');
+      redraw(`.cal-date[data-day="${selected}"]`);
+      if (b.classList.contains('cal-more')) body.querySelector('.cal-agenda').scrollIntoView({block:'nearest'});
     });
     for (const [name,direction] of [['prev',-1],['next',1]]) {
       $('cal-'+name).onclick=()=>{

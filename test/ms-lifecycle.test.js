@@ -250,3 +250,65 @@ test('logout during a callback gives no hand-off', async () => {
   held.open();
   assert.equal((await pending).get('ms_handoff'), null);
 });
+
+// Creating, picking and pasting a document while the connection changes.
+const A = { sectionId: 111, assignmentId: 222 };
+const linked = async (owner = token) => (await call('GET', '/api/me/links', null, owner)).data.links['111:222'] || [];
+const doc = () => Response.json({ id: 'doc1', name: 'Lab.docx', webUrl: 'https://school.sharepoint.com/doc1' });
+const SHARE = 'https://school.sharepoint.com/doc1';
+const operations = {
+  create: () => call('POST', '/api/me/ms/create', { ...A, title: 'Lab', course: 'Bio' }),
+  pick: () => call('POST', '/api/me/links', { ...A, itemId: 'doc1' }),
+  paste: () => call('POST', '/api/me/links', { ...A, url: SHARE }),
+};
+const changes = {
+  disconnecting: async () => { await call('POST', '/api/me/ms/disconnect'); },
+  reconnecting: async () => { await call('POST', '/api/me/ms/disconnect'); await connect(); },
+  'replacing the connection': () => connect(),
+};
+for (const [what, operate] of Object.entries(operations)) {
+  for (const [how, change] of Object.entries(changes)) {
+    for (const waiting of ['Graph', 'a refresh']) {
+      test(`${what}: ${how} while waiting for ${waiting} saves no link`, async () => {
+        await connect();
+        const old = stored(), g = gate();
+        let held = false;
+        if (waiting === 'Graph') ms.onGraph = async (access) => { if (access === old.access) { held = true; await g.wait; return doc(); } };
+        else { expire(); ms.onToken = async (p) => { if (p.refresh_token === old.refresh) { held = true; await g.wait; } }; }
+        const pending = operate();
+        await until(() => held);
+        await change();
+        const fresh = stored();
+        g.open();
+        const r = await pending;
+        assert.deepEqual([r.status, r.data.code], [409, 'ms_signed_out']);
+        assert.deepEqual(await linked(), []);
+        assert.deepEqual(stored(), fresh, 'the newer connection is untouched');
+      });
+    }
+  }
+  test(`${what}: still links when the connection stays, also across its own token refresh`, async () => {
+    await connect(); expire();
+    ms.onGraph = async () => doc();
+    assert.equal((await operate()).status, 200);
+    assert.deepEqual((await linked()).map((l) => [l.kind, l.itemId]), [['onedrive', 'doc1']]);
+  });
+  test(`${what}: signing out meanwhile saves no link`, async () => {
+    await connect();
+    const g = gate(), before = ms.graphCalls.length;
+    ms.onGraph = async () => { await g.wait; return doc(); };
+    const pending = operate();
+    await until(() => ms.graphCalls.length > before);
+    await call('POST', '/api/logout');
+    g.open();
+    assert.equal((await pending).status, 401);
+    assert.deepEqual(await linked(auth.newSession(name, { key: 'k', secret: 's' })), []);
+  });
+}
+test('a pasted link that needs no Microsoft lookup works with or without a connection', async () => {
+  assert.equal((await operations.paste()).data.link.kind, 'url');
+  await connect();
+  const before = ms.graphCalls.length;
+  assert.equal((await call('POST', '/api/me/links', { ...A, url: 'https://notability.com/n/1' })).status, 200);
+  assert.equal(ms.graphCalls.length, before);
+});
