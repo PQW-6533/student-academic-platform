@@ -258,3 +258,66 @@ test('course points add up graded items, skipping excused and ungraded',async()=
       {assignment_id:5,grade:0,max_points:10,exception:1},{assignment_id:6,grade:null,max_points:10}]}]}]});
   assert.deepEqual(d.courses[0].points,{earned:27.5,possible:30});
 });
+
+// --- past gradebooks shown in a current course (schedule changes) ---
+const book = (section_id, grade, ids) => ({ section_id, final_grade: [{ period_id: 'final', grade }],
+  period: [{ period_id: 'p', period_title: 'Q', assignment: ids.map(assignment_id => ({ assignment_id, grade: 9, max_points: 10 })) }] });
+const schedule = (grades, { current = [1], work = { 1: [3] }, name = () => 'Bio', ...rest } = {}) => buildSummary({ ...fixture,
+  sections: async () => current.map(id => ({ id, course_title: name(id), section_title: String(id) })),
+  section: async id => ({ course_title: name(id), section_title: String(id) }),
+  assignments: async id => (work[id] || []).map(a => ({ id: a, title: 'Work ' + a })),
+  grades: async () => grades, ...rest });
+/** Same answer whatever order Schoology uses. */
+async function bothOrders(grades, options) {
+  const view = d => ({ sync: d.sync, courses: d.courses.map(c => [String(c.id), c.grade, Boolean(c.gradeUnknown), c.gradebook?.length ?? null, c.mergedFrom ?? null]).sort() });
+  const a = view(await schedule(grades, options)), b = view(await schedule([...grades].reverse(), options));
+  assert.deepEqual(a, b, 'does not depend on response order');
+  return a;
+}
+const ambiguous = [{ scope: 'overall', reason: 'ambiguous', count: 1 }];
+
+test('several past courses with the same name: shared assignments decide, not order', async () => {
+  const r = await bothOrders([book(8, 70, [50]), book(9, 95, [3])]);
+  assert.deepEqual(r.courses, [['1', 95, false, 1, 9], ['8', 70, false, 1, null]]);
+  assert.equal(r.sync.complete, true);
+});
+test('several past courses that could match: grade unknown, reported, all kept', async () => {
+  for (const [grades, options] of [
+    [[book(8, 70, [3]), book(9, 95, [3])], {}],             // both share the work
+    [[book(8, 70, [50]), book(9, 95, [60])], { work: {} }], // nothing to compare
+  ]) {
+    const r = await bothOrders(grades, options);
+    assert.deepEqual(r.courses, [['1', null, true, null, null], ['8', 70, false, 1, null], ['9', 95, false, 1, null]]);
+    assert.deepEqual(r.sync.errors, ambiguous);
+    assert.equal(r.sync.completeness.grades, false, 'so the average is not shown');
+  }
+});
+test('a past course whose work does not match is a different course', async () => {
+  const r = await bothOrders([book(8, 70, [50]), book(9, 95, [60])]);
+  assert.deepEqual(r.courses.map(c => c[1]), [null, 70, 95]);
+  assert.equal((await bothOrders([book(9, 95, [60])])).courses[0][1], null);
+  assert.equal(r.sync.complete, true, 'nothing is ambiguous');
+});
+test('an empty new section still recovers the only past course of that name', async () => {
+  assert.deepEqual((await bothOrders([book(9, 95, [60])], { work: {} })).courses, [['1', 95, false, 1, 9]]);
+});
+test('one past course and two current ones: shared work picks one, otherwise unknown', async () => {
+  const r = await bothOrders([book(9, 95, [3])], { current: [1, 2], work: { 1: [4], 2: [3] } });
+  assert.deepEqual(r.courses, [['1', null, false, null, null], ['2', 95, false, 1, 9]]);
+  const none = await bothOrders([book(9, 95, [60])], { current: [1, 2], work: {} });
+  assert.deepEqual(none.courses.map(c => [c[1], c[2]]), [[null, true], [null, true], [95, false]]);
+  assert.deepEqual(none.sync.errors, [{ ...ambiguous[0], count: 2 }]);
+  const both = await bothOrders([book(9, 95, [3])], { current: [1, 2], work: { 1: [3], 2: [3] } });
+  assert.ok(both.courses.slice(0, 2).every(c => c[1] === null && c[2]));
+});
+test('when the assignments could not be loaded, a name alone is not enough', async () => {
+  const d = await schedule([book(9, 95, [3])], { assignments: async () => { throw { status: 503 }; } });
+  assert.equal(d.courses[0].grade, null);
+  assert.equal(d.courses[0].gradeUnknown, true);
+});
+test("a current course's own grade is never replaced or marked unknown", async () => {
+  const own = { section_id: 1, final_grade: [{ period_id: 'final', grade: 88 }], period: [{ period_id: 'p', assignment: [] }] };
+  const r = await bothOrders([own, book(8, 70, [3]), book(9, 95, [3])]);
+  assert.deepEqual(r.courses[0].slice(0, 3), ['1', 88, false]);
+  assert.equal(r.sync.complete, true);
+});

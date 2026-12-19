@@ -613,7 +613,7 @@ function renderCourse(keepFiles = false) {
       </div>
       ${ring(c.pct ?? 0, c.color, pctText(c.grade))}
     </div>
-  </div>${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
+  </div>${c.gradeUnknown ? `<p class="banner" role="status" style="margin:0.8rem 0 0;">${t('co.gradeUnknown')}</p>` : ''}${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
   ${c.error ? `<p class="banner" style="margin:0.8rem 0 0;">${t('co.loadErr')}</p>` : ''}${Workspace.details(c)}`;
   Workspace.bind(c); // Customize is on every tab
   document.querySelector('#course-tabs [data-ctab="files"]').classList.toggle('hidden', c.manual); // personal courses have no Schoology files
@@ -889,7 +889,7 @@ function renderMsCard() {
 }
 $('ms-connect').onclick = msConnect;
 $('ms-disconnect').onclick = async () => {
-  try { await call('POST', '/api/me/ms/disconnect'); } catch {}
+  try { await call('POST', '/api/me/ms/disconnect'); } catch (e) { return showToast(e.message); } // still connected
   ms.connected = false;
   ms.account = null;
   renderMsCard();

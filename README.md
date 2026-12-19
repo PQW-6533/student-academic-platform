@@ -156,7 +156,7 @@ Every request goes through `lib/guard.js` before anything else happens:
 | `lib/schoology.js` | Schoology REST client: OAuth 1.0a (two-legged personal keys and three-legged sign-in), file upload, submissions |
 | `lib/summary.js`, `lib/schoology-model.js`, `lib/time.js` | Bounded collection, provider field mapping and school calendar |
 | `lib/submission.js`, `docs/client.js` | Revision verification and shared browser transport |
-| `lib/db.js`, `lib/records.js` | SQLite store `data/app.sqlite` (owner-only, WAL): accounts, sessions, document links, encrypted key boxes. Old JSON files / `.enc` key files are imported on first use and kept as `*.migrated` backups; deleting or reconnecting an account also removes it from those |
+| `lib/db.js`, `lib/records.js` | SQLite store `data/app.sqlite` (owner-only, WAL): accounts, sessions, document links, encrypted key boxes. Old JSON files / `.enc` key files are imported on first use and kept as `*.migrated` backups; an interrupted import is finished at the next start without reading the file again, and deleting or reconnecting an account also removes it from the old files and backups |
 | `lib/store.js` | Account list (uid, name, password hash; no keys) |
 | `lib/vault.js` | Per-user encrypted key boxes and per-session sealing |
 | `lib/materials.js` | Course folders/files and personal Schoology resources |

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
-import { saveAccountKeys, unlockKeys, removeKeys } from './lib/vault.js';
+import { saveAccountKeys, unlockKeys, removeKeys, dropOldKeyFile } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
 import { msConfig, newVerifier, authorizeUrl as msAuthorizeUrl, exchangeCode, Graph, MockGraph, GraphError, safeName } from './lib/msgraph.js';
 import { courseFolder, myResources, assignmentFiles, clearMaterials } from './lib/materials.js';
@@ -91,9 +91,18 @@ const pendingLogins = new Map(); // request token -> { tokenSecret, returnTo, ex
 // Microsoft (OneDrive/Word): MS_CLIENT_ID + MS_CLIENT_SECRET, or MS_MOCK=1 for the sample drive.
 const MS = msConfig();
 const msPending = new Map(); // state -> { username, session, verifier, returnTo, exp }
-const msHandoffs = new Map(); // one-time id -> { username, session, tokens, exp }
+const msHandoffs = new Map(); // one-time id -> { username, session, state, tokens, exp }
+// session -> { state, exp }: the sign-in this device started last. Anything older is refused at every
+// step, and so is the last one after disconnecting or signing out.
+const msLatest = new Map();
+const msCurrent = (p) => Boolean(p) && msLatest.get(p.session)?.state === p.state;
+/** Forget unfinished Microsoft sign-ins; ones waiting for Microsoft's answer are refused when it comes. */
+function dropMs(match) {
+  for (const m of [msPending, msHandoffs]) for (const [id, entry] of m) if (match(entry)) m.delete(id);
+  for (const [session, entry] of msLatest) if (match({ ...entry, session })) msLatest.delete(session);
+}
 const msRedirect = (req) => (PUBLIC_URL || `http://${req.headers.host}`) + '/api/ms/callback';
-const sweepMs = () => { const now = Date.now(); for (const m of [msPending, msHandoffs]) for (const [k, v] of m) if (v.exp < now) m.delete(k); };
+const sweepMs = () => { const now = Date.now(); for (const m of [msPending, msHandoffs, msLatest]) for (const [k, v] of m) if (v.exp < now) m.delete(k); };
 // Pages hosted elsewhere (GitHub Pages) may call this API from the browser.
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://pqw-6533.github.io').split(',').map((o) => o.trim()).filter(Boolean);
 
@@ -212,7 +221,7 @@ async function api(req, res, url) {
     const state = url.searchParams.get('state') || '';
     const pending = msPending.get(state);
     msPending.delete(state);
-    if (!pending) return backTo(res, safeReturn(req, ''), { ms_error: 'Microsoft sign-in took too long or was cancelled. Please try again.' });
+    if (!pending || !msCurrent({ ...pending, state })) return backTo(res, pending?.returnTo || safeReturn(req, ''), { ms_error: 'Microsoft sign-in took too long or was cancelled. Please try again.' });
     const err = url.searchParams.get('error');
     if (err) {
       const msg = /AADSTS65001|consent|admin/i.test(url.searchParams.get('error_description') || '') || err === 'access_denied'
@@ -222,10 +231,10 @@ async function api(req, res, url) {
     try {
       const tokens = MS.mock ? { access: 'mock', refresh: 'mock', exp: Date.now() + 3600_000 }
         : await exchangeCode(MS, url.searchParams.get('code') || '', msRedirect(req), pending.verifier);
-      if (!sessionActive(pending.session, pending.username))
+      if (!msCurrent({ ...pending, state }) || !sessionActive(pending.session, pending.username))
         return backTo(res, pending.returnTo, { ms_error:'Microsoft sign-in expired. Please try again.' });
       const id = crypto.randomBytes(18).toString('base64url');
-      msHandoffs.set(id, { username: pending.username, session: pending.session, tokens, exp: Date.now() + 5 * 60_000 });
+      msHandoffs.set(id, { username: pending.username, session: pending.session, state, tokens, exp: Date.now() + 5 * 60_000 });
       return backTo(res, pending.returnTo, { ms_handoff: id });
     } catch {
       return backTo(res, pending.returnTo, { ms_error: 'Microsoft sign-in failed. Please try again.' });
@@ -276,9 +285,10 @@ async function api(req, res, url) {
     if (existing && (!validId(existing.uid) || String(existing.uid) !== uid)) return send(res, 409, { error: 'That username belongs to a different Schoology account' });
     const pw = hashPassword(password);
     endAllSessions(username);
+    dropMs((m) => m.username === username);
     saveAccountKeys(username, password, creds, () =>
       putUser(username, { uid, name: me.name_display, pw, savedAt: new Date().toISOString() }));
-    scrubBackups(username); // the old backup would keep the replaced key and password
+    scrubBackups(username); dropOldKeyFile(username); // the old backup would keep the replaced key and password
     verified.delete(username);
     clearFails(username);
     invalidate(username);
@@ -308,7 +318,7 @@ async function api(req, res, url) {
       creds = { key: record.key, secret: record.secret };
       const { key, secret, ...rest } = record;
       saveAccountKeys(username, password, creds, () => putUser(username, rest));
-      scrubBackups(username); // its backup holds the same key in plain text
+      scrubBackups(username); dropOldKeyFile(username); // its backup holds the same key in plain text
     } else {
       creds = unlockKeys(username, password);
     }
@@ -317,7 +327,9 @@ async function api(req, res, url) {
   }
 
   if (route === 'POST /api/logout') {
+    const ended = sessionId(req);
     const closing = endSession(req);
+    if (closing) dropMs((m) => m.session === ended);
     if (closing) invalidate(closing);
     return send(res, 200, { ok: true });
   }
@@ -509,25 +521,40 @@ async function api(req, res, url) {
   }
 
   // --- Microsoft / OneDrive and documents linked to assignments ---
+  // Each sign-in gets its own conn ID, kept with its tokens. Work started under one sign-in can then
+  // never save to, or clear, a later one.
   const graph = () => { // null until this device connected Microsoft
-    const tokens = MS.enabled ? sessionSecret(req, 'ms') : null;
-    if (!tokens) return null;
-    return MS.mock ? new MockGraph(username) : new Graph(MS, tokens, (t) => setSessionSecret(req, 'ms', t));
+    const first = MS.enabled ? sessionSecret(req, 'ms') : null;
+    if (!first) return null;
+    const read = () => { const now = sessionSecret(req, 'ms'); return now && now.conn === first.conn ? now : null; };
+    const conn = { key: sessionId(req) + ':' + first.conn, read,
+      save: (next, prev) => setSessionSecret(req, 'ms', { ...next, conn: first.conn },
+        (now) => now?.conn === first.conn && now.refresh === prev.refresh && now.access === prev.access) };
+    const g = MS.mock ? new MockGraph(username) : new Graph(MS, conn);
+    g.connected = () => Boolean(read());
+    return g;
   };
-  const msFail = (e) => {
-    if (e instanceof GraphError) {
-      if (e.status === 401) setSessionSecret(req, 'ms', null);
-      return send(res, e.status === 401 ? 409 : e.status, { error: e.message, code: e.status === 401 ? 'ms_signed_out' : undefined });
-    }
-    throw e;
+  // Microsoft refused these tokens: forget them, unless they were refreshed or replaced meanwhile.
+  const endMs = (g) => {
+    const used = g.used;
+    if (used) setSessionSecret(req, 'ms', null, (now) => now?.conn === used.conn && now.access === used.access && now.refresh === used.refresh);
+  };
+  const msGone = () => (active() ? send(res, 409, { error: 'Microsoft was disconnected', code: 'ms_signed_out' }) : signedOut());
+  const msFail = (e, g) => {
+    if (!(e instanceof GraphError)) throw e;
+    if (!active()) return signedOut();
+    if (e.status !== 401) return send(res, e.status, { error: e.message });
+    if (g) endMs(g);
+    return send(res, 409, { error: e.message, code: 'ms_signed_out' });
   };
   const assignmentRef = (b) => (validId(b.sectionId) && validId(b.assignmentId) ? linkKey(String(b.sectionId), String(b.assignmentId)) : null);
 
   if (route === 'GET /api/me/ms') {
     const g = graph();
     let account = null;
-    if (g) { try { account = await g.me(); } catch (e) { if (!(e instanceof GraphError)) throw e; if (e.status === 401) setSessionSecret(req, 'ms', null); } }
+    if (g) { try { account = await g.me(); } catch (e) { if (!(e instanceof GraphError)) throw e; if (e.status === 401) endMs(g); } }
     if (!active()) return signedOut();
+    if (g && !g.connected()) account = null;
     return send(res, 200, { enabled: MS.enabled, mock: MS.mock, connected: Boolean(account), account });
   }
   if (route === 'POST /api/me/ms/start') {
@@ -538,6 +565,8 @@ async function api(req, res, url) {
     sweepMs();
     const state = crypto.randomBytes(18).toString('base64url');
     const verifier = newVerifier();
+    dropMs((m) => m.session === sessionId(req)); // only the newest sign-in counts
+    msLatest.set(sessionId(req), { state, username, exp: Date.now() + 20 * 60_000 }); // outlives both steps
     msPending.set(state, { username, session: sessionId(req), verifier, returnTo: safeReturn(req, String(returnTo || '')), exp: Date.now() + 10 * 60_000 });
     const target = MS.mock ? `${PUBLIC_URL}/api/ms/callback?state=${state}&code=mock` : msAuthorizeUrl(MS, msRedirect(req), state, verifier);
     return send(res, 200, { url: target });
@@ -549,14 +578,17 @@ async function api(req, res, url) {
     const h = msHandoffs.get(String(handoff || ''));
     msHandoffs.delete(String(handoff || ''));
     // Only the session that started the sign-in can collect it.
-    if (!h || h.username !== username || h.session !== sessionId(req)) return send(res, 400, { error: 'Microsoft sign-in expired. Please try again.' });
-    setSessionSecret(req, 'ms', h.tokens);
+    if (!h || h.username !== username || h.session !== sessionId(req) || !msCurrent(h)) return send(res, 400, { error: 'Microsoft sign-in expired. Please try again.' });
+    msLatest.delete(h.session);
+    setSessionSecret(req, 'ms', { ...h.tokens, conn: crypto.randomBytes(12).toString('base64url') });
+    const g = graph();
     try {
-      const account = await graph().me();
-      return active() ? send(res, 200, { connected:true, account }) : signedOut();
-    } catch (e) { return msFail(e); }
+      const account = await g.me();
+      return active() && g.connected() ? send(res, 200, { connected:true, account }) : msGone();
+    } catch (e) { return msFail(e, g); }
   }
   if (route === 'POST /api/me/ms/disconnect') {
+    dropMs((m) => m.session === sessionId(req));
     setSessionSecret(req, 'ms', null);
     return send(res, 200, { connected: false });
   }
@@ -569,8 +601,8 @@ async function api(req, res, url) {
     if (!/^[\w!.-]{1,200}$/.test(folder)) return send(res, 400, { error: 'Bad folder' });
     try {
       const items = q ? await g.search(q) : await g.children(folder);
-      return active() ? send(res, 200, { items }) : signedOut();
-    } catch (e) { return msFail(e); }
+      return active() && g.connected() ? send(res, 200, { items }) : msGone();
+    } catch (e) { return msFail(e, g); }
   }
   if (route === 'POST /api/me/ms/create') {
     const g = graph();
@@ -586,7 +618,7 @@ async function api(req, res, url) {
       if (!active()) return signedOut();
       const link = addLink(username, key, { kind: 'onedrive', itemId: item.id, name: item.name, webUrl: item.webUrl, via: 'created' });
       return send(res, 200, { link, item });
-    } catch (e) { return msFail(e); }
+    } catch (e) { return msFail(e, g); }
   }
   if (route === 'GET /api/me/links') {
     return send(res, 200, { links: listLinks(username) });
@@ -597,9 +629,9 @@ async function api(req, res, url) {
     if (!active()) return signedOut();
     const key = assignmentRef(b);
     if (!key) return send(res, 400, { error: 'Bad assignment' });
+    const g = graph();
     try {
       if (b.itemId) { // picked from OneDrive
-        const g = graph();
         if (!g) return send(res, 409, { error: 'Connect Microsoft first', code: 'ms_signed_out' });
         const item = await g.item(String(b.itemId).slice(0, 200));
         if (!active()) return signedOut();
@@ -609,7 +641,6 @@ async function api(req, res, url) {
       let u;
       try { u = new URL(String(b.url || '').trim()); } catch { return send(res, 400, { error: 'Paste a full link that starts with https://' }); }
       if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2000) return send(res, 400, { error: 'Paste a full link that starts with https://' });
-      const g = graph();
       const item = g && /sharepoint\.com$|onedrive\.live\.com$|1drv\.ms$|\.invalid$/.test(u.hostname) ? await g.fromShareUrl(u.href) : null;
       const name = safeName(b.name, 120) !== 'Untitled' ? safeName(b.name, 120) : (item?.name || nameForUrl(u));
       if (!active()) return signedOut();
@@ -618,7 +649,7 @@ async function api(req, res, url) {
         : { kind: 'url', name, webUrl: u.href, via: 'pasted' }) });
     } catch (e) {
       if (e.status === 400) return send(res, 400, { error: e.message });
-      return msFail(e);
+      return msFail(e, g);
     }
   }
   if (route === 'DELETE /api/me/links') {
@@ -649,9 +680,7 @@ async function api(req, res, url) {
     clearMaterials(owner);
     removeAllLinks(username);
     endAllSessions(username);
-    for (const pending of [msPending, msHandoffs]) {
-      for (const [id, entry] of pending) if (entry.username === username) pending.delete(id);
-    }
+    dropMs((m) => m.username === username);
     verified.delete(username);
     invalidate(username);
     if (!viaSchoology) {
