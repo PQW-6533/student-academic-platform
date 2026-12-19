@@ -52,6 +52,7 @@ jobs:
           export CHROMIUM_PATH="$(which google-chrome)"
           python test/browser.py
           python test/workspace_browser.py
+          python test/demo_browser.py
 
   container:
     name: Docker SQLite recovery

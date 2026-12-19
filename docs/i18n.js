@@ -2,6 +2,7 @@
 // Keys ending in .body/.safety (used with data-i18n-html) are HTML written here, never user data.
 window.I18N = {
   en: {
+    'demo.enter':'Explore the demo · No sign-in',
     locked: 'Dropbox locked',
     invalidDue: 'Deadline unclear',
     'ti.check': 'Check previous submissions', 'ti.found': 'Schoology has a submitted revision. Check Schoology for its contents.', 'ti.none': 'No submitted revision found.',
@@ -131,6 +132,7 @@ window.I18N = {
   },
 
   zh: {
+    'demo.enter':'体验演示 · 无需登录',
     locked: '已禁止提交',
     invalidDue: '截止时间待核实',
     'ti.check': '查看历史提交', 'ti.found': 'Schoology 已有提交记录，请前往核对具体内容。', 'ti.none': '未查到已提交的版本。',

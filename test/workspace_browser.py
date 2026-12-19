@@ -167,6 +167,21 @@ def run(browser, width, origin, token, second, oauth):
     for tab in ['files','assign','grades']:
         page.click(f'[data-ctab={tab}]')
         assert page.is_visible('#ws-edit-course'), tab
+    # A local what-if scenario must leave the official course grade intact.
+    page.click('#course-body summary')
+    page.click('#grade-lab [data-add]')
+    page.fill('#grade-lab [data-field=grade-0]', '95')
+    assert '95.00%' in page.inner_text('#grade-lab [data-result]')
+    assert '88%' in page.inner_text('#course-head')
+    page.emulate_media(reduced_motion='reduce')
+    assert page.evaluate('''() => {
+        const b = document.querySelector('#btn-refresh');
+        b.classList.add('spinning');
+        const animation = getComputedStyle(b.querySelector('svg')).animationName;
+        b.classList.remove('spinning');
+        return animation === 'none';
+    }''')
+    page.emulate_media(reduced_motion='no-preference')
     # An assignment opened over the course page keeps its own Customize button.
     page.click('[data-ctab=assign]')
     page.click('#course-assign .task-card:has-text("Updated lab")')

@@ -1,0 +1,41 @@
+* {box-sizing:border-box}
+body {
+  --paper:#fff; --ink:#15354c; --sub:#475d6d; --line:#cedeeb; --accent:#146b67;
+  margin:auto; padding:0 5%; max-width:1090px; color:var(--ink);
+  font:1rem/1.55 system-ui,sans-serif; background:radial-gradient(ellipse at top right,#d8f1eb,transparent 58%),#f4f7fa;
+  min-height:100vh;
+}
+header {display:flex;align-items:center;gap:.7rem;padding:1.5rem 0;font-weight:700;border-bottom:1px solid var(--line)}
+header b {background:#225f78;color:white;padding:.45rem;border-radius:10px}
+header span {margin-left:auto}
+main {margin:clamp(1.6rem,6vh,5rem) 0}
+p,h1,h2 {margin:0}
+.eyebrow {font-size:.8rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+h1 {font-size:clamp(2rem,6vw,4rem);letter-spacing:-.045em;line-height:1.12;margin:.6rem 0}
+.subtitle {font-size:1.14rem}
+.paths {display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin:2rem 0 1rem}
+section {display:flex;flex-direction:column;gap:.8rem;border-radius:20px;padding:clamp(1.2rem,3vw,2rem);background:var(--paper);border:1px solid var(--line);box-shadow:0 10px 30px #102f4609}
+svg {width:32px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+h2 {font-size:1.35rem}
+span {font-size:.9rem;font-weight:500}
+p,footer {color:var(--sub)}
+section p:last-of-type {padding-bottom:.8rem}
+.demo {background:linear-gradient(120deg,#153751,#176361);color:white;border-color:transparent}
+.demo p {color:#e2f5f3}
+.demo svg {color:#9ee8d9}
+a {margin-top:auto;background:#225f78;color:white;font-weight:700;text-decoration:none;border-radius:10px;padding:.85rem 1rem}
+a::after {content:'→';float:right}
+.demo a {background:white;color:#153751}
+a:hover {text-decoration:underline}
+a:focus-visible {outline:4px solid #ef9b29;outline-offset:4px}
+.notice,footer {font-size:.9rem}
+footer {border-top:1px solid var(--line);padding:1rem 0 2rem}
+@media(max-width:720px) {
+  .paths {grid-template-columns:1fr;margin-top:1.3rem}
+  header {flex-wrap:wrap;font-size:.9rem;padding:1rem 0}
+  header span {margin:0}
+  section {gap:.45rem}
+}
+@media(prefers-color-scheme:dark) {
+  body {--paper:#1d2b36;--ink:#edf6ff;--sub:#c3d5dd;--line:#384b55;--accent:#9ee8d9;background:#111d26}
+}
