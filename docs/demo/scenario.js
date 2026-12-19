@@ -1,3 +1,5 @@
+import {sampleRows,shapeEvents} from '../outlook-model.js';
+
 // Synthetic snapshots. The recording clock is a Detroit wall time, independent of the device.
 export const base='2026-10-05';
 export const date=n=>Academic.advance(base,n);
@@ -43,9 +45,11 @@ export function create() {
         done:true,grade:practice?grade/2:grade,max:practice?50:100,category:categories[+practice]});
     }
   }
-  const events=[event('outlook','Counselor appointment',date(0),960,30),
-    event('personal','Piano lesson',date(1),1080,60)];
-  for(let i=0;i<21;i+=7) for(const n of [0,2]) events.push(event('outlook','Robotics practice',date(n+i),1020,90));
+  // Reuse the same synthetic Graph rows and UTC conversion as MS_MOCK.
+  const {events}=shapeEvents(sampleRows({start:base,end:date(14)}));
+  events.push(event('outlook','Counselor follow-up',date(0),960,30),
+    event('personal','Piano lesson',date(1),1080,60));
+  for(let i=0;i<21;i+=7) for(const n of [0,2]) events.push(event('outlook','Soccer practice',date(n+i),1020,90));
   const s={today:base,zh:false,courses,tasks,events,sessions:[],draft:null,history:[],step:0,serial:1,
     prefs:{start:960,end:1260,rest:10,days:[0,1,2,3,4]}};
   for(const [id,kind] of [['lab','missing'],['essay','soon'],['force','assessment']]) notify(s,kind,id);
@@ -64,26 +68,36 @@ export function period(s,id) {
 export function notify(s,kind,id,detail='') {
   s.history.unshift({kind,id,detail,at:now(s),unread:true});
 }
+// Compare snapshots by provider ID rather than inferring a change from a missing row.
+export function detectChanges(previous,current) {
+  const old=new Map(previous.map(a=>[a.id,a]));
+  const changes=[];
+  for(const a of current) {
+    const before=old.get(a.id);
+    if(!before) { changes.push(['posted',a.id]); continue; }
+    if(before.dueAt!==a.dueAt) changes.push(['deadline',a.id,stamp(before.dueAt)+' → '+stamp(a.dueAt)]);
+    if(before.grade!==a.grade) changes.push(['grade',a.id,(before.grade ?? '—')+' → '+(a.grade ?? '—')]);
+  }
+  return changes;
+}
 export function scenarioChange(s) {
   if(s.step>=4) return;
   s.draft=null;
+  const before=s.tasks.map(a=>({...a}));
   switch(s.step++) {
     case 0: {
-      const a=s.tasks.find(x=>x.id==='app'), old=a.dueAt;
+      const a=s.tasks.find(x=>x.id==='app');
       a.dueAt=time(date(3),17*60);
-      notify(s,'deadline',a.id,stamp(old)+' → '+stamp(a.dueAt));
       break;
     }
     case 1: {
       const a=task('vectors',0,'Vector warm-up','Homework',1,20,3,2);
       s.tasks.push(a);
-      notify(s,'posted',a.id);
       break;
     }
     case 2: {
-      const a=s.tasks.find(x=>x.id==='past0-4'), old=a.grade;
+      const a=s.tasks.find(x=>x.id==='past0-4');
       a.grade=94;
-      notify(s,'grade',a.id,old+' → '+a.grade);
       break;
     }
     case 3: {
@@ -96,4 +110,5 @@ export function scenarioChange(s) {
       break;
     }
   }
+  for(const change of detectChanges(before,s.tasks)) notify(s,...change);
 }

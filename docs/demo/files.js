@@ -19,8 +19,11 @@ export function read(source) {
        ['rrule','rdate','recurrence-id'].some(k=>row.hasProperty(k)) ||
        String(row.getFirstPropertyValue('status')).toUpperCase()==='CANCELLED') throw Error('event');
     const start=row.getFirstProperty('dtstart');
+    const startAt=value(start),allDay=start.type==='date',end=row.getFirstProperty('dtend');
+    if(row.hasProperty('duration')) throw Error('duration');
+    const endAt=end?value(end):allDay?Academic.advance(startAt,1):startAt;
     return Academic.normalize({id:'file:'+uid,provider:'ical',kind:'event',title,
-      startAt:value(start),endAt:value(row.getFirstProperty('dtend')),allDay:start.type==='date',
+      startAt,endAt,allDay,point:!allDay && !end,
       timezone:start.getParameter('tzid') || Academic.schoolZone});
   });
 }
@@ -35,7 +38,7 @@ export function write(s,events,privateMode=true) {
     row.addPropertyWithValue('summary',privateMode?'Busy':e.title);
     row.addPropertyWithValue('dtstamp',instant(now(s)));
     row.addPropertyWithValue('dtstart',e.allDay?ICAL.Time.fromDateString(e.startAt):instant(e.startAt));
-    if(e.endAt!=null) row.addPropertyWithValue('dtend',e.allDay?ICAL.Time.fromDateString(e.endAt):instant(e.endAt));
+    if(e.endAt!=null && !e.point) row.addPropertyWithValue('dtend',e.allDay?ICAL.Time.fromDateString(e.endAt):instant(e.endAt));
     root.addSubcomponent(row);
   }
   return root.toString()+'\r\n';

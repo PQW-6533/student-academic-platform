@@ -146,7 +146,7 @@ function agenda(day) {
   const schedule=school.status==='half'?tag(t('Half day · TSD','半天课 · 学区')):school.status==='closed'?tag(t('No school · TSD','不上课 · 学区')):'';
   return schedule+(items.map(e=>{
     const deadline=e.kind==='deadline';
-    const when=e.allDay?t('All day','全天'):deadline?stamp(e.startAt).slice(11):range(e);
+    const when=e.allDay?t('All day','全天'):deadline || e.point?stamp(e.startAt).slice(11):range(e);
     return `<div class="block ${e.provider}"><small>${esc(when)} · ${esc(e.provider)}</small><br>
       ${deadline?link(task(e.assignmentKey)):e.task?btn('plan',e.title,'','link'):esc(e.title)}
       ${e.completed?' ✓':''} ${conflict.includes(e)?tag(t('Overlap','冲突'),'warn'):''}</div>`;
@@ -164,7 +164,7 @@ function calendar() {
       <label>${t('Start','开始')}<input type="time" name="start" value="19:00" required></label>
       <label>min<input name="length" type="number" min="1" max="480" value="30" required></label>
       <button>${t('Add event','添加')}</button></form>`)}
-    ${panel(t('Calendar files · local only','日历文件 · 仅本地'),`<p>${t('Use synthetic .ics samples only. Single events with start and end, up to 128 KB. Imported titles and times stay in memory.','请仅用虚构 .ics 文件。限有开始结束的非重复事件，最大128 KB。仅在内存保存标题和时间。')}</p>
+    ${panel(t('Calendar files · local only','日历文件 · 仅本地'),`<p>${t('Use synthetic .ics samples only. Single events with explicit dates, up to 128 KB. Imported titles and times stay in memory.','请仅用虚构 .ics 文件。限有明确日期的非重复事件，最大128 KB。仅在内存保存标题和时间。')}</p>
       <div class="tools"><input id="file" type="file" accept=".ics" aria-label="iCalendar">
       <label><input id="mask" type="checkbox" checked>${t('Hide titles','隐藏标题')}</label>
       ${btn('export',t('Export displayed week (.ics)','导出本周 (.ics)'))}</div>
