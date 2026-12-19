@@ -226,7 +226,8 @@ test('school-day coverage excludes administrative outages and unexpanded activit
   assert.equal(snapshot.feeds.find(f=>f.id===activities.id).partial,true);
   assert.equal(service.day('2026-12-20').complete,true);
   assert.equal(service.day('2026-12-20').status,'closed');
-  assert.equal(service.day('2026-12-21').status,'unknown');
+  assert.equal(service.day('2026-12-21').status,'closed','published winter break');
+  assert.equal(service.day('2026-12-19').status,'unknown');
   advance(sixHours);
   feeds.set(high.url,()=>response(calendar())); // Correct structure, wrong calendar name.
   await service.refresh();
@@ -247,4 +248,64 @@ test('explicit cancellations can remove the last event without triggering the em
   assert.equal(district.stale,false);
   assert.deepEqual(district.events,[]);
   assert.equal(service.day('2026-12-20').status,'unknown');
+});
+
+test('feed gaps, stale data and cancellations cannot withdraw published dates',()=>{
+  const date='2027-02-16';
+  const {events,range}=publicEvents(sources[0],calendar(
+    event('a','Meeting','20270201'),event('b','Concert','20270228'),
+    event('c','Half Day','20270216'),event('c','Half Day','20270216',['STATUS:cancelled','SEQUENCE:2'])
+  ),1);
+  const feed={id:sources[0].id,syncedAt:1,events,range};
+  const high={id:'troy-high',events:[],syncedAt:1};
+  for (const flags of [{},{partial:true},{stale:true}]) {
+    const result=schoolDay({feeds:[{...feed,...flags},high]},date);
+    assert.equal(result.status,'closed');
+    assert.equal(result.complete,!flags.partial && !flags.stale);
+    assert.equal(result.stale,!!flags.stale);
+    assert.equal(result.evidence.length,1);
+    assert.equal(result.inPublishedTerm,true);
+  }
+  const outside=schoolDay({feeds:[feed,high]},'2030-06-07');
+  assert.equal(outside.inPublishedTerm,false);
+  assert.equal(outside.status,'unknown');
+  assert.equal(outside.complete,true,'feed health does not imply attendance');
+});
+
+test('only explicit, confirmed, newer district revisions supersede print and never silence other notices',()=>{
+  const date='2027-02-16';
+  const props=['STATUS:CONFIRMED','SEQUENCE:2','LAST-MODIFIED:20260901T120000Z'];
+  const district=(extra=props,title='Revised schedule: Half day')=>({
+    id:sources[0].id,syncedAt:2,...publicEvents(sources[0],calendar(event('r',title,'20270216',extra)),2)
+  });
+  const day=(...feeds)=>schoolDay({feeds},date);
+  const revised=day(district());
+  assert.equal(revised.status,'half');
+  assert.equal(revised.published,'closed');
+  assert.equal(revised.revised,true);
+  assert.equal(revised.evidence[1].revision,'2026-09-01');
+  assert.equal(day(district(props,'Half Day')).conflict,true);
+  assert.equal(day(district([...props.slice(0,2),'DTSTAMP:20260901T120000Z'])).status,'closed');
+  assert.equal(day(district([...props.slice(0,2),'LAST-MODIFIED:20260630T010000Z'])).conflict,true,'same Detroit revision date');
+  assert.equal(day({...district(),partial:true}).status,'unknown');
+  assert.equal(day({...district(),stale:true}).status,'closed');
+  const other={id:'troy-high',syncedAt:2,...publicEvents(sources[0],calendar(event('h','No school','20270216')),2)};
+  const conflict=day(district(),other);
+  assert.equal(conflict.conflict,true);
+  assert.equal(conflict.status,'unknown');
+  assert.equal(day({...other,id:'troy-board'}).evidence.length,1);
+});
+
+test('Detroit autumn transition and school labels leave both deadline instants untouched',()=>{
+  const {Academic}=globalThis;
+  const date='2026-11-01';
+  const feed={id:sources[0].id,syncedAt:1,...publicEvents(sources[0],calendar(event('x','No school','20261101')),1)};
+  const official=Date.parse('2026-11-01T01:30:00-05:00');
+  const personal=Date.parse('2026-11-01T01:30:00-04:00');
+  const model={events:[],courses:[],assignments:[{key:'x',provider:'schoology',dueAt:personal,conflict:true,original:{dueAt:official}}]};
+  assert.equal(schoolDay({feeds:[feed]},date).status,'closed');
+  assert.equal(schoolDay({feeds:[feed]},'2026-11-02').status,'unknown');
+  const deadlines=Academic.calendar(model,feed.events).filter(e=>e.kind==='deadline');
+  assert.deepEqual(deadlines.map(e=>[e.official,e.startAt,Academic.span(e,Academic.schoolZone).first]),
+    [[false,personal,date],[true,official,date]]);
 });

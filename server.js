@@ -532,6 +532,8 @@ async function api(req, res, url) {
       save: (next, prev) => setSessionSecret(req, 'ms', { ...next, conn: first.conn },
         (now) => now?.conn === first.conn && now.refresh === prev.refresh && now.access === prev.access) };
     const g = MS.mock ? new MockGraph(username) : new Graph(MS, conn);
+    // Public cache discriminator only. Never expose the session key or token material.
+    g.connectionId = crypto.createHash('sha256').update(first.conn).digest('base64url');
     g.connected = () => Boolean(read());
     return g;
   };
@@ -556,7 +558,7 @@ async function api(req, res, url) {
     if (g) { try { account = await g.me(); } catch (e) { if (!(e instanceof GraphError)) throw e; if (e.status === 401) endMs(g); } }
     if (!active()) return signedOut();
     if (g && !g.connected()) account = null;
-    return send(res, 200, { enabled: MS.enabled, mock: MS.mock, connected: Boolean(account), account });
+    return send(res, 200, { enabled: MS.enabled, mock: MS.mock, connected: Boolean(account), connectionId: account ? g.connectionId : null, account });
   }
   if (route === 'POST /api/me/ms/start') {
     if (!MS.enabled) return send(res, 400, { error: 'Microsoft is not set up on this server yet' });
@@ -585,7 +587,7 @@ async function api(req, res, url) {
     const g = graph();
     try {
       const account = await g.me();
-      return active() && g.connected() ? send(res, 200, { connected:true, account }) : msGone();
+      return active() && g.connected() ? send(res, 200, { connected:true, account, connectionId:g.connectionId }) : msGone();
     } catch (e) { return msFail(e, g); }
   }
   if (route === 'POST /api/me/ms/disconnect') {
@@ -615,7 +617,7 @@ async function api(req, res, url) {
     if (limited(username + ':mscalendar', 40)) return send(res, 429, { error: 'Try again later' });
     try {
       const { rows, complete } = await g.calendarView(range);
-      return active() && g.connected() ? send(res, 200, shapeEvents(rows, complete)) : msGone();
+      return active() && g.connected() ? send(res, 200, { ...shapeEvents(rows, complete), connectionId:g.connectionId }) : msGone();
     } catch (e) { return msFail(e, g); }
   }
   if (route === 'POST /api/me/ms/create') {

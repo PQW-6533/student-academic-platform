@@ -28,7 +28,7 @@ See the [district comparison](https://github.com/PQW-6533/student-academic-platf
 
 ## Labels on the calendar
 
-The calendar marks no-school days, half days and grading dates. `docs/school-days.js` holds them from the district's printed [2026–2030 Calendar-at-a-Glance](https://resources.finalsite.net/images/v1787659232/troyk12mius/ffhur54paz2vx5kf4ium/2026-2030TSDCompactScheduleContactInfoCalendar.pdf) (revision 06.29.26), because the live feed covers about one year. On school days inside the range of a fresh live feed, the feed decides: withdrawn dates lose their label and added ones gain it. Labels follow the Troy School District checkbox. When the district prints a new revision, update the table and its link.
+The calendar marks no-school days, half days and grading dates. `docs/school-days.js` holds them from the district's printed [2026–2030 Calendar-at-a-Glance](https://resources.finalsite.net/images/v1787659232/troyk12mius/ffhur54paz2vx5kf4ium/2026-2030TSDCompactScheduleContactInfoCalendar.pdf) (revision 06.29.26), because the live feed covers about one year. Both the dashboard and the API call `SchoolDays.resolve` with normalized public events. Event date ranges describe observed entries only. Gaps, stale feeds, partial feeds and cancellations cannot remove printed holidays or grading dates. Labels follow the Troy School District checkbox. When the district prints a new revision, update the table and its link.
 
 ## School-day interface
 
@@ -36,7 +36,11 @@ The calendar marks no-school days, half days and grading dates. `docs/school-day
 
 The calendar’s `complete` flag covers all four sources. The school-day `complete` flag covers only the district and THS calendars, which can establish attendance. Both flags require fresh data without unexpanded recurrence in the relevant feeds. A successful sync alone says nothing about whether school is in session on a given date.
 
-Use `closed` and `half` only for fresh, explicit, applicable all-day notices. The classifier recognizes district PK-12 exam days, staff development days, holiday breaks and grading boundaries. A holiday name alone does not establish closure. Preschool-only events, tentative dates, community activities and board meetings cannot establish a high school closure. Missing or conflicting evidence yields `unknown`. Never interpret this as a regular teaching day. Consumers should inspect evidence and coverage before proposing any plan.
+The school-day response includes the publication URL, revision and term boundaries, `inPublishedTerm`, printed effect (`published`), per-source `coverage` with freshness and sync times, and dated evidence. A printed exception remains usable even if `complete` is false. Neither `complete` nor term membership implies a normal school day. Calendar filters affect presentation only.
+
+Fresh explicit all-day notices can add a closure or half day. A disagreement yields `conflict: true` and `status: "unknown"` while retaining the evidence. An exception is a district revision explicitly titled “Revised schedule” or “Schedule change” followed by a colon or dash and an already recognized attendance label. It requires CONFIRMED status, positive SEQUENCE, a LAST-MODIFIED date in Detroit later than the print revision, a fresh non-partial district snapshot and no competing live effect. This is a conservative acceptance rule tested with synthetic events. The district is not known to consistently publish revisions in this format. A regenerated DTSTAMP, an ordinary edit or a cancelled UID cannot prove that classes resumed. Update the published table for confirmed changes outside these rules.
+
+ The classifier recognizes district PK-12 exam days, staff development days, holiday breaks and grading boundaries. A holiday name alone does not establish closure. Preschool-only events, tentative dates, community activities and board meetings cannot establish a high school closure. Missing or conflicting evidence yields `unknown`. Never interpret this as a regular teaching day. Consumers should inspect evidence and coverage before proposing any plan.
 
 Emergency changes and snow days are outside scope. Follow district email and automated phone announcements. There is no weather inference, mail access, automatic rescheduling or provider write. Series expansion and arbitrary embedded timezones remain future work.
 

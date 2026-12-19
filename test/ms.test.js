@@ -183,6 +183,8 @@ test('Outlook sample events: connected devices only, checked dates, cancelled on
   assert.equal((await at('2026-12-01', '2026-12-31', device)).data.code, 'ms_signed_out');
   assert.equal((await call('POST', '/api/me/ms/finish', { handoff: await connect(device) }, device)).status, 200);
   const r = await at('2026-12-01', '2026-12-31', device);
+  assert.ok(r.data.connectionId);
+  assert.equal(r.data.connectionId, (await call('GET', '/api/me/ms', null, device)).data.connectionId);
   assert.equal(r.data.partial, false);
   const titles = new Set(r.data.events.map((e) => e.title));
   assert.deepEqual([...titles].sort(), ['Book drive', 'Counselor meeting', 'Math tutoring', 'Robotics club']);
@@ -196,6 +198,9 @@ test('Outlook sample events: connected devices only, checked dates, cancelled on
     assert.equal((await at(from, to, device)).status, 400, from + ' ' + to);
   await call('POST', '/api/me/ms/disconnect', {}, device);
   assert.equal((await at('2026-12-01', '2026-12-31', device)).status, 409);
+  const again = await call('POST', '/api/me/ms/finish', { handoff: await connect(device) }, device);
+  assert.ok(again.data.connectionId);
+  assert.notEqual(again.data.connectionId, r.data.connectionId);
 });
 
 test('Outlook rows: odd ones are reported, never guessed', async () => {

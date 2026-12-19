@@ -16,40 +16,64 @@ for (const [key,[en,zh]] of Object.entries({
 }
 
 const OutlookCalendar=(()=>{
-  let windows=[],loading=false,round=0; // windows: {from,to,events,partial,error,at}
+  let windows=[],pending=null,owner=null,range=null; // windows: {from,to,events,partial,error,at}
   const shown=()=>localStorage.getItem('sap_outlook')!=='off';
   const available=()=>ms.enabled && ms.calendar;
-  const active=()=>available() && ms.connected && shown();
+  function invalidate() {
+    owner=pending=range=null;
+    windows=[];
+    const dialog=$('public-detail');
+    if (dialog?.querySelector?.('[data-outlook-detail]')) {
+      dialog.close();
+      dialog.replaceChildren();
+    }
+    $('outlook-calendar')?.replaceChildren();
+    $('calendar-body')?.replaceChildren();
+  }
+  function sync() {
+    const key=!leaving && available() && ms.connected && ms.account?.id
+      ? JSON.stringify([ms.connectionId,ms.account.id]) : null;
+    if (key!==owner) {
+      invalidate();
+      owner=key;
+    }
+    return owner;
+  }
+  const active=()=>!!sync() && shown();
   const redraw=()=>{ if (!leaving && data && state.view==='calendar') PlannerCalendar.render(); };
   const covering=(first,last)=>windows.find(w=>w.from<=first && last<=w.to);
   const fresh=w=>Date.now()-w.at<(w.error?60000:5*60000);
   async function ensure(first,last) {
     const have=covering(first,last);
-    if (loading || (have && fresh(have))) return;
-    const from=Academic.advance(first,-7), to=Academic.advance(last,7), mine=round;
-    loading=true;
+    if (pending || (have && fresh(have))) return;
+    const from=Academic.advance(first,-7), to=Academic.advance(last,7);
+    const request=pending={owner};
+    const current=()=>sync()===request.owner && pending===request;
     let next;
     try {
       const r=await call('GET','/api/me/ms/calendar?'+new URLSearchParams({from,to}));
+      if (!current()) return;
+      if (r.connectionId!==ms.connectionId) return resetMsAndReload();
       if (!Array.isArray(r.events)) throw Error();
       next={from,to,events:r.events,partial:r.partial,error:null,at:Date.now()};
     } catch (e) {
-      if (e.code==='ms_signed_out' && mine===round) ms.connected=false;
-      // Keep showing what was loaded before.
-      next={from,to,events:have?.events || [],partial:true,error:e.status===403?'denied':'failed',at:Date.now()};
-    } finally { loading=false; }
-    if (leaving) return;
-    if (mine===round && ms.connected) windows=[next,...windows.filter(w=>w!==have)].slice(0,6);
-    if (!ms.connected) renderMsCard(); // draws the calendar again too
-    else redraw();
+      if (!current()) return;
+      if (e.code==='ms_signed_out') return clearMs();
+      // Never extend a cached window's coverage after a failed refresh.
+      next={from:have?.from ?? from,to:have?.to ?? to,events:have?.events || [],
+        partial:true,error:e.status===403?'denied':'failed',at:Date.now()};
+    } finally {
+      if (pending===request) pending=null;
+    }
+    windows=[next,...windows.filter(w=>w!==have)].slice(0,6);
+    redraw();
   }
-  let range=null;
   /** Draw the Outlook box and load what these days need. */
   function render(first,last) {
+    sync();
     range=[first,last];
     const root=$('outlook-calendar');
     root.hidden=!available();
-    if (!ms.connected && windows.length) { windows=[]; round++; }
     if (!available()) return;
     if (active()) ensure(first,last);
     const now=active()?covering(first,last):null;
@@ -68,12 +92,15 @@ const OutlookCalendar=(()=>{
   }
   const detail=e=>['Outlook',e.location,['tentative','free','oof'].includes(e.showAs)?t('ol.'+e.showAs):''].filter(Boolean).join(' · ');
   function show(e) {
+    if (!active() || !range) return;
+    e=covering(...range)?.events.find(row=>row.id===e.id);
+    if (!e) return;
     const dialog=$('public-detail');
     const tz=data.preferences.timezone || zone;
     const {first,last}=Academic.span(e,tz);
     const stamp=v=>Academic.wall(v,tz).slice(0,16).replace('T',' ');
     const when=e.allDay?[first,first===last?null:last]:[stamp(e.startAt),e.point?null:stamp(e.endAt)];
-    dialog.innerHTML=`<div class="modal-head"><h2 id="public-heading">${esc(e.title)}</h2>
+    dialog.innerHTML=`<div class="modal-head" data-outlook-detail><h2 id="public-heading">${esc(e.title)}</h2>
       <button class="chip" id="school-close">${t('w.cancel')}</button></div>
       <p>${esc(detail(e))}${e.repeats?' · '+t('ol.repeats'):''}${ms.mock?' · '+t('ol.sample'):''}</p>
       <p>${esc(when.filter(Boolean).join(' – '))} · ${e.allDay?t('w.allDay'):esc(tz)}</p>
@@ -81,7 +108,7 @@ const OutlookCalendar=(()=>{
     $('school-close').onclick=()=>dialog.close();
     dialog.showModal();
   }
-  return {render,detail,show,active,
+  return {invalidate,sync,render,detail,show,active,
     entries:()=>active() && range?covering(...range)?.events || []:[],
     refresh:()=>{ for (const w of windows) w.at=0; }};
 })();
