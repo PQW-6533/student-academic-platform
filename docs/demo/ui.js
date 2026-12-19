@@ -50,6 +50,7 @@ function header() {
     ${tag(t('DEMO · Synthetic data','演示 · 虚构数据'))}</div>
     <div class="tools">${btn('tour',t('Guided tour','导览'))}${btn('language',s.zh?'English':'中文')}
     ${btn('theme',t('Light / dark','亮色 / 深色'))}${btn('reset',t('Reset demo','重置演示'))}</div></div>
+    <p class="safety">${t('Synthetic data · Simulated integrations · Scripted AI. Do not enter real student information.', '虚构数据 · 模拟服务 · 脚本 AI。请勿输入真实学生信息。')}</p>
     <nav>${Object.entries(labels()).filter(([key])=>key!=='task').map(([key,title])=>
       `<button data-act="${key}" ${view===key?'aria-current="page"':''}>${title}${key==='news'?' · '+unread:''}</button>`).join('')}</nav>`;
 }

@@ -4,6 +4,7 @@ header {background:var(--surface);border-bottom:1px solid var(--border)}
 #content {padding:1.6rem 0 6rem;outline:none}
 header>div,nav,.line,.tools {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
 header>div,.line {justify-content:space-between;padding:.75rem 0}
+.safety {width:min(1140px,94%);margin:0 auto .4rem;color:var(--text-secondary);font-size:.88rem}
 nav {gap:.2rem}
 nav button {border:none;border-bottom:3px solid transparent;border-radius:0;padding:.85rem}
 nav button[aria-current] {color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}

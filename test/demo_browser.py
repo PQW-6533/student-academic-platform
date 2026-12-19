@@ -32,7 +32,24 @@ def run(browser,width):
         Object.defineProperty(window,key,{get(){console.error('Forbidden demo access '+key);throw Error(key)}});
     }""")
     page.on('dialog',lambda d:d.accept())
+    live='https://zimaos-1.tail78c82d.ts.net/main.html'
+    # Verify navigation by fulfilling the destination locally, never contacting the server.
+    page.route(live,lambda r:r.fulfill(content_type='text/html',body='<p>Login fixture</p>'))
+    page.goto(origin+'/index.html')
+    assert page.url==origin+'/index.html'
+    assert '学生登录' in page.inner_text('body')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    if os.getenv('SCREENSHOT_DIR'):
+        page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/landing'+str(width)+'.png',full_page=True)
+    page.click('a:has-text("Student Sign-in")')
+    assert page.url==live and 'Login fixture' in page.inner_text('body')
+    page.goto(origin+'/index.html')
+    page.click('a:has-text("Explore Demo")')
+    assert page.url==origin+'/demo.html'
+    assert 'Do not enter real student information' in page.inner_text('#top .safety')
     page.goto(origin+'/demo.html')
+    assert "connect-src 'none'" in page.get_attribute('meta[http-equiv="Content-Security-Policy"]','content')
+    assert 'href="https://pqw-6533.github.io/student-academic-platform/demo.html"' in (docs/'main.html').read_text()
     def click(key):
         page.locator('[data-act="'+key+'"]').first.click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),key

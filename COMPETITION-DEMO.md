@@ -2,7 +2,7 @@
 
 ## Run and record
 
-Serve this branch from the repository root with `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` and visit <http://127.0.0.1:8080/demo.html>. Use HTTP on localhost or HTTPS on Pages for module loading and secure browser APIs. No server configuration, credentials, package installation or provider access is needed for this static route. After an approved Pages publication from main/docs, the direct path is `/student-academic-platform/demo.html`. Do not open the site root for an offline presentation, as it retains the live redirect.
+Serve this branch from the repository root with `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` and visit <http://127.0.0.1:8080/demo.html>. Use HTTP on localhost or HTTPS on Pages for module loading and secure browser APIs. No server configuration, credentials, package installation or provider access is needed for this static route. The [Pages landing page](https://pqw-6533.github.io/student-academic-platform/) offers Student Sign-in and [Explore Demo](https://pqw-6533.github.io/student-academic-platform/demo.html). Only Student Sign-in leaves the static site.
 
 Use a fresh browser profile, synthetic calendar samples and a 1280-pixel or wider viewport for recording. Choose **Reset demo** before each take. Leave the clock at Monday, October 5, 2026 at 15:15 Detroit time. The guided tour is optional. The demo date selector advances through the recording week, without simulating time passage or undoing actions. Only reset rewinds the whole scenario.
 
