@@ -629,7 +629,10 @@ test('public calendars need no account and expose no configurable proxy or atten
   assert.equal((await get('calendar?url=other')).status,400);
   assert.equal((await get('school-day?date=2026-02-30')).status,400);
   const day=await get('school-day?date=2026-12-23');
-  assert.equal(day.data.status,'unknown');
+  assert.equal(day.data.status,'closed');
+  assert.equal(day.data.publication.revision,'2026-06-29');
+  assert.equal(day.data.evidence[0].name,'winter');
+  assert.equal((await get('school-day?date=2031-12-23')).data.status,'unknown');
   assert.equal(day.data.complete,false);
   assert.equal(day.data.emergencyFeedVerified,false);
 });

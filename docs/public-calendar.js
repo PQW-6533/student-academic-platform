@@ -110,7 +110,7 @@ const SchoolCalendars=(()=>{
   function day(date,source='') {
     const chosen=data.preferences.publicSources;
     if ((chosen && !chosen.includes('troy-district')) || (source && source!=='troy-district')) return null;
-    return SchoolDays.day(date,failed?null:feeds.find(f=>f.id==='troy-district'));
+    return SchoolDays.day(date,failed?[]:feeds);
   }
   return {day,label,render,reload,show,detail,entries:source=>Academic.publicEntries(feeds,enabled(),source)};
 })();

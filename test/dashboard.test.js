@@ -256,7 +256,7 @@ test('a slow cross-device refresh cannot replace a newer workspace save',async()
 
 test('school day labels: official dates, live changes, languages', () => {
   const { run } = page();
-  const day = (date, feed) => JSON.parse(run(`JSON.stringify(SchoolDays.day(${JSON.stringify(date)}, ${JSON.stringify(feed ?? null)}))`));
+  const day = (date, feed) => JSON.parse(run(`JSON.stringify(SchoolDays.day(${JSON.stringify(date)}, ${JSON.stringify(feed ? [feed] : [])}))`));
   const text = (d) => d && [d.kind, d.title, d.name].join('|');
   for (const [date, want] of Object.entries({
     '2026-08-25': 'half|Half day|First day of school', '2026-09-07': 'closed|No school|Labor Day break', '2026-09-08': null,
@@ -270,20 +270,22 @@ test('school day labels: official dates, live changes, languages', () => {
     assert.ok(r.from <= r.to && (Date.parse(r.to) - Date.parse(r.from)) / 864e5 <= 15, JSON.stringify(r));
     assert.ok(![0, 6].includes(new Date(r.from).getUTCDay()), 'starts on a school day: ' + r.from);
   }
-  // The live district feed decides inside its range.
-  const event = (startAt, endAt, effect, title) => ({ startAt, endAt, allDay: true, effect, title, category: 'event' });
-  const feed = { stale: false, range: { first: '2026-12-01', last: '2027-02-28' }, events: [
+  // Only explicit notices contribute evidence.
+  const event = (startAt, endAt, effect, title) => ({ startAt, endAt, allDay: true, id:title, sync:{complete:true}, effect, title, category: 'event' });
+  const feed = { id:'troy-district', syncedAt:1, stale: false, range: { first: '2026-12-01', last: '2027-02-28' }, events: [
     event('2026-12-21', '2026-12-22', 'closed', 'NO SCHOOL'), event('2027-02-03', '2027-02-04', 'closed', 'NO SCHOOL - Water main'),
     event('2027-02-15', '2027-02-16', 'half', '1/2 DAY')] };
   assert.equal(text(day('2026-12-21', feed)), 'closed|No school|Winter break', 'same: the translated name');
   assert.equal(text(day('2027-02-03', feed)), 'closed|No school|NO SCHOOL - Water main', 'added later');
-  assert.equal(text(day('2027-02-15', feed)), 'half|Half day|1/2 DAY', 'changed');
-  assert.equal(day('2027-02-16', feed), null, 'withdrawn');
+  assert.equal(text(day('2027-02-15', feed)), 'mark|Conflicting schedules – check with school|Mid-winter break', 'disagreement');
+  assert.equal(text(day('2027-02-16', feed)), 'closed|No school|Mid-winter break', 'missing');
+  assert.equal(text(day('2027-01-22', {...feed,partial:true})), 'half|Half day|Exams · End of semester 1');
   assert.equal(text(day('2026-12-26', feed)), 'closed|No school|Winter break', 'weekend inside a break');
   assert.equal(text(day('2026-11-25', feed)), 'closed|No school|Thanksgiving break', 'outside the feed');
   assert.equal(text(day('2027-02-16', { ...feed, stale: true })), 'closed|No school|Mid-winter break', 'an outdated feed does not decide');
   run("lang='zh'");
   assert.equal(text(day('2026-12-21')), 'closed|不上课|寒假');
+  assert.match(day('2027-02-15', feed).title,/冲突/);
 });
 
 test('Outlook isolates pending windows, cached events and errors across connection changes', async () => {
