@@ -153,7 +153,8 @@ a:hover { text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -323,7 +324,7 @@ a:hover { text-decoration: underline; }
 }
 .icon-btn:active { transform: scale(0.93); }
 .icon-btn svg { width: 16px; height: 16px; }
-.icon-btn.spinning svg { animation: spin 0.75s linear infinite; }
+.icon-btn.spinning svg { animation: spin 1.8s linear infinite; }
 
 .user-chip {
   display: inline-flex;
@@ -1361,3 +1362,12 @@ button.mat-row:hover, a.mat-row:hover { background: var(--accent-soft); text-dec
 .mat-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .res-group { margin-top: 0.8rem; }
 .res-group h3 { font-size: 0.9rem; margin: 0 0 0.3rem; display: flex; gap: 0.5rem; align-items: center; }
+
+.grade-lab {display:grid;gap:.75rem;font-size:.93rem;padding:1rem 0;overflow-wrap:anywhere}
+.grade-lab input,.grade-lab select {background:var(--surface);border:1px solid var(--border-strong);border-radius:5px;padding:.45rem;max-width:100%}
+.grade-lab input[type=number] {width:5.6rem}
+.grade-lab strong {color:var(--accent);font-size:1.1rem}
+.lab-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.45rem;border-top:1px solid var(--border);padding-top:.6rem}
+.lab-row label {flex:1 1 12rem;min-width:0}
+.lab-row span {white-space:nowrap}
+summary {cursor:pointer}
