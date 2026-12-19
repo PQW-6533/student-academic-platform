@@ -16,7 +16,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 origin = 'http://127.0.0.1:'+str(server.server_port)
 
 def run(browser,width):
-    page=browser.new_page(viewport={'width':width,'height':860}, timezone_id='Asia/Shanghai')
+    page=browser.new_page(viewport={'width':width,'height':760}, is_mobile=width<600, has_touch=width<600, timezone_id='Asia/Shanghai')
     page.set_default_timeout(3500)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -39,7 +39,7 @@ def run(browser,width):
     assert page.url==origin+'/index.html'
     assert '学生登录' in page.inner_text('body')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
-    if os.getenv('SCREENSHOT_DIR'):
+    if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
         page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/landing'+str(width)+'.png',full_page=True)
     page.click('a:has-text("Student Sign-in")')
     assert page.url==live and 'Login fixture' in page.inner_text('body')
@@ -53,35 +53,99 @@ def run(browser,width):
     def click(key):
         page.locator('[data-act="'+key+'"]').first.click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),key
+    def visible(selector):
+        # Read the viewport before another Playwright action can auto-scroll it.
+        page.wait_for_function("""sel=>{
+            const node=document.querySelector(sel);
+            if (!node) return false;
+            const r=node.getBoundingClientRect();
+            return r.height>0 && r.top>=-1 && r.bottom<=innerHeight+1;
+        }""",arg=selector)
+    def generate():
+        (page.tap if width<600 else page.click)('#generate button')
+        page.wait_for_selector('[data-act=accept]',state='attached')
+        page.evaluate('() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+        visible('[data-act=accept]')
+        visible('#preview .metrics')
     try:
         initial=page.inner_text('#content')
         assert 'Jordan' in initial
-        if os.getenv('SCREENSHOT_DIR'):
+        if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
             page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/demo'+str(width)+'.png')
         click('tour')
         click('step')
         click('exit')
+        assert 'Chapter 4 reading' not in page.inner_text('#results')
+        page.fill('#search','Pendulum')
+        assert page.locator('#results .row').count()==1
+        page.select_option('#sort','minutes')
+        page.select_option('#filterCourse','0')
         click('task')
         click('word')
         click('link')
         assert page.locator('textarea').count()==2
         click('grades')
         original=page.inner_text('[data-result]')
-        page.fill('[data-field="grade-0"]','50')
-        assert page.inner_text('[data-result]')!=original
+        assert 'Forces' in page.locator('[data-assessment] option:checked').inner_text()
+        page.fill('.grade-lab > .lab-row input[type=number] >> nth=0','95')
+        visible('[data-result]')
+        click('work')
+        assert page.input_value('#search')=='Pendulum'
+        click('grades')
+        assert page.input_value('.grade-lab > .lab-row input[type=number] >> nth=0')=='95'
+        assert '85.70%' in page.inner_text('[data-result]')
+        assert '+2.80 pp' in page.inner_text('[data-result]')
+        page.click('[data-goal] summary')
+        page.click('[data-extra] summary')
+        page.fill('[data-extra] [data-field=max]', '42')
+        page.select_option('[data-extra] [data-category]',index=1)
+        page.fill('[data-field=target]', '85')
+        page.fill('[data-goal] [data-field=goalMax]', '80')
+        page.select_option('[data-goal] [data-category]',index=0)
+        assert page.input_value('[data-extra] [data-field=max]')=='42'
+        assert page.input_value('[data-extra] [data-category]')=='1'
+        assert '/ 80' in page.inner_text('[data-goal] output')
+        page.click('[data-policy] summary')
+        page.select_option('[data-method]',index=0)
+        assert '85.70%' not in page.inner_text('[data-result]')
         page.click('[data-reset]')
         assert page.inner_text('[data-result]')==original
         click('records')
         assert 'Tardy' in page.inner_text('#content')
         click('plan')
+        page.fill('#end','14:00')
         page.click('#generate button')
+        visible('#validation')
+        assert 'later' in page.inner_text('#validation')
+        page.fill('#start','08:00')
+        page.fill('#end','09:00')
+        generate()
+        assert page.is_disabled('[data-act=accept]')
         click('reject')
         assert not page.locator('[data-move]').count()
-        page.click('#generate button')
+        page.fill('#start','16:00')
+        page.fill('#end','21:00')
+        generate()
+        assert '420 min' in page.inner_text('#preview .metrics')
+        if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
+            page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/plan'+str(width)+'.png')
         click('accept')
         assert page.locator('[data-move]').count()>1
         click('calendar')
-        assert 'Half day' in page.inner_text('#content') and 'Pendulum lab report' in page.inner_text('#content')
+        assert 'Pendulum lab report' in page.inner_text('.calendar')
+        page.click('[data-act=day][data-id="2026-10-08"]')
+        assert 'Half day · TSD' in page.inner_text('.calendar')
+        page.click('[data-act=mode][data-id=month]')
+        assert page.locator('[data-act=day]').count()==31
+        page.click('[data-act=mode][data-id=day]')
+        click('current')
+        page.select_option('#source','outlook')
+        assert 'Pendulum' not in page.inner_text('.calendar')
+        page.select_option('#source','')
+        page.select_option('#kind','study')
+        assert 'Soccer' not in page.inner_text('.calendar')
+        page.select_option('#kind','')
+        page.click('[data-act=mode][data-id=week]')
         with page.expect_download() as info:
             click('export')
         raw=info.value.path().read_text()
@@ -90,22 +154,33 @@ def run(browser,width):
         click('import')
         assert 'Sample <img' in page.inner_text('#content') and not page.locator('img').count()
         click('current')
+        page.click('#presenter summary')
         for _ in range(4):
             click('change')
         click('news')
         assert 'Schedule conflict' in page.inner_text('#content')
         click('read')
         click('plan')
-        page.click('#generate button')
+        assert 'Conflict detected' in page.inner_text('#preview')
+        generate()
         click('accept')
         assert 'Conflict detected' not in page.inner_text('#content')
         click('finish')
         click('ask')
+        visible('#question input')
         page.click('[data-act=question][data-id="1"]')
         assert 'Vector warm-up' in page.inner_text('#content')
+        assert not page.locator('.chat details').evaluate('e=>e.open')
+        click('follow')
+        assert 'Vector warm-up' in page.inner_text('#results')
+        click('ask')
+        visible('#question input')
         page.fill('[name=input]','<img src=x>')
         page.click('#question button')
         assert 'scripted demo' in page.inner_text('#content') and not page.locator('img').count()
+        visible('#question input')
+        assert 'scripted demo' in page.locator('#conversation article').last.inner_text()
+        assert page.locator('#conversation').evaluate('e=>e.scrollHeight-e.scrollTop-e.clientHeight<3')
         click('theme')
         click('language')
         assert '模拟' in page.inner_text('#content')
@@ -118,7 +193,7 @@ def run(browser,width):
         page.close()
 
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
+    browser=pw.webkit.launch() if os.getenv('TEST_WEBKIT') else pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
     for width in [1280,390]:
         run(browser,width)
     browser.close()

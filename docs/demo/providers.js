@@ -53,31 +53,40 @@ export const scriptedProvider={
   answer(s,input) {
     const t=(en,zh)=>text(s,en,zh);
     const b=this.brief(s), a=b.next;
+    const session=s.sessions.filter(e=>!e.completed && e.endAt>now(s)).sort((x,y)=>x.startAt-y.startAt)[0];
     const task=x=>x.title+' · '+stamp(x.dueAt);
     const kind=input.includes('95')?4:patterns.findIndex(p=>p.test(input.toLowerCase()));
     switch(kind) {
-      case 0: case 2:
+      case 0:
+        if(b.conflicts.length) return {message:t('A calendar overlap needs review.','请检查日程冲突。')+' '+b.conflicts.map(e=>e.title).join(' / '),route:'calendar',day:Academic.day(b.conflicts[0].startAt)};
+        if(session && Academic.day(session.startAt)===s.today)
+          return {message:t('Next study block','下个学习时段')+' · '+session.title+' · '+stamp(session.startAt),route:'session',id:session.id};
+        // With no accepted block today, explain the highest-ranked task.
+      case 2:
         if(!a) return {message:t('No open work.','暂无待办。')};
         return {message:task(a)+' · '+remaining(s,a)+' min. '+t('I ranked deadlines first, with extra lead time for harder, longer and higher-priority tasks.','根据截止日期排序，并为较难、较长或优先级高的任务预留时间。'),route:'task',id:a.id};
       case 1: {
         const due=b.tasks.filter(x=>Academic.day(x.dueAt)===Academic.advance(s.today,1));
-        return {message:due.map(task).join(' • ') || t('No open deadlines tomorrow.','明天没有待办截止。'),route:'work'};
+        return {message:due.map(task).join(' • ') || t('No open deadlines tomorrow.','明天没有待办截止。'),route:'work',tab:'tomorrow'};
       }
       case 3: {
         const exam=s.tasks.find(x=>x.id==='force');
+        if(!exam || exam.dueAt<now(s)) return {message:t('No upcoming physics test. Review your current assignments.','目前没有即将到来的物理考试，请查看当前作业。'),route:'work',tab:'open'};
+        if(exam.done) return {message:t('Physics preparation marked complete.','物理复习已完成。'),route:'task',id:exam.id};
         return {message:task(exam)+' · '+remaining(s,exam)+' min. '+t('Draw a free-body diagram, solve two force problems, then check units and direction.','画受力图，解决两道力学题，然后检查单位和方向。'),route:'task',id:exam.id};
       }
       case 4: {
         const exam=/physics|物理/i.test(input)?s.tasks.find(x=>x.id==='force'):b.assessment;
-        if (!exam) return {message:t('No upcoming assessment. Try Grade lab.','暂无考试，请试试成绩模拟。'),route:'grades'};
+        if (!exam || exam.done || exam.dueAt<now(s)) return {message:t('No upcoming assessment. Try Grade lab.','暂无考试，请试试成绩模拟。'),route:'grades'};
         const p=period(s,exam.course);
         const items=p.items.map(x=>x.id===exam.id?{...x,grade:x.max*0.95}:x);
         const next=GradeLab.project(items,p.weights);
-        return {message:exam.title+t(' • 95%, assessment weight 70%',' • 95%，考试权重 70%')+' · '+p.grade.toFixed(2)+'% → '+next.toFixed(2)+'%',route:'grades',id:exam.course};
+        return {message:exam.title+t(' • 95%, assessment weight 70%',' • 95%，考试权重 70%')+' · '+p.grade.toFixed(2)+'% → '+next.toFixed(2)+'%',route:'grades',id:exam.course,assessment:exam.id};
       }
-      case 5:return {message:t('Choose an accepted session to edit. Save to confirm the new time.','选择已接受的时段，保存以确认新时间。'),route:'plan'};
-      case 6:return {message:t('Confirm availability and preview the week before accepting.','确认可用时间，预览并接受本周计划。'),route:'plan'};
-      case 7:return {message:s.history.filter(h=>h.at>=now(s)-86400000).map(h=>t(...historyLabels[h.kind])+' '+(s.tasks.find(x=>x.id===h.id)?.title || '')+' '+h.detail).join(' • ') || t('No recent changes','近期无变化'),route:'news'};
+      case 5:return session?{message:session.title+' · '+stamp(session.startAt)+' · '+t('Review a new time before saving.','保存前请确认时间。'),route:'session',id:session.id}:
+        {message:t('No upcoming accepted blocks. Preview a plan first.','没有即将开始的已接受时段，请先预览计划。'),route:'plan'};
+      case 6:return {message:b.minutes+' min · '+(b.conflicts.length?t('Check overlaps and regenerate.','请检查冲突并重新生成。'):t('Review availability before generating.','生成前请确认空闲时间。')),route:'plan'};
+      case 7:return {message:s.history.filter(h=>h.at>=now(s)-86400000 && h.at<=now(s)).map(h=>t(...historyLabels[h.kind])+' '+(s.tasks.find(x=>x.id===h.id)?.title || '')+' '+h.detail).join(' • ') || t('No recent changes','近期无变化'),route:'news'};
       default:return {message:t('This scripted demo covers only the suggested questions.','此模拟演示仅支持建议的问题。')};
     }
   }

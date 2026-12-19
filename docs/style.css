@@ -1371,3 +1371,14 @@ button.mat-row:hover, a.mat-row:hover { background: var(--accent-soft); text-dec
 .lab-row label {flex:1 1 12rem;min-width:0}
 .lab-row span {white-space:nowrap}
 summary {cursor:pointer}
+.grade-lab {grid-template-columns:minmax(0,1fr)}
+.grade-lab [data-result] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;font-size:.82rem}
+.grade-lab [data-result] span {padding:.65rem .35rem;background:var(--surface-subtle);border-radius:6px}
+.grade-lab [data-result] b {display:block;font-size:clamp(.9rem,2vw,1.22rem);font-variant-numeric:tabular-nums}
+.grade-lab [data-result] span:nth-child(2) {color:var(--accent);background:var(--accent-soft)}
+.grade-lab details {margin:0;border-top:1px solid var(--border);padding:.65rem 0}
+.grade-lab details[open] summary {margin-bottom:.65rem}
+.grade-lab details label,.grade-lab output {display:block;margin:.45rem 0}
+.grade-lab select,.grade-lab label {min-width:0;max-width:100%}
+.grade-lab [data-assessment] {width:100%;font-size:1rem}
+.grade-lab [data-field] {font-size:1rem}

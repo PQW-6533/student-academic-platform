@@ -4,7 +4,7 @@ import '../docs/academic.js';
 import '../docs/school-days.js';
 import '../docs/grade-lab.js';
 import {create,scenarioChange,date,period,event} from '../docs/demo/scenario.js';
-import {generate,accept,move,finish,conflicts,overlaps} from '../docs/demo/planner.js';
+import {generate,accept,move,finish,issues,summary,conflicts,overlaps} from '../docs/demo/planner.js';
 import {scriptedProvider,recordsProvider,officeProvider} from '../docs/demo/providers.js';
 import {read,write} from '../docs/demo/files.js';
 test('independent scenarios, provider consistency, record changes and reset',()=>{
@@ -52,7 +52,7 @@ test('no assumed free time, half-day exceptions, all-day busy events and stale p
   s.events.push({startAt:date(3),endAt:date(4),allDay:true});
   assert.throws(()=>accept(s));
   assert.deepEqual(s.sessions,[]);
-  generate(s,s.prefs);
+  generate(s,s.draft.prefs);
   assert.ok(!s.draft.slots.length && s.draft.unscheduled.length);
 });
 test('masked iCalendar snapshots, all-day dates and unsupported input',()=>{
@@ -85,4 +85,46 @@ test('the static calendar parser matches the pinned dependency byte for byte',as
   const asset=await readFile(new URL('../docs/demo/ical.min.js',import.meta.url));
   const installed=await readFile(new URL('../node_modules/ical.js/dist/ical.min.js',import.meta.url));
   assert.ok(asset.equals(installed),'refresh the vendored ical.js bundle when upgrading');
+});
+
+test('plan review distinguishes catch-up work, changed deadlines, collisions and rejected preferences',()=>{
+  const s=create();
+  generate(s,s.prefs);
+  const preview=summary(s);
+  assert.equal(preview.total,420);
+  assert.equal(preview.left,0);
+  accept(s);
+  assert.equal(issues(s).size,0);
+  const slot=s.sessions.find(e=>e.task==='app');
+  s.tasks.find(a=>a.id==='app').dueAt=slot.endAt-60000;
+  assert.equal(issues(s).get(slot),'deadline');
+  assert.ok(summary(s).left>0);
+  const first=s.sessions[0];
+  s.events.push({...first});
+  assert.equal(issues(s).get(first),'overlap');
+  const accepted=s.prefs;
+  generate(s,{...accepted,days:[6]});
+  s.draft=null;
+  assert.equal(s.prefs,accepted);
+});
+
+test('assistant routes reflect the selected date, active scores and accepted sessions',()=>{
+  const s=create();
+  const ask=q=>scriptedProvider.answer(s,q);
+  assert.equal(ask('95%').assessment,'quiz');
+  s.tasks.find(a=>a.id==='quiz').done=true;
+  assert.equal(ask('95%').assessment,'force');
+  assert.doesNotMatch(ask('tomorrow').message,/Quadratics/);
+  generate(s,s.prefs);
+  accept(s);
+  const first=ask('reschedule');
+  assert.equal(first.route,'session');
+  assert.equal(ask('today').id,first.id);
+  finish(s,first.id);
+  assert.notEqual(ask('reschedule').id,first.id);
+  s.today=date(2);
+  assert.match(ask('tomorrow').message,/New Deal/);
+  assert.equal(ask('95%').route,'grades');
+  assert.equal(ask('95%').assessment,undefined);
+  assert.doesNotMatch(ask('physics').message,/free-body diagram/);
 });
