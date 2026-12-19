@@ -78,6 +78,16 @@
 .cal-entry.late strong { color:var(--coral); }
 .cal-entry:hover, .cal-entry:focus-visible { outline:2px solid var(--accent); }
 .cal-month .cal-entry > * { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* No-school days, half days and grading dates from the district calendar. */
+.cal-cell.no-school { background:color-mix(in srgb,var(--coral) 9%,var(--surface)); }
+.cal-school { font-size:.78rem; font-weight:600; border-radius:.35rem; padding:.2rem .4rem; text-align:start;
+  color:var(--text); background:color-mix(in srgb,var(--mark) 22%,var(--surface)); --mark:var(--accent); }
+.cal-school.closed { --mark:var(--coral); }
+.cal-school.half { --mark:var(--amber,#b5651d); }
+.cal-month .cal-school { display:block; width:100%; margin:.2rem 0; }
+.cal-month .cal-school > * { display:block; overflow:hidden; text-overflow:ellipsis; }
+.cal-month .cal-school span { font-weight:400; }
+.cal-agenda h3 .cal-school { display:block; width:fit-content; margin-top:.35rem; }
 .cal-more { color:var(--accent); font-size:.8rem; }
 .cal-agenda { display:grid; grid-template-columns: minmax(10rem, 25%) 1fr; gap:.7rem; padding:.65rem 0; border-top:1px solid var(--border); }
 .cal-agenda h3 { font-size:.95rem; margin:.35rem 0; }
@@ -85,6 +95,9 @@
   #calendar-body { padding:.7rem; }
   .cal-month .cal-entry, .cal-more { display:none; }
   .cal-cell { min-height:0; padding:0; }
+  .cal-month .cal-school { margin:0; padding:.15rem .1rem; border-radius:0; font-size:.6rem; line-height:1.15; text-align:center; }
+  .cal-month .cal-school span { display:none; }
+  .cal-month .cal-school strong { overflow-wrap:anywhere; }
   .cal-date { width:100%; min-width:0; height:3.4rem; border-radius:0; }
   .cal-date small { display:block; font-weight:700; font-size:.68rem; }
   .cal-agenda { display:block; }

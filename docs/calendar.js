@@ -74,8 +74,10 @@ const PlannerCalendar = (() => {
         <strong>${esc(status+e.title)}</strong>
         <span>${esc(when)}</span><span>${esc(detail)}</span></button>`;
     }
+    const school = date => SchoolCalendars.day(date,source);
+    const schoolText = s => [s.title,s.name].filter(Boolean).join(' · ');
     const agendaDay = d => `<section class="cal-agenda">
-      <h3>${esc(full(d))}</h3>
+      <h3>${esc(full(d))}${school(d)?`<span class="cal-school ${school(d).kind}">${esc(schoolText(school(d)))}</span>`:''}</h3>
       <div>${onDay(d).map(item=>entry(item,d)).join('') || `<p class="hint">${t('cal.noEvents')}</p>`}</div></section>`;
     function month() {
       const headings = Array.from({length:7},(_,i)=>`<div class="cal-heading">${format(shift(first,i),{weekday:'short'})}</div>`);
@@ -84,11 +86,14 @@ const PlannerCalendar = (() => {
       for (let i=0;i<42;i++) {
         const date = shift(first,i);
         if (i%7===0 && date>=nextMonth) break;
-        const items = onDay(date);
-        cells.push(`<div class="cal-cell ${monthStart(date)!==monthStart(selected)?'outside':''} ${date===selected?'selected':''}">
-          <button class="cal-date" data-day="${date}" aria-label="${esc(full(date))}" aria-pressed="${date===selected}"
+        const off = school(date);
+        // The label already says it; the day's list below still has the calendar entry.
+        const items = onDay(date).filter(({event:e})=>!(off && e.effect===off.kind));
+        cells.push(`<div class="cal-cell ${monthStart(date)!==monthStart(selected)?'outside':''} ${date===selected?'selected':''} ${off?.kind==='closed'?'no-school':''}">
+          <button class="cal-date" data-day="${date}" aria-label="${esc([full(date),off&&schoolText(off)].filter(Boolean).join(' · '))}" aria-pressed="${date===selected}"
             ${date===today?'aria-current="date"':''}>${Number(date.slice(-2))}
             ${items.length?`<small>${items.length}</small>`:''}</button>
+          ${off?`<button class="cal-school ${off.kind}" data-day="${date}" tabindex="-1" aria-hidden="true" title="${esc(schoolText(off))}"><strong>${esc(off.title)}</strong>${off.name?`<span>${esc(off.name)}</span>`:''}</button>`:''}
           ${items.slice(0,3).map(item=>entry(item,date)).join('')}
           ${items.length>3?`<button class="cal-more" data-day="${date}">${t('cal.more',{n:items.length-3})}</button>`:''}
         </div>`);

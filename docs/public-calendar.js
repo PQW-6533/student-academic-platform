@@ -60,6 +60,7 @@ const SchoolCalendars=(()=>{
         ${active.includes(f.id)?'checked':''} ${!data.snapshot || saving?'disabled':''}>
         <span>${esc(label(f.id))}<small>${esc(summary(f))}</small></span></label>`).join('')}</div>
       <p class="hint">${label('hint')}</p>
+      <p class="hint"><a target="_blank" rel="noopener noreferrer" href="${SCHOOL_DAYS_SOURCE}">${esc(SchoolDays.source())}</a></p>
       <p role="status">${!loaded?label('loading'):incomplete?label('incomplete'):''}</p>
     </fieldset>`;
     const boxes=[...root.querySelectorAll('[data-school]')];
@@ -105,5 +106,11 @@ const SchoolCalendars=(()=>{
     $('school-close').onclick=()=>dialog.close();
     dialog.showModal();
   }
-  return {label,render,reload,show,detail,entries:source=>Academic.publicEntries(feeds,enabled(),source)};
+  /** The no-school / half-day label of a date. It follows the district calendar's checkbox and the source filter. */
+  function day(date,source='') {
+    const chosen=data.preferences.publicSources;
+    if ((chosen && !chosen.includes('troy-district')) || (source && source!=='troy-district')) return null;
+    return SchoolDays.day(date,failed?null:feeds.find(f=>f.id==='troy-district'));
+  }
+  return {day,label,render,reload,show,detail,entries:source=>Academic.publicEntries(feeds,enabled(),source)};
 })();

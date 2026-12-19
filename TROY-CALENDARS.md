@@ -26,6 +26,10 @@ See the [district comparison](https://github.com/PQW-6533/student-academic-platf
 - The shared cache uses the `public-calendars-v1` collection in the existing `data/app.sqlite` records table. It stores no student account data. A failed request, challenge, malformed response or unexpected empty replacement preserves prior rows with an incomplete-data warning. A validated empty subscription counts as a successful sync and displays “No published events.” An explicit cancellation can remove the last event. A feed that unexpectedly drops from populated to zero components retains its prior entries as stale. Stale entries cannot establish attendance status. Unexpanded recurrence is marked as partial.
 - `Academic.publicEntries` groups related public feeds by UID and recurrence identity while keeping attribution. The board switch controls board entries even when republished by the district. Visibility choices are account-isolated in `workspace.sqlite`. A course filter excludes school-wide events with no course association.
 
+## Labels on the calendar
+
+The calendar marks no-school days, half days and grading dates. `docs/school-days.js` holds them from the district's printed [2026–2030 Calendar-at-a-Glance](https://resources.finalsite.net/images/v1787659232/troyk12mius/ffhur54paz2vx5kf4ium/2026-2030TSDCompactScheduleContactInfoCalendar.pdf) (revision 06.29.26), because the live feed covers about one year. On school days inside the range of a fresh live feed, the feed decides: withdrawn dates lose their label and added ones gain it. Labels follow the Troy School District checkbox. When the district prints a new revision, update the table and its link.
+
 ## School-day interface
 
 `GET /api/public/calendar` returns cached feeds and health metadata. `GET /api/public/school-day?date=2026-12-22` and `publicCalendar.day(date)` return a Detroit civil date, status, source evidence, markers, completeness and conflict flags. Neither endpoint requires student credentials or accepts a provider URL.

@@ -190,6 +190,21 @@ def run(browser, width, origin, token, second, oauth):
     assert page.input_value('#cal-date') == '2027-01-19'
     page.click('#cal-prev')
     page.click('.cal-date[data-day="2026-12-18"]')
+    # School days from the official district calendar, labelled in the month.
+    winter = '.cal-cell:has([data-day="2026-12-21"])'
+    assert page.is_visible(winter+' .cal-school.closed')
+    assert 'No school' in page.inner_text(winter)
+    assert 'Winter break' in page.get_attribute(winter+' .cal-date','aria-label')
+    page.click(winter+' .cal-school')
+    assert 'No school · Winter break' in page.inner_text('.cal-agenda')
+    assert page.evaluate("document.querySelector('#calendar-body').getBoundingClientRect().bottom <= document.querySelector('#public-calendars').getBoundingClientRect().top"), 'calendar choices sit under the calendar'
+    assert page.evaluate("document.querySelector('.cal-month').scrollWidth <= document.querySelector('.cal-month').clientWidth + 1")
+    page.uncheck('[data-school="troy-district"]')
+    page.wait_for_selector('.cal-school', state='detached')
+    page.check('[data-school="troy-district"]')
+    page.wait_for_selector(winter+' .cal-school')
+    if os.environ.get('SCREENSHOT_DIR'):
+        page.screenshot(path=os.environ['SCREENSHOT_DIR']+f'/calendar-{width}.png', full_page=True)
     page.click('.cal-date[data-day="2026-12-19"]')
     assert page.get_attribute('[data-period=month]','aria-pressed') == 'true', 'choosing a day keeps the month'
     assert page.locator('.cal-month').count() == 1 and page.locator('.cal-agenda').count() == 1
