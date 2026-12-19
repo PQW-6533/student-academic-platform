@@ -627,7 +627,7 @@ function renderCourse(keepFiles = false) {
     if (mine.length) bindTasks($('course-assign'));
   } else if (course.tab === 'grades') {
     body.innerHTML = `<details class="card"><summary>${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</summary><div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
-    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang);
+    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang, c.gradebook?.length ? c.gradebook : c);
   } else if (!keepFiles) {
     loadMaterials();
   }
