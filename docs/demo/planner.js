@@ -7,6 +7,34 @@ export function conflicts(s) {
   return [...s.events,...s.sessions.filter(e=>!e.completed)].filter((e,i,list)=>
     busy(e).endAt>now(s) && list.some((f,j)=>j!==i && overlaps(busy(e),busy(f))));
 }
+// Keep the accepted plan visible for review. Ignore conflicts in completed history.
+export function issues(s) {
+  const collisions=new Set(conflicts(s));
+  const invalid=new Map();
+  for(const slot of s.sessions) {
+    if(slot.completed) continue;
+    const task=s.tasks.find(a=>a.id===slot.task);
+    if(!task || (slot.endAt>task.dueAt && task.dueAt!==slot.catchUpFor)) invalid.set(slot,'deadline');
+    else if(collisions.has(slot)) invalid.set(slot,'overlap');
+    else if(slot.endAt<=now(s)) invalid.set(slot,'past');
+  }
+  return invalid;
+}
+export function summary(s) {
+  const slots=s.draft?.slots ?? s.sessions;
+  const invalid=s.draft?new Map():issues(s);
+  const minutes=new Map();
+  let total=0,count=0;
+  for(const e of slots) {
+    if(e.completed || invalid.has(e)) continue;
+    const duration=(e.endAt-e.startAt)/60000;
+    total+=duration;
+    count++;
+    minutes.set(e.task,(minutes.get(e.task)||0)+duration);
+  }
+  const missing=queue(s).map(a=>({id:a.id,minutes:remaining(s,a)-(minutes.get(a.id)||0)})).filter(x=>x.minutes>0);
+  return {count,total,invalid,missing,left:missing.reduce((n,u)=>n+u.minutes,0)};
+}
 export function queue(s) {
   return s.tasks.filter(a=>!a.done && a.status!=='Excused').sort((a,b)=>
     rank(a)-rank(b));
@@ -54,16 +82,18 @@ export function generate(s,p) {
     }
     if(left) unscheduled.push({id:a.id,minutes:left});
   }
-  s.prefs=p;
-  s.draft={slots:slots.sort((a,b)=>a.startAt-b.startAt),unscheduled};
+  s.draft={prefs:p,slots:slots.sort((a,b)=>a.startAt-b.startAt),unscheduled};
 }
 export function accept(s) {
   if(!s.draft?.slots.length) throw Error('empty');
   const next=s.sessions.filter(e=>e.completed);
   for(const slot of s.draft.slots) {
-    if(!eligible(s,slot,next,s.prefs)) throw Error('conflict');
-    next.push({...slot,id:'study-'+s.serial++});
+    if(!eligible(s,slot,next,s.draft.prefs)) throw Error('conflict');
+    const due=s.tasks.find(a=>a.id===slot.task).dueAt;
+    next.push({...slot,catchUpFor:due<=now(s)?due:null,id:'study-'+(s.serial+next.length)});
   }
+  s.serial+=next.length;
+  s.prefs=s.draft.prefs;
   s.sessions=next;
   s.draft=null;
   notify(s,'accepted',null);
@@ -74,7 +104,8 @@ export function move(s,id,day,start,length) {
       start<0 || start+length>=1440 || !Academic.validDay(day)) throw Error('range');
   const next={...old,startAt:time(day,start),endAt:time(day,start+length)};
   if(!eligible(s,next,s.sessions.filter(e=>e!==old),s.prefs)) throw Error('conflict');
-  Object.assign(old,next);
+  const due=s.tasks.find(a=>a.id===old.task).dueAt;
+  Object.assign(old,next,{catchUpFor:due<=now(s)?due:null});
   s.draft=null;
   notify(s,'moved',old.task);
 }

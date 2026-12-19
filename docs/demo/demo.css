@@ -61,3 +61,11 @@ summary {font-weight:650}
  header .tools {gap:.35rem}
  header button {font-size:.82rem;padding:.48rem}
 }
+
+.metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin:1rem 0}
+.metrics span {padding:.7rem .45rem;background:var(--accent-soft);border-radius:9px;font-size:.8rem;overflow-wrap:anywhere}
+.metrics b {display:block;font-size:1.15rem;color:var(--accent)}
+#preview,#validation,[id^=slot-] {scroll-margin-top:1rem}
+#validation:empty {display:none}
+#validation {color:var(--coral)}
+button:disabled {cursor:not-allowed;opacity:.5}

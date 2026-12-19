@@ -1,5 +1,5 @@
 import {create,date,base,clock,stamp,now,text,period,notify,scenarioChange,event} from './scenario.js';
-import {generate,accept,move,finish,conflicts,remaining,overlaps,busy} from './planner.js';
+import {generate,accept,move,finish,summary,issues,conflicts,remaining,overlaps,busy} from './planner.js';
 import {scriptedProvider as coach,recordsProvider,officeProvider,questions,historyLabels} from './providers.js';
 import {read,write} from './files.js';
 
@@ -36,6 +36,12 @@ function message(value) {
   $('message').textContent=value;
   clearTimeout(timer);
   timer=setTimeout(()=>$('message').textContent='',4200);
+}
+function reveal(id) {
+  const el=$(id);
+  if(!el) return;
+  el.focus({preventScroll:true});
+  el.scrollIntoView({block:'start'});
 }
 function presenter() {
   const actions=[t('Move project deadline','项目提前截止'),t('Post homework','发布作业'),t('Update score','更新分数'),t('Add Outlook meeting','添加会议')];
@@ -104,9 +110,9 @@ function records() {
     <div class="split">${panel(t('Last Monday → current grade','上周一 → 当前成绩'),data.grades.map(g=>row(btn('grades',s.courses[g.id].name,g.id,'link'),g.period,tag(g.progress.toFixed(1)+'% → '+g.current+'%'))).join(''))}
     ${panel(t('Attendance • last 15 school days','出勤 • 过去 15 个上课日'),data.attendance.reverse().map(a=>row(a.day,'',tag(names[a.status],a.status==='present'?'ok':'warn'))).join(''))}</div>`;
 }
-function session(e,editable) {
+function session(e,editable,problem) {
   const start=stamp(e.startAt), length=(e.endAt-e.startAt)/60000;
-  return `<div class="block">${link(task(e.task))}<p>${range(e)} · ${length} min</p>
+  return `<div class="block" id="slot-${esc(e.id)}" tabindex="-1">${problem?tag(({deadline:t('After deadline','超过截止时间'),overlap:t('Overlap','冲突'),past:t('Missed block','错过的时段')})[problem],'warn'):''}${link(task(e.task))}<p>${range(e)} · ${length} min</p>
     ${e.completed?tag(t('Completed','已完成'),'ok'):editable?`<div class="tools">${btn('finish',t('Complete block','完成时段'),e.id)}
       <details><summary>${t('Edit time','调整时间')}</summary>
         <form data-move="${esc(e.id)}"><label>${t('Date','日期')}<input name="day" type="date" value="${start.slice(0,10)}" min="${base}" max="${date(6)}" required></label>
@@ -115,24 +121,34 @@ function session(e,editable) {
         <button>${t('Save time','保存时间')}</button></form></details></div>`:''}</div>`;
 }
 function plan() {
-  const p=s.prefs;
+  const p=s.availability || s.draft?.prefs || s.prefs;
+  const report=summary(s);
   const slots=s.draft?.slots ?? s.sessions;
   const visible=slots.filter(e=>!dayOnly || Academic.day(e.startAt)===s.today);
-  return `${ai(simulation())}<div class="split"><div>${panel(t('When can you study?','何时学习？'),`<form id="generate">
+  return `${ai(simulation())}<div class="split"><div>${panel(t('When can you study?','何时学习？'),`<form id="generate"><p id="validation" role="alert" tabindex="-1"></p>
     <div class="tools">${days.map((d,i)=>`<label><input type="checkbox" name="day" value="${i}" ${p.days.includes(i)?'checked':''}>${dayLabel(d)}</label>`).join('')}</div>
     <div class="line"><label>${t('From','从')}${clockField('start',p.start)}</label><label>${t('Until','到')}${clockField('end',p.end)}</label>
     <label>${t('Break (min)','休息（分钟）')}<input type="number" id="rest" min="0" max="60" required value="${p.rest}"></label></div>
     <p class="sub">${t('Confirm these Detroit hours yourself. District coverage is incomplete. Weekdays start after 16:00, half days after 13:00. Busy events are blocked. Late work is catch-up only.','请确认底特律可用时间。学区信息不完整。平日16点后，半天课13点后；避开已有日程，逾期仅作补做。')}</p>
     <button class="primary">${t('Confirm availability & generate','确认时间并生成计划')}</button></form>`)}
-    ${panel(t('Constraints','时间限制'),`<p>${t('Hard tasks use 35-minute blocks. Other blocks last up to 45 minutes.','高难度任务每次35分钟，其他最多45分钟。')}</p>`+
-      s.events.filter(e=>days.includes(Academic.day(e.startAt))).map(e=>row(esc(e.title),range(e))).join('')+route('calendar'))}</div>
-    ${panel(s.draft?t('Preview • entire week','预览 • 整周'):t('Accepted sessions','已接受的时段'),`
-      ${conflicts(s).length?tag(t('Conflict detected • regenerate','检测到冲突，请重新生成'),'warn'):''}
-      <div class="tools">${btn('toggle',dayOnly?t('Show week','查看整周'):t('Today only','仅今天'))}
-      ${s.draft?btn('accept',t('Accept week','接受整周计划'),'','primary')+btn('reject',t('Reject','拒绝')):''}</div>
-      ${s.draft?`<p class="sub">${t('Accepting replaces all unfinished study blocks.','接受将替换所有未完成的学习时段。')}</p>`+
-        s.draft.unscheduled.map(u=>row(link(task(u.id)),t('No slot','无可用时间'),tag(u.minutes+' min','warn'))).join(''):''}
-      ${visible.map(e=>session(e,!s.draft)).join('') || empty()}`)}</div>`;
+    <details><summary>${t("Busy times","占用时间")}</summary>${panel(t('Constraints','时间限制'),`<p>${t('Hard tasks use 35-minute blocks. Other blocks last up to 45 minutes.','高难度任务每次35分钟，其他最多45分钟。')}</p>`+
+      s.events.filter(e=>days.includes(Academic.day(e.startAt))).map(e=>row(esc(e.title),range(e))).join('')+route('calendar'))}</details></div>
+    <section class="panel" id="preview" tabindex="-1">
+      <h2>${s.draft?t('Week preview ready','本周预览已生成'):t('Accepted sessions','已接受的时段')}</h2>
+      <div class="metrics" role="status">
+        <span>${t('Scheduled','已安排')}<b>${report.total} min</b></span>
+        <span>${t('Unscheduled','未安排')}<b>${report.left} min</b></span>
+        <span>${t('Sessions','时段')}<b>${report.count}</b></span>
+      </div>
+      ${report.invalid.size?tag(t('Conflict detected • edit or regenerate','检测到冲突，请调整或重新生成'),'warn'):''}
+      ${s.draft?`<p class="sub">${report.count?t('Accepting replaces unfinished sessions for the entire week.','接受将替换整周未完成的学习时段。'):report.left?t('No time fits. Select more days or extend your hours before the deadlines.','没有合适时间。请增加天数或延长截止前的可用时间。'):t('All work is complete.','任务已完成。')}</p>
+        <div class="tools"><button class="primary" data-act="accept" ${report.count?'':'disabled'}>${t('Accept week','接受整周计划')}</button>
+        ${btn('reject',t('Reject','拒绝'))}</div>`:''}
+      ${slots.length?`<div class="line">${btn('toggle',dayOnly?t('Show week','查看整周'):t('Today only','仅今天'))}${route('calendar')}</div>`:''}
+      ${report.left && slots.length?`<details><summary>${t('Work without a slot','未安排的任务')} (${report.missing.length})</summary>${report.missing.map(u=>row(link(task(u.id)),'',tag(u.minutes+' min','warn'))).join('')}</details>`:''}
+      ${visible.map(e=>session(e,!s.draft,report.invalid.get(e))).join('') ||
+        (dayOnly?t('No sessions today. Show the week for other days.','今天没有时段，请查看整周。'):s.draft?'':t('Confirm when you can study to preview a plan.','确认可用时间后预览计划。'))}
+    </section></div>`;
 }
 function calendarItems() {
   const deadlines=Academic.calendar({assignments:s.tasks.filter(a=>a.status!=='Excused'),events:[],courses:[]});
@@ -311,6 +327,8 @@ function act(key,id) {
     default:return;
   }
   render();
+  if(['accept','toggle','finish'].includes(key)) reveal('preview');
+  if(key==='reject') reveal('start');
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
@@ -319,6 +337,14 @@ document.addEventListener('click',e=>{
   catch { message(t('Action unavailable. Check your selection.','操作失败，请检查选择。')); }
 });
 document.addEventListener('input',({target:x})=>{
+  if(x.form?.id==='generate') {
+    s.availability=availability();
+    if(s.draft) {
+      $('preview').querySelector('[data-act=accept]').disabled=true;
+      $('preview').querySelector('h2').textContent=t('Hours changed • generate again','时间已更改，请重新生成');
+      s.draft=null;
+    }
+  }
   if(x.dataset.doc!=null) task(selected).documents[x.dataset.doc].body=x.value;
 });
 document.addEventListener('change',async({target:x})=>{
@@ -349,15 +375,41 @@ document.addEventListener('change',async({target:x})=>{
     }
   }
 });
+function availability() {
+  return {days:new FormData($('generate')).getAll('day').map(Number),start:asMinutes($('start').value),
+    end:asMinutes($('end').value),rest:Number($('rest').value)};
+}
+function previewPlan(form) {
+  const p=availability();
+  const error=!p.days.length?t('Select at least one study day.','请至少选择一天。'):
+    p.end<=p.start?t('End time must be later than start time.','结束时间应晚于开始时间。'):
+    p.end>1380?t('Choose an end time by 23:00.','结束时间不能晚于 23:00。'):'';
+  if(error) {
+    $('validation').textContent=error;
+    return reveal('validation');
+  }
+  form.querySelector('button').disabled=true;
+  $('validation').textContent=t('Checking deadlines and busy times…','正在核对截止日期与日程…');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(!form.isConnected) return;
+    try {
+      generate(s,p);
+      dayOnly=false;
+      render();
+      reveal('preview');
+    } catch {
+      form.querySelector('button').disabled=false;
+      $('validation').textContent=t('Check your hours and try again.','请检查时间并重试。');
+    }
+  }));
+}
 document.addEventListener('submit',e=>{
   e.preventDefault();
   const form=e.target;
   const fields=new FormData(form),data=Object.fromEntries(fields);
   try {
     if(form.id==='generate') {
-      generate(s,{days:fields.getAll('day').map(Number),start:asMinutes($('start').value),
-        end:asMinutes($('end').value),rest:Number($('rest').value)});
-      dayOnly=false;
+      return previewPlan(form);
     } else if(form.dataset.move) {
       move(s,form.dataset.move,data.day,asMinutes(data.start),Number(data.length));
     } else if(form.id==='question') respond(data.input.trim());
