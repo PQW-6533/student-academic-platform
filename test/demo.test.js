@@ -11,9 +11,10 @@ test('independent scenarios, provider consistency, record changes and reset',()=
   const s=create(),initial=create();
   assert.equal(s.courses.length,6);
   assert.equal(recordsProvider.read(s).grades[0].current,Math.round(period(s,0).grade));
-  const before=scriptedProvider.answer(s,'95').message;
+  assert.match(scriptedProvider.answer(s,'95%').message,/Quadratics quiz/);
+  const before=scriptedProvider.answer(s,'physics 95').message;
   for(let i=0;i<3;i++) scenarioChange(s);
-  assert.notEqual(scriptedProvider.answer(s,'95').message,before);
+  assert.notEqual(scriptedProvider.answer(s,'physics 95').message,before);
   assert.match(scriptedProvider.answer(s,'tomorrow').message,/Vector warm-up/);
   assert.match(scriptedProvider.answer(s,'changes').message,/Score updated/);
   officeProvider.link(s,'lab',-1);
@@ -64,4 +65,24 @@ test('masked iCalendar snapshots, all-day dates and unsupported input',()=>{
   assert.equal(read(write(s,rows,false))[0].title,'Private');
   assert.throws(()=>read('oops'));
   assert.throws(()=>read(file.replace('SUMMARY:Busy','RRULE:FREQ=DAILY\r\nSUMMARY:Busy')));
+});
+
+test('session edits are validated and no official deadlines change',()=>{
+  const s=create();
+  const before=s.tasks.map(a=>a.dueAt);
+  generate(s,s.prefs);
+  accept(s);
+  const slot=s.sessions.find(e=>e.task==='app');
+  move(s,slot.id,date(3),1140,30);
+  assert.equal(Academic.day(slot.startAt),date(3));
+  assert.throws(()=>move(s,slot.id,date(6),1200,30));
+  assert.equal(Academic.day(slot.startAt),date(3));
+  assert.deepEqual(s.tasks.map(a=>a.dueAt),before);
+});
+
+test('the static calendar parser matches the pinned dependency byte for byte',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const asset=await readFile(new URL('../docs/demo/ical.min.js',import.meta.url));
+  const installed=await readFile(new URL('../node_modules/ical.js/dist/ical.min.js',import.meta.url));
+  assert.ok(asset.equals(installed),'refresh the vendored ical.js bundle when upgrading');
 });

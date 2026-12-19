@@ -28,7 +28,7 @@ export const officeProvider={
   }
 };
 export const historyLabels={
-  missing:['Missing work','缺交作业'],soon:['Due soon','即将截止'],assessment:['Upcoming assessment','即将考试'],
+  overdue:['Overdue','逾期'],missing:['Missing work','缺交作业'],soon:['Due soon','即将截止'],assessment:['Upcoming assessment','即将考试'],
   deadline:['Deadline changed','截止时间变更'],posted:['New assignment','新作业'],grade:['Score updated','成绩更新'],
   meeting:['Outlook meeting added','新增会议'],accepted:['Study plan accepted','已接受学习计划'],
   studied:['Study block complete','学习时段完成'],moved:['Study block moved','学习时段调整'],
@@ -44,7 +44,8 @@ const patterns=[/today|今天/,/tomorrow|明天/,/prioriti|why|优先/,/physics|
 export const scriptedProvider={
   brief(s) {
     const tasks=queue(s), overdue=tasks.filter(a=>a.dueAt<now(s));
-    const assessment=tasks.find(a=>['Quiz','Test'].includes(a.type) && a.dueAt>=now(s));
+    const assessment=tasks.filter(a=>['Quiz','Test'].includes(a.type) && a.dueAt>=now(s))
+      .sort((x,y)=>x.dueAt-y.dueAt)[0];
     const grades=s.courses.map(c=>({id:c.id,grade:period(s,c.id).grade})).sort((a,b)=>a.grade-b.grade);
     return {tasks,overdue,assessment,minutes:tasks.reduce((sum,a)=>sum+remaining(s,a),0),
       risk:grades[0],conflicts:conflicts(s),next:tasks.find(a=>remaining(s,a))};
@@ -53,7 +54,7 @@ export const scriptedProvider={
     const t=(en,zh)=>text(s,en,zh);
     const b=this.brief(s), a=b.next;
     const task=x=>x.title+' · '+stamp(x.dueAt);
-    const kind=patterns.findIndex(p=>p.test(input.toLowerCase()));
+    const kind=input.includes('95')?4:patterns.findIndex(p=>p.test(input.toLowerCase()));
     switch(kind) {
       case 0: case 2:
         if(!a) return {message:t('No open work.','暂无待办。')};
@@ -67,9 +68,12 @@ export const scriptedProvider={
         return {message:task(exam)+' · '+remaining(s,exam)+' min. '+t('Draw a free-body diagram, solve two force problems, then check units and direction.','画受力图，解决两道力学题，然后检查单位和方向。'),route:'task',id:exam.id};
       }
       case 4: {
-        const p=period(s,0);
-        const next=GradeLab.project([...p.items,{category:'Assessments',grade:95,max:100}],p.weights);
-        return {message:t('Physics • 95/100 on a new assessment, 70% category weight','物理 • 新考试 95/100，考试权重 70%')+' · '+p.grade.toFixed(2)+'% → '+next.toFixed(2)+'%',route:'grades',id:0};
+        const exam=/physics|物理/i.test(input)?s.tasks.find(x=>x.id==='force'):b.assessment;
+        if (!exam) return {message:t('No upcoming assessment. Try Grade lab.','暂无考试，请试试成绩模拟。'),route:'grades'};
+        const p=period(s,exam.course);
+        const items=p.items.map(x=>x.id===exam.id?{...x,grade:x.max*0.95}:x);
+        const next=GradeLab.project(items,p.weights);
+        return {message:exam.title+t(' • 95%, assessment weight 70%',' • 95%，考试权重 70%')+' · '+p.grade.toFixed(2)+'% → '+next.toFixed(2)+'%',route:'grades',id:exam.course};
       }
       case 5:return {message:t('Choose an accepted session to edit. Save to confirm the new time.','选择已接受的时段，保存以确认新时间。'),route:'plan'};
       case 6:return {message:t('Confirm availability and preview the week before accepting.','确认可用时间，预览并接受本周计划。'),route:'plan'};

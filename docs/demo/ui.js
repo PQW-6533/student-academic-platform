@@ -1,4 +1,4 @@
-import {create,date,base,time,clock,stamp,now,text,period,notify,scenarioChange,event} from './scenario.js';
+import {create,date,base,clock,stamp,now,text,period,notify,scenarioChange,event} from './scenario.js';
 import {generate,accept,move,finish,conflicts,remaining,overlaps,busy} from './planner.js';
 import {scriptedProvider as coach,recordsProvider,officeProvider,questions,historyLabels} from './providers.js';
 import {read,write} from './files.js';
@@ -188,6 +188,7 @@ const screens={home,work,task:detail,grades,plan,calendar,ask,records,news};
 const stops=['home','work','grades','records','plan','calendar','ask','news'];
 function render(navigate=false) {
   document.documentElement.lang=s.zh?'zh-CN':'en';
+  const focused=document.activeElement;
   header();
   const guide=tour<0?'':`<div class="block line">${tour+1}/${stops.length} · ${
     [t('Review your briefing','查看简报'),t('Open a task and link a document','打开任务并关联文档'),
@@ -198,6 +199,11 @@ function render(navigate=false) {
   $('content').innerHTML=presenter()+guide+(view==='home'?'':`<h1>${labels()[view]}</h1>`)+screens[view]();
   if(view==='grades') GradeLab.mount($('lab'),[period(s,+selected||0)],s.zh?'zh':'en');
   if(navigate) { $('content').focus(); window.scrollTo(0,0); }
+  else if(focused?.dataset.act) {
+    const match=[...document.querySelectorAll('[data-act]')].find(b=>
+      b.dataset.act===focused.dataset.act && b.dataset.id===focused.dataset.id);
+    (match || $('content')).focus({preventScroll:true});
+  }
 }
 function go(key,id='') {
   view=key;
@@ -316,7 +322,13 @@ document.addEventListener('input',({target:x})=>{
 });
 document.addEventListener('change',async({target:x})=>{
   if(x.id==='today' && days.includes(x.value)) {
-    s.today=x.value;s.draft=null;render();
+    const last=now(s);
+    s.today=x.value;s.draft=null;
+    for(const a of coach.brief(s).tasks) {
+      if(last<=a.dueAt && a.dueAt<now(s)) notify(s,'overdue',a.id);
+      else if(last+86400000<a.dueAt && a.dueAt<=now(s)+86400000) notify(s,'soon',a.id);
+    }
+    render();
   }
   if(x.id==='from' && x.validity.valid && Academic.validDay(x.value)) {s.from=x.value;render();}
   if(x.id==='file' && x.files.length) {

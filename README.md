@@ -6,6 +6,12 @@ One page that shows a student's work from every school site, so nobody has to ju
 **Open it:** <https://pqw-6533.github.io/student-academic-platform/main.html> (forwards to the team server, <https://zimaos-1.tail78c82d.ts.net/main.html>).
 Not an official Troy School District or Schoology site.
 
+## Competition Demo V1
+
+Open [the demo page](docs/demo.html) from a static server rooted at `docs/`, or choose **Explore the demo** on the main sign-in page. The Pages path after publication is `/student-academic-platform/demo.html`. The existing root redirect is unchanged. No registration, provider configuration or API server is needed. All scenario data, documents and AI responses are synthetic. Reset or reload to start again.
+
+See the [four-minute video guide and implementation notes](COMPETITION-DEMO.md). The same local **What-if grade calculator** is also available in the main dashboard under **Courses → Grades**. Verify the points or category-weight assumptions before interpreting any estimate.
+
 ## Features
 
 - **Overview:** average grade, to-do count, past-14-days completion and next due; a 7-day due chart; grades by course; upcoming and recent assignments.
