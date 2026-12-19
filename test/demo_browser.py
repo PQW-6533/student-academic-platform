@@ -96,8 +96,15 @@ def run(browser,width):
         assert '85.70%' in page.inner_text('[data-result]')
         assert '+2.80 pp' in page.inner_text('[data-result]')
         page.click('[data-goal] summary')
+        page.click('[data-extra] summary')
+        page.fill('[data-extra] [data-field=max]', '42')
+        page.select_option('[data-extra] [data-category]',index=1)
         page.fill('[data-field=target]', '85')
-        assert '/ 100' in page.inner_text('[data-goal] output')
+        page.fill('[data-goal] [data-field=goalMax]', '80')
+        page.select_option('[data-goal] [data-category]',index=0)
+        assert page.input_value('[data-extra] [data-field=max]')=='42'
+        assert page.input_value('[data-extra] [data-category]')=='1'
+        assert '/ 80' in page.inner_text('[data-goal] output')
         page.click('[data-policy] summary')
         page.select_option('[data-method]',index=0)
         assert '85.70%' not in page.inner_text('[data-result]')

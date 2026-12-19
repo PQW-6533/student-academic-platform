@@ -47,7 +47,7 @@ globalThis.GradeLab = (() => {
       const other=t('Other','其他');
       let d=session.drafts.get(index);
       if(!d) {
-        d={weights:new Map(p.weights),weighted:!!p.weights,rows:[],target:90,max:100,category:0,name:''};
+        d={weights:new Map(p.weights),weighted:!!p.weights,rows:[],target:90,max:100,category:0,goalMax:100,goalCategory:0,name:''};
         session.drafts.set(index,d);
       }
       // Keep only fields explicitly changed by the student when provider grades change.
@@ -74,7 +74,7 @@ globalThis.GradeLab = (() => {
         return `<div class="lab-row"><label><input type="checkbox" data-include="${i}" ${r.include?'checked':''}>${t('Include','计入')} · ${escape(r.category)}</label>
           <span>${field('grade-'+i,r.grade,r.title)} / ${field('max-'+i,r.max,r.title+' '+t('maximum','满分'))}</span></div>`;
       }
-      const selectCategory=()=>`<select data-category aria-label="${t('Category','类别')}">${cats.map((c,i)=>`<option value="${i}" ${i===d.category?'selected':''}>${escape(c)}</option>`).join('')}</select>`;
+      const selectCategory=(key)=>`<select data-category="${key}" aria-label="${t('Category','类别')}">${cats.map((c,i)=>`<option value="${i}" ${i===d[key]?'selected':''}>${escape(c)}</option>`).join('')}</select>`;
       root.innerHTML=`<div class="grade-lab">
         <div><select data-period aria-label="${t('Period','学期')}">${periods.map((a,i)=>`<option value="${i}" ${i===index?'selected':''}>${escape(a.title)}</option>`).join('')}</select>
         <button type="button" class="chip" data-reset>${t('Reset scenario','重置方案')}</button></div>
@@ -86,12 +86,12 @@ globalThis.GradeLab = (() => {
           ${editor(active)}<small data-percent></small>`:`<p>${t('Add an assessment below to get started.','请先添加测验。')}</p>`}
         <details data-extra ${!active || d.extra?'open':''}><summary>${t('Add a future assessment','添加未来测验')}</summary>
         <input data-name maxlength="100" aria-label="${t('Assessment title','名称')}" value="${escape(d.name)}" placeholder="${t('Assessment title','名称')}">
-        ${selectCategory()}<label>${t('Maximum','满分')} ${field('max',d.max,t('Maximum','满分'))}</label>
+        ${selectCategory('category')}<label>${t('Maximum','满分')} ${field('max',d.max,t('Maximum','满分'))}</label>
         <button type="button" class="chip" data-add>${t('Add assessment','添加测验')}</button></details>
         <details data-goal ${d.goal?'open':''}><summary>${t('What do I need for a target grade?','达到目标需要几分？')}</summary>
         <p>${t('For one additional assessment after the scores above.','在当前模拟基础上，再增加一次测验。')}</p>
         <label>${t('Target %','目标 %')} ${field('target',d.target,t('Target','目标'))}</label>
-        ${selectCategory()}<label>${t('Maximum','满分')} ${field('max',d.max,t('Maximum','满分'))}</label>
+        ${selectCategory('goalCategory')}<label>${t('Maximum','满分')} ${field('goalMax',d.goalMax,t('Maximum','满分'))}</label>
         <output aria-live="polite"></output></details>
         <details data-policy ${d.policy?'open':''}><summary>${t('Grading settings','评分设置')} · ${d.weighted?t('Weighted','加权'):t('Points','总分')}</summary>
         <p>${t('Points divide total earned by total possible. Weights combine category percentages in proportion to their weights. Verify your teacher’s policy. Blank scores, excused work, zero totals and empty groups are excluded.','总分法用总得分除以总满分。加权法按权重合并各类百分比。请核实教师规则。空白、豁免、零满分及空类别不计入。')}</p>
@@ -109,8 +109,8 @@ globalThis.GradeLab = (() => {
           .map(([label,value])=>`<span>${label}<b>${value}</b></span>`).join('');
         if(active) el('[data-percent]').textContent=!active.include?t('Excluded','未计入'):
           valid(active.grade) && active.max>0?active.grade+' / '+active.max+' = '+pct(100*active.grade/active.max):t('Enter points earned and a positive maximum. For example, 18 / 20 = 90%.','请输入得分和正数满分，例如 18 / 20 = 90%。');
-        const score=required(d.rows,weights,cats[d.category],d.max,d.target);
-        el('output').textContent=t('Needed','所需得分')+' · '+(score==null?'—':score===Infinity?t('Impossible without extra credit','需要额外加分'):Math.ceil(score*100-1e-8)/100+' / '+d.max);
+        const score=required(d.rows,weights,cats[d.goalCategory],d.goalMax,d.target);
+        el('output').textContent=t('Needed','所需得分')+' · '+(score==null?'—':score===Infinity?t('Impossible without extra credit','需要额外加分'):Math.ceil(score*100-1e-8)/100+' / '+d.goalMax);
       }
       for(const key of ['extra','goal','history','policy']) {
         const node=el('[data-'+key+']');
@@ -135,8 +135,7 @@ globalThis.GradeLab = (() => {
       root.oninput=({target:x})=>{
         if(x.hasAttribute('data-name')) d.name=x.value;
         if(x.hasAttribute('data-category')) {
-          d.category=+x.value;
-          root.querySelectorAll('[data-category]').forEach(sel=>sel.value=x.value);
+          d[x.dataset.category]=+x.value;
         }
         if(x.dataset.include!=null) {
           const row=d.rows[x.dataset.include];
@@ -147,7 +146,6 @@ globalThis.GradeLab = (() => {
           if(key==='weight') d.weights.set(cats[i],value);
           else if(i==null) {
             d[key]=value;
-            if(key==='max') root.querySelectorAll('[data-field=max]').forEach(f=>{if(f!==x) f.value=x.value;});
           } else {
             const row=d.rows[i];
             row.changes[key]=row[key]=value;

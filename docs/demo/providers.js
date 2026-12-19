@@ -71,6 +71,7 @@ export const scriptedProvider={
       }
       case 3: {
         const exam=s.tasks.find(x=>x.id==='force');
+        if(!exam || exam.dueAt<now(s)) return {message:t('No upcoming physics test. Review your current assignments.','目前没有即将到来的物理考试，请查看当前作业。'),route:'work',tab:'open'};
         if(exam.done) return {message:t('Physics preparation marked complete.','物理复习已完成。'),route:'task',id:exam.id};
         return {message:task(exam)+' · '+remaining(s,exam)+' min. '+t('Draw a free-body diagram, solve two force problems, then check units and direction.','画受力图，解决两道力学题，然后检查单位和方向。'),route:'task',id:exam.id};
       }

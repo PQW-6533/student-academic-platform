@@ -56,12 +56,20 @@ function setProgress(a) {
 
 function shape(raw, snapshot = null) {
   const model = Academic.merge(raw, snapshot);
+  // Gradebook rows can lack provider IDs. Carry a draft through an unchanged
+  // refresh only, never across students or onto changed/reordered scores.
+  const previous = new Map(raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider
+    ? data.allCourses.map(c => [c.key,c]) : []);
   const allCourses = model.courses
     .sort((a,b) => ((a.order ?? 0) - (b.order ?? 0)) ||
       (Number(b.current ?? true) - Number(a.current ?? true)) || a.title.localeCompare(b.title))
     .map((c,i) => {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
-      return { ...c, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
+      const prior = previous.get(c.key);
+      const gradeOwner = prior && prior.grade === c.grade &&
+        (prior.gradebook === c.gradebook || JSON.stringify(prior.gradebook) === JSON.stringify(c.gradebook))
+        ? prior.gradeOwner : {};
+      return { ...c, gradeOwner, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
         pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });
   const byKey = new Map(allCourses.map(c => [c.key,c]));
@@ -626,8 +634,9 @@ function renderCourse(keepFiles = false) {
     body.innerHTML = mine.length ? `<div class="assignment-list compact" id="course-assign">${[...up, ...rest].slice(0, 300).map(taskCard).join('')}</div>` : `<div class="empty-note">${t('co.assignNone')}</div>`;
     if (mine.length) bindTasks($('course-assign'));
   } else if (course.tab === 'grades') {
-    body.innerHTML = `<details class="card"><summary>${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</summary><div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
-    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang, c.gradebook?.length ? c.gradebook : c);
+    const keepOpen = keepFiles && body.querySelector('#grade-lab')?.parentElement.open;
+    body.innerHTML = `<details class="card" ${keepOpen?'open':''}><summary>${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</summary><div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
+    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang, c.gradeOwner);
   } else if (!keepFiles) {
     loadMaterials();
   }

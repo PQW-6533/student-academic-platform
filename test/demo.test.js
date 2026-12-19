@@ -126,4 +126,5 @@ test('assistant routes reflect the selected date, active scores and accepted ses
   assert.match(ask('tomorrow').message,/New Deal/);
   assert.equal(ask('95%').route,'grades');
   assert.equal(ask('95%').assessment,undefined);
+  assert.doesNotMatch(ask('physics').message,/free-body diagram/);
 });

@@ -173,6 +173,9 @@ def run(browser, width, origin, token, second, oauth):
     page.fill('#grade-lab [data-field=grade-0]', '95')
     assert '95.00%' in page.inner_text('#grade-lab [data-result]')
     assert '88%' in page.inner_text('#course-head')
+    page.evaluate('load(true)')
+    assert page.is_visible('#grade-lab')
+    assert page.input_value('#grade-lab [data-field=grade-0]') == '95'
     page.emulate_media(reduced_motion='reduce')
     assert page.evaluate('''() => {
         const b = document.querySelector('#btn-refresh');
