@@ -5,7 +5,7 @@ export function busy(e) {
 }
 export function conflicts(s) {
   return [...s.events,...s.sessions.filter(e=>!e.completed)].filter((e,i,list)=>
-    e.endAt>now(s) && list.some((f,j)=>j!==i && overlaps(busy(e),busy(f))));
+    busy(e).endAt>now(s) && list.some((f,j)=>j!==i && overlaps(busy(e),busy(f))));
 }
 export function queue(s) {
   return s.tasks.filter(a=>!a.done && a.status!=='Excused').sort((a,b)=>

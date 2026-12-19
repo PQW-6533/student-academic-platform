@@ -90,7 +90,7 @@ export function scenarioChange(s) {
       const slot=s.sessions.find(e=>!e.completed && e.startAt>=now(s));
       const start=slot?.startAt ?? time(s.today,1000);
       const meeting=Academic.normalize({id:'meeting',kind:'event',provider:'outlook',title:'Team meeting',
-        allDay:false,timezone:Academic.schoolZone,startAt:start,endAt:start+45*60000});
+        allDay:false,timezone:Academic.schoolZone,startAt:start,endAt:slot?.endAt ?? start+45*60000});
       s.events.push(meeting);
       notify(s,'meeting',null,stamp(start));
       break;
