@@ -9,6 +9,7 @@ const currentTab = () => tabToken === localStorage.getItem('token');
 let leaving = false;
 function resetPage() {
   leaving = true;
+  if (typeof OutlookCalendar !== 'undefined') OutlookCalendar.invalidate();
   document.body.replaceChildren();
   location.reload();
 }
@@ -85,6 +86,7 @@ function clearIdentity() {
 async function logout() {
   const request = call('POST', '/api/logout');
   leaving = true;
+  if (typeof OutlookCalendar !== 'undefined') OutlookCalendar.invalidate();
   forgetLogin();
   document.body.replaceChildren();
   try { await request; } catch {

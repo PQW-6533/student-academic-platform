@@ -285,3 +285,52 @@ test('school day labels: official dates, live changes, languages', () => {
   run("lang='zh'");
   assert.equal(text(day('2026-12-21')), 'closed|不上课|寒假');
 });
+
+test('Outlook isolates pending windows, cached events and errors across connection changes', async () => {
+  const {run,context}=page();
+  context.URLSearchParams=URLSearchParams;
+  const pending=[];
+  context.fetch=()=>new Promise(resolve=>pending.push(resolve));
+  const render=()=>run("OutlookCalendar.render('2027-03-13','2027-03-15')");
+  const entries=()=>run("OutlookCalendar.entries().map(e=>e.title).join(',')");
+  const connect=id=>run(`ms={enabled:true,calendar:true,connected:true,account:{id:'same'},connectionId:'${id}'}; renderMsCard()`);
+  const reply=async (i,id,status=200)=>{
+    pending[i](Response.json({connectionId:id,events:[{title:id}],code:'ms_signed_out'},{status}));
+    await new Promise(setImmediate);
+  };
+  connect('one');
+  render(); render();
+  assert.equal(pending.length,1);
+  run('clearMs()');
+  connect('two');
+  render();
+  await reply(0,'one');
+  assert.equal(entries(),'');
+  render();
+  assert.equal(pending.length,2,'old finally cannot release the new request');
+  connect('three');
+  render();
+  await reply(2,'three');
+  await reply(1,'two',409);
+  assert.equal(entries(),'three');
+  render();
+  assert.equal(pending.length,3,'fresh window reused');
+  run("ms.account={id:'different'}");
+  assert.equal(entries(),'');
+  render();
+  run('logout()');
+  await reply(3,'three');
+  assert.equal(entries(),'');
+});
+
+test('late Microsoft status failure cannot disconnect a replacement',async()=>{
+  const {run,context}=page();
+  let rejectOld;
+  context.fetch=()=>new Promise((_,reject)=>{ rejectOld=reject; });
+  const old=run('ms.enabled=true; loadMs()');
+  context.fetch=async()=>Response.json({connected:true,account:{id:'new'},connectionId:'new'});
+  await run('resetMsAndReload()');
+  rejectOld(Error('offline'));
+  await old;
+  assert.equal(run('ms.account.id'),'new');
+});

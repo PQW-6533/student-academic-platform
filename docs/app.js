@@ -726,7 +726,7 @@ async function loadResources() {
 }
 
 /* ---------- Documents linked to assignments (Word / OneDrive / any link) ---------- */
-let extrasLoaded = false;
+let extrasLoaded = false, msStartup = false;
 let links = {}; // "sectionId:assignmentId" -> [{id, kind, itemId, name, webUrl, via, at}]
 let ms = { enabled: false, mock: false, calendar: false, connected: false, account: null };
 const linksOf = (a) => a.manual ? [] : links[`${a.sectionId}:${a.sourceId}`] || [];
@@ -734,11 +734,34 @@ async function loadLinks() {
   try { links = (await call('GET', '/api/me/links')).links || {}; } catch {}
   if (data) renderAll();
 }
-async function loadMs() {
-  if (!ms.enabled) return renderMsCard();
-  try { ms = { ...ms, ...(await call('GET', '/api/me/ms')) }; } catch { ms.connected = false; }
+// A transition supersedes every earlier status request, including failures.
+let msRevision = 0;
+function clearMs() {
+  msRevision++;
+  ms = { ...ms, connected: false, account: null, connectionId: null };
   renderMsCard();
 }
+async function loadMs() {
+  if (!ms.enabled || leaving) return;
+  const revision = ++msRevision;
+  try {
+    const status = await call('GET', '/api/me/ms');
+    if (revision !== msRevision || leaving) return;
+    ms = { ...ms, ...status };
+    renderMsCard();
+  } catch {
+    if (revision === msRevision && !leaving) clearMs();
+  }
+}
+function resetMsAndReload() {
+  clearMs();
+  return loadMs();
+}
+// Notify other tabs without storing a Microsoft identity or any events.
+const notifyMs = () => localStorage.setItem('sap_ms_changed', String(Date.now()));
+window.addEventListener('storage', e => {
+  if (e.key === 'sap_ms_changed' && currentTab() && !leaving) resetMsAndReload();
+});
 function docIcon(name, kind, url) {
   if (kind === 'folder') return '<span class="doc-icon folder">▸</span>';
   const ext = (String(name).match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
@@ -781,9 +804,11 @@ function linked(a, link, msgKey) {
   openAssignment(a.id);
 }
 function bindDocs(a) {
+  const connection = ms;
   const msg = () => $('doc-msg');
   const fail = (e) => {
-    if (e.code === 'ms_signed_out') { ms.connected = false; renderMsCard(); }
+    if (connection !== ms || leaving) return;
+    if (e.code === 'ms_signed_out') clearMs();
     msg().className = 'form-msg';
     msg().textContent = e.message;
   };
@@ -832,6 +857,7 @@ function openPicker(a) {
   loadPicker();
 }
 async function loadPicker() {
+  const connection = ms;
   const list = $('picker-list');
   const here = picker.stack[picker.stack.length - 1];
   $('picker-crumbs').innerHTML = picker.q ? '' : picker.stack.map((f, i) =>
@@ -842,6 +868,7 @@ async function loadPicker() {
   try {
     const qs = picker.q ? 'q=' + encodeURIComponent(picker.q) : 'folder=' + encodeURIComponent(here.id);
     const { items } = await call('GET', '/api/me/ms/files?' + qs);
+    if (connection !== ms || leaving) return;
     list.innerHTML = items.length ? items.map((it) => `<button type="button" class="picker-row" data-item="${esc(it.id)}" data-kind="${it.kind}" data-name="${esc(it.name)}">
         ${docIcon(it.name, it.kind)}
         <span class="doc-name">${esc(it.name)}<small>${it.kind === 'folder' ? (it.count ?? '') + '' : esc(it.modified ? fmtDay(Date.parse(it.modified)) : '')}</small></span>
@@ -849,9 +876,10 @@ async function loadPicker() {
       </button>`).join('') : `<div class="empty-note">${t('pk.empty')}</div>`;
     list.querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => pickItem(b.dataset)));
   } catch (e) {
+    if (connection !== ms || leaving) return;
     list.innerHTML = '';
     $('picker-msg').textContent = e.message;
-    if (e.code === 'ms_signed_out') { ms.connected = false; renderMsCard(); }
+    if (e.code === 'ms_signed_out') clearMs();
   }
 }
 async function pickItem(d) {
@@ -880,6 +908,7 @@ async function msConnect() {
   } catch (e) { showToast(e.message); }
 }
 function renderMsCard() {
+  OutlookCalendar.sync();
   if (data && state.view === 'calendar') PlannerCalendar.render(); // its Outlook box and events
   $('ms-card').classList.toggle('hidden', !ms.enabled);
   if (!ms.enabled) return;
@@ -890,10 +919,16 @@ function renderMsCard() {
 }
 $('ms-connect').onclick = msConnect;
 $('ms-disconnect').onclick = async () => {
-  try { await call('POST', '/api/me/ms/disconnect'); } catch (e) { return showToast(e.message); } // still connected
-  ms.connected = false;
-  ms.account = null;
-  renderMsCard();
+  clearMs();
+  const revision = msRevision;
+  try {
+    await call('POST', '/api/me/ms/disconnect');
+    if (!leaving && revision === msRevision) notifyMs();
+  } catch (e) {
+    if (leaving || revision !== msRevision) return;
+    showToast(e.message);
+    loadMs();
+  }
 };
 // Back from Microsoft: #ms_handoff=… (collect the sign-in with this session) or #ms_error=…
 async function takeMsFromHash() {
@@ -902,12 +937,16 @@ async function takeMsFromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   if (h.get('ms_error')) { showToast(h.get('ms_error')); $('ms-msg').textContent = h.get('ms_error'); return; }
   if (!h.get('ms_handoff') || !localStorage.getItem('token')) return;
+  clearMs();
+  const revision = msRevision;
   try {
     const r = await call('POST', '/api/me/ms/finish', { handoff: h.get('ms_handoff') });
-    ms = { ...ms, connected: true, account: r.account };
+    if (leaving || revision !== msRevision) return;
+    ms = { ...ms, connected: true, account: r.account, connectionId: r.connectionId };
+    notifyMs();
     renderMsCard();
     showToast(t('ms.done'));
-  } catch (e) { $('ms-msg').textContent = e.message; }
+  } catch (e) { if (!leaving && revision === msRevision) $('ms-msg').textContent = e.message; }
 }
 
 /* ---------- Toast ---------- */
@@ -968,7 +1007,7 @@ async function load(refresh = false, quiet = false) {
     // A slower GET must never replace a newer successful POST.
     const snapshot = data?.snapshot?.version > latest?.version ? data.snapshot : latest;
     data = shape(raw, snapshot);
-    if (!extrasLoaded) { extrasLoaded = true; loadLinks(); loadMs(); }
+    if (!extrasLoaded) { extrasLoaded = true; loadLinks(); if (!msStartup) loadMs(); }
     $('dash-error').classList.toggle('hidden',summary.status === 'fulfilled');
     if (summary.status === 'rejected') $('dash-error').textContent = t('err.retry',{msg:summary.reason.message});
     renderAll();
@@ -1088,7 +1127,10 @@ function init() {
     ms.mock = Boolean(c.microsoft?.mock);
     ms.calendar = Boolean(c.microsoft?.calendar);
   }).catch(() => {});
-  if (localStorage.getItem('token')) config.then(takeMsFromHash).then(loadMs);
+  if (localStorage.getItem('token')) {
+    msStartup = true;
+    config.then(takeMsFromHash).then(() => { if (!ms.connected) loadMs(); });
+  }
   const u = localStorage.getItem('username') || '';
   if (!u.startsWith('schoology:')) $('login-username').value = u;
   if (localStorage.getItem('token')) {
