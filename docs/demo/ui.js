@@ -41,7 +41,7 @@ function reveal(id) {
   const el=$(id);
   if(!el) return;
   el.focus({preventScroll:true});
-  el.scrollIntoView({block:'start'});
+  el.scrollIntoView({block:'start',behavior:'instant'});
 }
 function presenter() {
   const actions=[t('Move project deadline','项目提前截止'),t('Post homework','发布作业'),t('Update score','更新分数'),t('Add Outlook meeting','添加会议')];
@@ -317,7 +317,11 @@ function render(navigate=false) {
   if(view==='calendar' && s.personal) {
     for(const [key,v] of Object.entries(s.personal)) $('personal').elements.namedItem(key).value=v;
   }
-  if(navigate) { $('content').focus(); window.scrollTo(0,0); }
+  if(navigate) {
+    $('content').focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:'instant'});
+    if(view==='ask') $('question').scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   else if(focused?.dataset.act) {
     const match=[...document.querySelectorAll('[data-act]')].find(b=>
       b.dataset.act===focused.dataset.act && b.dataset.id===focused.dataset.id);
@@ -349,7 +353,7 @@ function respond(input) {
   s.input='';
   render();
   $('question').elements.namedItem('input').focus({preventScroll:true});
-  $('question').scrollIntoView({block:'nearest'});
+  $('question').scrollIntoView({block:'nearest',behavior:'instant'});
 }
 function rejectConflict() {
   message(t('Check availability, busy times, breaks and deadlines.','请核对空闲时间、日程冲突、休息和截止时间。'));
