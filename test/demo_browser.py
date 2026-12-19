@@ -39,7 +39,7 @@ def run(browser,width):
     assert page.url==origin+'/index.html'
     assert '学生登录' in page.inner_text('body')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
-    if os.getenv('SCREENSHOT_DIR'):
+    if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
         page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/landing'+str(width)+'.png',full_page=True)
     page.click('a:has-text("Student Sign-in")')
     assert page.url==live and 'Login fixture' in page.inner_text('body')
@@ -63,12 +63,14 @@ def run(browser,width):
         }""",arg=selector)
     def generate():
         (page.tap if width<600 else page.click)('#generate button')
+        page.wait_for_selector('[data-act=accept]',state='attached')
+        page.evaluate('() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
         visible('[data-act=accept]')
         visible('#preview .metrics')
     try:
         initial=page.inner_text('#content')
         assert 'Jordan' in initial
-        if os.getenv('SCREENSHOT_DIR'):
+        if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
             page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/demo'+str(width)+'.png')
         click('tour')
         click('step')
@@ -91,7 +93,14 @@ def run(browser,width):
         assert page.input_value('#search')=='Pendulum'
         click('grades')
         assert page.input_value('.grade-lab > .lab-row input[type=number] >> nth=0')=='95'
-        assert page.inner_text('[data-result]')!=original
+        assert '85.70%' in page.inner_text('[data-result]')
+        assert '+2.80 pp' in page.inner_text('[data-result]')
+        page.click('[data-goal] summary')
+        page.fill('[data-field=target]', '85')
+        assert '/ 100' in page.inner_text('[data-goal] output')
+        page.click('[data-policy] summary')
+        page.select_option('[data-method]',index=0)
+        assert '85.70%' not in page.inner_text('[data-result]')
         page.click('[data-reset]')
         assert page.inner_text('[data-result]')==original
         click('records')
@@ -111,7 +120,7 @@ def run(browser,width):
         page.fill('#end','21:00')
         generate()
         assert '420 min' in page.inner_text('#preview .metrics')
-        if os.getenv('SCREENSHOT_DIR'):
+        if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
             page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/plan'+str(width)+'.png')
         click('accept')
         assert page.locator('[data-move]').count()>1

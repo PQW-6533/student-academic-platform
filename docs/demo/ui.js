@@ -150,7 +150,7 @@ function session(e,editable,problem) {
 function plan() {
   const p=s.availability || s.draft?.prefs || s.prefs;
   const report=summary(s);
-  const slots=s.draft?.slots ?? s.sessions;
+  const slots=[...(s.draft?.slots ?? s.sessions)].sort((a,b)=>a.startAt-b.startAt);
   const visible=slots.filter(e=>!dayOnly || Academic.day(e.startAt)===s.today);
   return `${ai(simulation())}<div class="split"><div>${panel(t('When can you study?','何时学习？'),`<form id="generate"><p id="validation" role="alert" tabindex="-1"></p>
     <div class="tools">${days.map((d,i)=>`<label><input type="checkbox" name="day" value="${i}" ${p.days.includes(i)?'checked':''}>${dayLabel(d)}</label>`).join('')}</div>
@@ -313,6 +313,7 @@ function render(navigate=false) {
     const log=$('conversation');
     log.scrollTop=log.scrollHeight;
   }
+  if(view==='task' && s.drive!=null) $('drive').value=s.drive;
   if(view==='calendar' && s.personal) {
     for(const [key,v] of Object.entries(s.personal)) $('personal').elements.namedItem(key).value=v;
   }
@@ -324,7 +325,10 @@ function render(navigate=false) {
   }
 }
 function go(key,id='') {
-  if(key==='grades' && id!=='') s.gradeCourse=+id;
+  if(key==='grades' && id!=='') {
+    s.gradeCourse=+id;
+    if(view==='task' && task(selected)?.course===+id) s.focusGrade=selected;
+  }
   view=key;
   selected=id;
   render(true);
@@ -384,13 +388,18 @@ function act(key,id) {
       if(a.done) s.sessions=s.sessions.filter(e=>e.task!==id || e.completed);
       s.draft=null;notify(s,'personal',id);break;
     }
-    case 'word':case 'link':officeProvider.link(s,selected,key==='word'?-1:+$('drive').value);break;
+    case 'word':case 'link': {
+      const count=task(selected).documents.length;
+      officeProvider.link(s,selected,key==='word'?-1:+$('drive').value);
+      message(task(selected).documents.length===count?t('Already linked','已关联'):t('Document linked','文档已关联'));
+      break;
+    }
     case 'download':return save('study-guide.txt',s.courses[id].guide,'text/plain');
     case 'read':s.history.forEach(h=>h.unread=false);break;
     case 'notice': {
       const h=s.history[id];h.unread=false;
       if(h.kind==='conflict' || h.kind==='meeting') {
-        const meeting=s.events.find(e=>e.id==='meeting');
+        const meeting=s.events.find(e=>e.id==='meeting') || issues(s).keys().next().value;
         s.from=meeting?Academic.day(meeting.startAt):s.today;
         s.source=s.kind='';
       }
@@ -413,7 +422,7 @@ function act(key,id) {
       return go(response.route,response.id);
     }
     case 'toggle':dayOnly=!dayOnly;break;
-    case 'reject':s.draft=null;break;
+    case 'reject':s.draft=null;message(t('Preview discarded. Your calendar is unchanged.','已放弃预览，日历未变更。'));break;
     case 'accept':accept(s);s.from=s.today;s.source=s.kind='';message(t('Study blocks added to your calendar','已添加学习时段'));break;
     case 'finish':finish(s,id);message(t('Block completed','时段已完成'));break;
     case 'session':
@@ -472,6 +481,7 @@ function act(key,id) {
   render();
   if(['accept','toggle','finish'].includes(key)) reveal('preview');
   if(key==='reject') reveal('start');
+  if(key==='import') reveal('from');
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
@@ -494,6 +504,7 @@ document.addEventListener('input',({target:x})=>{
   if(x.dataset.doc!=null) task(selected).documents[x.dataset.doc].body=x.value;
 });
 document.addEventListener('change',async({target:x})=>{
+  if(x.id==='drive') s.drive=x.value;
   if(x.id==='courseGrade') return go('grades',x.value);
   if(x.id==='filterCourse' || x.id==='sort') {
     s.filters[x.id==='sort'?'sort':'course']=x.value;
@@ -519,6 +530,7 @@ document.addEventListener('change',async({target:x})=>{
       if(owner!==s || !x.isConnected || x.files[0]!==file) return;
       preview=read(source);
       render();
+      reveal('file');
     } catch {
       if(owner===s && x.isConnected) {
         render();
@@ -540,7 +552,7 @@ function previewPlan(form) {
     $('validation').textContent=error;
     return reveal('validation');
   }
-  form.querySelector('button').disabled=true;
+  for(const field of form.elements) field.disabled=true;
   $('validation').textContent=t('Checking deadlines and busy times…','正在核对截止日期与日程…');
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     if(!form.isConnected) return;
@@ -550,7 +562,7 @@ function previewPlan(form) {
       render();
       reveal('preview');
     } catch {
-      form.querySelector('button').disabled=false;
+      for(const field of form.elements) field.disabled=false;
       $('validation').textContent=t('Check your hours and try again.','请检查时间并重试。');
     }
   }));
@@ -564,6 +576,10 @@ document.addEventListener('submit',e=>{
       return previewPlan(form);
     } else if(form.dataset.move) {
       move(s,form.dataset.move,data.day,asMinutes(data.start),Number(data.length));
+      dayOnly=false;
+      render();
+      reveal('slot-'+form.dataset.move);
+      return message(t('Session moved','学习时段已调整'));
     } else if(form.id==='question') return respond(data.input.trim());
     else if(form.id==='personal') {
       const slot=event('personal',data.title.trim(),data.day,asMinutes(data.start),Number(data.length));
@@ -572,6 +588,7 @@ document.addEventListener('submit',e=>{
       message(t('Personal event added','个人日程已添加'));
     }
     render();
+    if(form.id==='personal') reveal('from');
   } catch { rejectConflict(); }
 });
 render();

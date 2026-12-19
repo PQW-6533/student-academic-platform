@@ -107,3 +107,23 @@ test('plan review distinguishes catch-up work, changed deadlines, collisions and
   s.draft=null;
   assert.equal(s.prefs,accepted);
 });
+
+test('assistant routes reflect the selected date, active scores and accepted sessions',()=>{
+  const s=create();
+  const ask=q=>scriptedProvider.answer(s,q);
+  assert.equal(ask('95%').assessment,'quiz');
+  s.tasks.find(a=>a.id==='quiz').done=true;
+  assert.equal(ask('95%').assessment,'force');
+  assert.doesNotMatch(ask('tomorrow').message,/Quadratics/);
+  generate(s,s.prefs);
+  accept(s);
+  const first=ask('reschedule');
+  assert.equal(first.route,'session');
+  assert.equal(ask('today').id,first.id);
+  finish(s,first.id);
+  assert.notEqual(ask('reschedule').id,first.id);
+  s.today=date(2);
+  assert.match(ask('tomorrow').message,/New Deal/);
+  assert.equal(ask('95%').route,'grades');
+  assert.equal(ask('95%').assessment,undefined);
+});
