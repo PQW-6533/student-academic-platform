@@ -63,7 +63,7 @@ function header() {
 function home() {
   const b=coach.brief(s), risk=s.courses[b.risk.id], next=b.next;
   return `<section class="hero">${ai(simulation())}
-    <h1>${t('Good afternoon, Jordan.','下午好，Jordan。')}</h1>
+    <h1>${t('Good afternoon, Michael.','下午好，Michael。')}</h1>
     <p>${t('Troy High School · Grade 11','特洛伊高中 · 11 年级')} · ${dayLabel(s.today)}</p>
     <p>${next?esc(t('Start with ','先做 ')+next.title+' · '+remaining(s,next)+' min. '):t('You’re caught up. ','任务已完成。')}
     ${b.assessment?esc(t('Prepare for ','准备 ')+b.assessment.title+' · '+stamp(b.assessment.dueAt)):''}</p>

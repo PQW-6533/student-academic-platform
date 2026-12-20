@@ -69,7 +69,7 @@ def run(browser,width):
         visible('#preview .metrics')
     try:
         initial=page.inner_text('#content')
-        assert 'Jordan' in initial
+        assert 'Michael' in initial
         if os.getenv('SCREENSHOT_DIR') and not os.getenv('TEST_WEBKIT'):
             page.screenshot(path=os.environ['SCREENSHOT_DIR']+'/demo'+str(width)+'.png')
         click('tour')
