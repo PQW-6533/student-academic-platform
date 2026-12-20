@@ -66,15 +66,23 @@ export function generate(s,p) {
   if(!validPrefs(p)) throw Error('availability');
   const slots=[],unscheduled=[];
   const done=s.sessions.filter(e=>e.completed);
+  const starts=s.events.map(e=>busy(e).startAt).sort((a,b)=>a-b);
   for(const a of queue(s)) {
     let left=remaining(s,a);
     for(let i=0;i<7 && left;i++) {
       if(!p.days.includes(i) || date(i)<s.today) continue;
+      const end=Math.min(time(date(i),p.end),a.dueAt>now(s)?a.dueAt:Infinity);
       for(let m=p.start;m<p.end && left;m+=5) {
-        const duration=Math.min(left,a.difficulty===3?35:45,p.end-m);
-        if(duration<Math.min(left,10)) break;
+        // Use short openings before a commitment or deadline, without
+        // fragmenting work into tiny blocks just to fill a gap.
+        const start=time(date(i),m);
+        if(start>=end) break;
+        const limit=Math.min(end,starts.find(at=>at>=start) ?? end);
+        const duration=Math.min(left,a.difficulty===3?35:45,Math.floor((limit-start)/60000));
+        if(duration<Math.min(left,10)) continue;
         const slot={...event('personal',a.title,date(i),m,duration),task:a.id};
         if(!eligible(s,slot,[...done,...slots],p)) continue;
+        slot.id='draft-'+slots.length;
         slots.push(slot);
         left-=duration;
         m+=duration-5;
@@ -99,11 +107,20 @@ export function accept(s) {
   notify(s,'accepted',null);
 }
 export function move(s,id,day,start,length) {
-  const old=s.sessions.find(e=>e.id===id && !e.completed);
+  const slots=s.draft?.slots ?? s.sessions;
+  const old=slots.find(e=>e.id===id && !e.completed);
   if(!old || !Number.isInteger(start) || !Number.isInteger(length) || length<1 || length>180 ||
       start<0 || start+length>=1440 || !Academic.validDay(day)) throw Error('range');
   const next={...old,startAt:time(day,start),endAt:time(day,start+length)};
-  if(!eligible(s,next,s.sessions.filter(e=>e!==old),s.prefs)) throw Error('conflict');
+  const others=slots.filter(e=>e!==old);
+  if(s.draft) others.push(...s.sessions.filter(e=>e.completed));
+  if(!eligible(s,next,others,s.draft?.prefs ?? s.prefs)) throw Error('conflict');
+  if(s.draft) {
+    Object.assign(old,next);
+    s.draft.slots.sort((a,b)=>a.startAt-b.startAt);
+    s.draft.unscheduled=summary(s).missing;
+    return;
+  }
   const due=s.tasks.find(a=>a.id===old.task).dueAt;
   Object.assign(old,next,{catchUpFor:due<=now(s)?due:null});
   s.draft=null;

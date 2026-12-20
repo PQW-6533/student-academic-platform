@@ -1,24 +1,37 @@
-# Competition Demo V1.1
+# Competition Demo V1.2
 
-## Run and record
+## Set up one continuous take
 
-Serve this branch from the repository root with `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` and visit <http://127.0.0.1:8080/demo.html>. Use HTTP on localhost or HTTPS on Pages for module loading and secure browser APIs. No server configuration, credentials, package installation or provider access is needed for this static route. For pre-merge rehearsal use the local address above. The public site stays on its published version until a separately approved release. The [Pages landing page](https://pqw-6533.github.io/student-academic-platform/) offers Student Sign-in and [Explore Demo](https://pqw-6533.github.io/student-academic-platform/demo.html). Only Student Sign-in leaves the static site.
+Use the V1.2 branch locally. The public site stays on its previously published version until a separate release. From the repository root run
 
-Use a fresh browser profile, synthetic calendar samples and a 1280-pixel or wider viewport for recording. Choose **Reset demo** before each take. Leave the clock at Monday, October 5, 2026 at 15:15 Detroit time. The guided tour is optional. Open **Presenter controls** to change the clock or apply a scenario update, then close the panel to keep the screen clear. The demo date selector advances through the recording week, without simulating time passage or undoing actions. Only reset rewinds the whole scenario.
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
 
-### Four-minute walkthrough
+Open <http://127.0.0.1:8080/demo.html> in a fresh browser profile. Use a 1920 × 1080 landscape content area at 100% zoom. Record the tab only, silence notifications and keep the synthetic data notice visible in the opening shot. No credentials or application server are required. Use only the demo route. Home opens the landing page.
 
-| Time | Show | Point to make |
-|---|---|---|
-| 0:00–0:25 | Open Today. Show Michael’s overdue lab, next quiz and workload. | Introduce a fictional week with six classes. Point out the scripted AI and simulation notice. |
-| 0:25–0:50 | Open Assignments → Overdue. Search for “Pendulum”, open the lab and expand the teacher guide. Create a Word draft. | A student can find a missing task, its materials and a local draft without switching apps. |
-| 0:50–1:25 | Open Grade lab from the navigation bar. In Honors Physics choose Forces and motion test. Enter 95 out of 100. Show the change from 82.90% to 85.70%, then open PowerSchool and expand attendance history. | Explain the 2.80 percentage point projection. No official record changes. The school report card rounds the current grade. |
-| 1:25–2:05 | Study planner → Confirm availability & generate. Pause on the preview totals of 420 minutes, 0 unscheduled and 14 sessions. Accept week. Open Calendar, filter to Study, clear the filter and select October 8. | Show how the plan fits around soccer and Outlook. The asterisk on Thursday comes from the published half day. |
-| 2:05–2:45 | Expand Presenter controls. Apply all four changes, then collapse the panel. Open Updates. In Ask AI choose “What changed since yesterday?” | Show the earlier project deadline, new homework, revised score and meeting conflict. |
-| 2:45–3:25 | Return to Study planner. Review the flagged session, generate a fresh preview, check unscheduled minutes and accept. Complete one block. | The student controls the replacement. The planner leaves school deadlines, meetings and completed work intact. |
-| 3:25–4:00 | In Ask AI expand Suggested questions and choose “What is due tomorrow?” Open Assignments from the reply. Point to Vector warm-up. Use Home to return to the public landing page after recording. | The response reflects the new assignment and opens the filtered list. The integrations and AI are simulated. |
+Click **Reset demo** and confirm once per take. Check **Today**, English, light theme, Michael, Mon Oct 5, 2026, 15:15 Detroit, 8 open tasks, 1 overdue, 420 minutes and 3 unread updates. Keep the clock fixed. Stay in this tab without reloading through the assistant scene. Leave the tour and presenter panel closed until needed.
 
-If the planner shows no slots, select the Monday clock, Monday through Friday, 16:00–21:00 and a ten-minute break. Reset the demo before retaking the video. Grade lab’s **Reset scenario** affects only the selected grading period.
+## Recording sequence
+
+The [shot list](VIDEO-RECORDING-GUIDE.md) provides the narration cues and capture lengths. Use the [technical animation reference](VIDEO-ARCHITECTURE.md) for the separate architecture segment.
+
+1. **Today**. Hold on Michael’s six classes, overdue Pendulum lab report, Gatsby outline due tonight and Tuesday’s Quadratics quiz. Point to the counselor follow-up and soccer practice beside the scripted briefing.
+2. **Build my study plan →**. Keep Mon–Fri, 4–9 PM and a 10-minute break. Click **Confirm availability & generate**. Show 420 scheduled minutes, 0 unscheduled and 14 sessions. Expand **Edit time** on a draft block to show the controls and collapse without saving. **Reject** discards a proposal. Use **Accept week** for this take.
+3. Click **Calendar** inside the accepted plan. Monday shows the study blocks alongside the counselor appointment and soccer. The lab fits 16:30–17:00. Scroll to the top if necessary.
+4. Open **Presenter controls → Apply all four changes** once. The panel closes and Updates opens. The project moves from Fri Oct 9 at 21:00 to Wed Oct 7 at 19:00. Vector warm-up is due Tue at 21:00. Algebra II changes from 90 to 94 on one check. A 20:40 Monday team meeting overlaps club sign-up preparation. Three accepted blocks need review, including two project blocks. The accepted calendar has not been replaced.
+5. In the changes card click **Study planner → Preview updated week**. Show Proposed changes alongside 440 minutes, 0 unscheduled and 15 sessions. On mobile tap **Compare**. Club preparation moves to Tuesday 17:00, Vector warm-up starts Tuesday 16:30 and the project finishes Wednesday 18:55. Click **Accept week** again. For an optional cutaway, click **Calendar**, show Monday’s meeting, then select **6** for the revised Tuesday agenda.
+6. At the top click **Grade lab**. Verify **Honors Physics → Forces and Motion test**. Enter **95** in the blank score field and leave the maximum at **100**. Show 82.90% official, 85.70% projected and +2.80 percentage points. The simulated official score stays unchanged.
+7. Click **Updates**. Hold on the same four changes. The active warning has cleared. Full history retains the earlier conflict and approvals.
+8. Click **Ask AI → What changed since yesterday?**. The four changes match Updates. Expand **Suggested questions** before each follow-up. **What is due tomorrow?** lists the quiz, Vector warm-up and club preparation. **What should I work on first?** points to the 16:30 lab. Optionally follow **Open Study planner →** from this reply. Stop recording before resetting.
+
+## Framing and recovery
+
+- At 1080p the main column is 1140 CSS pixels wide. Keep a small circular facecam in the lower-left outer gutter, entirely within the leftmost 300 pixels. Lower right also works outside the column. Avoid centered toasts. At 1280 × 720 use a lower-left overlay only on the planner and calendar where the left panel ends above it. Hide it over the briefing, updates, grade inputs or chat if space is tight. Never overlay mobile footage.
+- Hold each result still for two seconds. Use the planner’s own Calendar button after acceptance. Return to the top for the main tabs. A 720p view may crop later sessions or the last agenda entries.
+- If counts differ, check the clock, days, times and break first. Changing hours requires another preview. A rejected draft leaves the accepted calendar intact. Do not complete a block, save a manual edit, import events or change the day in the canonical take. These deliberately change results.
+- **Apply all four changes** is available only before the first change. Individual steps are still available for alternate takes. If you used them early, chose the wrong scenario or reloaded, reset and restart the take. **Reset scenario** in Grade lab clears only the selected grade draft.
+- For a separate preservation check, complete the first lab block before applying the changes. Regenerate and accept. The completed block stays in history and 410 minutes of work remain. The demo lets the presenter mark progress without advancing the clock.
 
 ## Implementation boundaries
 

@@ -35,19 +35,27 @@ export const historyLabels={
   linked:['Document linked','文档已关联'],conflict:['Schedule conflict','日程冲突'],personal:['Personal status changed','个人状态变更']
 };
 export const questions=[
-  ['What should I work on today?','今天做什么？'],['What is due tomorrow?','明天交什么？'],
+  ['What should I work on first?','先做什么？'],['What is due tomorrow?','明天交什么？'],
   ['Why prioritize this task?','为什么优先这项任务？'],['Help me prepare for physics','帮我复习物理'],
   ['What if I score 95% on my next assessment?','下次考95分会怎样？'],['Reschedule my study session','调整学习时间'],
   ['Make a plan for this week','制定本周计划'],['What changed since yesterday?','昨天以来有什么变化？']
 ];
-const patterns=[/today|今天/,/tomorrow|明天/,/prioriti|why|优先/,/physics|物理/,/95/,/reschedule|调整/,/plan|week|计划/,/changed|change|变化/];
+export const scenarioKinds=['deadline','posted','grade','meeting'];
+export function updateDetail(s,h) {
+  const a=s.tasks.find(x=>x.id===h.id);
+  return [h.kind==='grade' && s.courses[a?.course]?.name,a?.title,
+    h.kind==='posted' && a && stamp(a.dueAt),h.detail].filter(Boolean).join(' · ');
+}
+const patterns=[/today|first|今天|先做/,/tomorrow|明天/,/prioriti|why|优先/,/physics|物理/,/95/,/reschedule|调整/,/plan|week|计划/,/changed|change|变化/];
 export const scriptedProvider={
   brief(s) {
     const tasks=queue(s), overdue=tasks.filter(a=>a.dueAt<now(s));
     const assessment=tasks.filter(a=>['Quiz','Test'].includes(a.type) && a.dueAt>=now(s))
       .sort((x,y)=>x.dueAt-y.dueAt)[0];
     const grades=s.courses.map(c=>({id:c.id,grade:period(s,c.id).grade})).sort((a,b)=>a.grade-b.grade);
-    return {tasks,overdue,assessment,minutes:tasks.reduce((sum,a)=>sum+remaining(s,a),0),
+    const commitments=s.events.filter(e=>!e.allDay && e.endAt>now(s) && Academic.day(e.startAt)===s.today)
+      .sort((a,b)=>a.startAt-b.startAt);
+    return {tasks,overdue,assessment,commitments,minutes:tasks.reduce((sum,a)=>sum+remaining(s,a),0),
       risk:grades[0],conflicts:conflicts(s),next:tasks.find(a=>remaining(s,a))};
   },
   answer(s,input) {
@@ -86,7 +94,14 @@ export const scriptedProvider={
       case 5:return session?{message:session.title+' · '+stamp(session.startAt)+' · '+t('Review a new time before saving.','保存前请确认时间。'),route:'session',id:session.id}:
         {message:t('No upcoming accepted blocks. Preview a plan first.','没有即将开始的已接受时段，请先预览计划。'),route:'plan'};
       case 6:return {message:b.minutes+' min · '+(b.conflicts.length?t('Check overlaps and regenerate.','请检查冲突并重新生成。'):t('Review availability before generating.','生成前请确认空闲时间。')),route:'plan'};
-      case 7:return {message:s.history.filter(h=>h.at>=now(s)-86400000 && h.at<=now(s)).map(h=>t(...historyLabels[h.kind])+' '+(s.tasks.find(x=>x.id===h.id)?.title || '')+' '+h.detail).join(' • ') || t('No recent changes','近期无变化'),route:'news'};
+      case 7: {
+        const recent=s.history.filter(h=>h.at>=now(s)-86400000 && h.at<=now(s));
+        const changes=recent.filter(h=>scenarioKinds.includes(h.kind));
+        const lines=(changes.length?changes:recent.slice(0,3)).map(h=>
+          [t(...historyLabels[h.kind]),updateDetail(s,h)].filter(Boolean).join(' · '));
+        if(b.conflicts.length) lines.push(t('Check calendar overlaps.','请检查日程冲突。'));
+        return {message:lines.join(' • ') || t('No recent changes','近期无变化'),route:'news'};
+      }
       default:return {message:t('This scripted demo covers only the suggested questions.','此模拟演示仅支持建议的问题。')};
     }
   }
