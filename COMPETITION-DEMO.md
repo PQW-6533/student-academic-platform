@@ -10,7 +10,7 @@ Use a fresh browser profile, synthetic calendar samples and a 1280-pixel or wide
 
 | Time | Show | Point to make |
 |---|---|---|
-| 0:00–0:25 | Open Today. Show Jordan’s overdue lab, next quiz and workload. | Introduce a fictional week with six classes. Point out the scripted AI and simulation notice. |
+| 0:00–0:25 | Open Today. Show Michael’s overdue lab, next quiz and workload. | Introduce a fictional week with six classes. Point out the scripted AI and simulation notice. |
 | 0:25–0:50 | Open Assignments → Overdue. Search for “Pendulum”, open the lab and expand the teacher guide. Create a Word draft. | A student can find a missing task, its materials and a local draft without switching apps. |
 | 0:50–1:25 | Open Grade lab from the navigation bar. In Honors Physics choose Forces and motion test. Enter 95 out of 100. Show the change from 82.90% to 85.70%, then open PowerSchool and expand attendance history. | Explain the 2.80 percentage point projection. No official record changes. The school report card rounds the current grade. |
 | 1:25–2:05 | Study planner → Confirm availability & generate. Pause on the preview totals of 420 minutes, 0 unscheduled and 14 sessions. Accept week. Open Calendar, filter to Study, clear the filter and select October 8. | Show how the plan fits around soccer and Outlook. The asterisk on Thursday comes from the published half day. |
