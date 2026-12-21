@@ -24,11 +24,9 @@ const status=a=>a.done?tag(t('Done','已完成'),'ok'):a.status==='Excused'?tag(
   a.dueAt<now(s)?tag(t('Overdue','已逾期'),'warn'):tag(remaining(s,a)+' min');
 const recentTask=a=>a.status!=='Excused' && a.dueAt<now(s) && a.dueAt>now(s)-14*86400000;
 function taskRow(a,priority=false) {
-  const fixed=a.grade!=null || a.status==='Excused';
   return `<article class="task-card course-${a.course} ${a.done?'is-done':''}">
     <div class="task-top">
-      <button class="check-circle ${a.done?'checked':''}" data-act="done" data-id="${esc(a.id)}" ${fixed?'disabled':''}
-        aria-pressed="${a.done}" aria-label="${t('Personal completion','个人完成状态')} · ${esc(a.title)}">${a.done?'✓':''}</button>
+      <span class="check-circle ${a.done?'checked':''}" aria-hidden="true">${a.done?'✓':''}</span>
       ${btn('task',a.title,a.id,'task-title')}
       ${priority?tag('P'+a.priority):''}${status(a)}
     </div>
@@ -157,8 +155,8 @@ function home() {
     </div>
     <div class="stats kpi-grid">
       ${metric('grades',t('Average grade','平均成绩'),average.toFixed(1)+'%',t('Unweighted','未加权'),ring(average,'average'))}
-      ${metric('open-work',t('To do','待完成'),b.tasks.length,b.minutes+' min · '+due+t(' due in 48h',' 项 48 小时内截止'),`<svg class="seg-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="${100*due/(b.tasks.length||1)}" height="8"/></svg>`)}
-      ${metric('recent',t('Past 14 days','过去 14 天'),completed+'/'+recent.length,t('Completed','已完成'),recent.length?ring(100*completed/recent.length,completed===recent.length?'average':'recent'):'')}
+      ${metric('open-work',t('To do','待完成'),b.tasks.length,b.minutes+' min · '+due+t(' due in 48h',' 项 48 小时内截止'))}
+      ${metric('recent',t('Past 14 days','过去 14 天'),completed+'/'+recent.length,t('Completed','已完成'),recent.length?ring(100*completed/recent.length,'average'):'')}
       <button class="card card-hover kpi-card" data-act="${soon?'task':'open-work'}" data-id="${esc(soon?.id || '')}">
         <span><span class="kpi-label">${t('Next due','最近截止')}</span>
           <b>${soon?esc(soon.title):t('No upcoming deadlines','暂无即将截止的任务')}</b>

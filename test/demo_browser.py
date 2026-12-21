@@ -168,11 +168,15 @@ def run(browser,width):
         page.click('.kpi-grid [data-act=task]')
         assert 'Great Gatsby' in page.inner_text('#content')
         click('home')
-        page.click('.task-card .check-circle[data-id=lab]')
+        page.click('.task-card .task-title[data-id=lab]')
+        page.click('#content [data-act=done][data-id=lab]')
+        click('home')
         assert '390 min' in page.inner_text('.stats')
         click('recent')
         assert page.locator('#results .task-card').count()==25
-        page.click('.task-card .check-circle[data-id=lab]')
+        assert page.locator('.task-card button.check-circle').count()==0
+        page.click('.task-card .task-title[data-id=lab]')
+        page.click('#content [data-act=done][data-id=lab]')
         click('home')
         assert '420 min' in page.inner_text('.stats')
         page.emulate_media(color_scheme='dark')

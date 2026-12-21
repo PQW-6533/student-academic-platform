@@ -37,8 +37,6 @@ button:not([class]):hover {background:var(--accent-soft);border-color:var(--acce
 .kpi-card,.h-bar-row,.task-title {text-align:left}
 .kpi-label,.kpi-foot,.kpi-value {display:block}
 .kpi-label,.kpi-foot,.task-meta,.greeting-sub {color:var(--text-secondary)}
-.kpi-card:has(.seg-bar) {flex-direction:column;align-items:stretch;gap:0}
-.kpi-card .seg-bar {width:100%;fill:var(--coral);background:var(--accent)}
 .average {color:var(--sage)}
 .recent {color:var(--coral)}
 .course-0 {--course-color:#2f6690}
@@ -52,7 +50,7 @@ button:not([class]):hover {background:var(--accent-soft);border-color:var(--acce
 [data-theme=dark] .h-bar-val {color:color-mix(in srgb,var(--course-color),white 50%)}
 .task-title {overflow-wrap:anywhere;min-width:0}
 .task-title::after {content:"";position:absolute;inset:0}
-.task-card .check-circle {position:relative;z-index:1}
+.task-card .check-circle {position:relative;z-index:1;display:inline-grid;place-items:center;cursor:default;pointer-events:none}
 .briefing .card-header {margin-bottom:.6rem;flex-wrap:wrap}
 .briefing .kicker,.briefing p:last-child {margin-bottom:0}
 .hero .kpi-grid,.hero .greeting-row,.hero .dash-grid {margin-bottom:1rem}
