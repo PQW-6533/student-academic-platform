@@ -28,7 +28,7 @@ export function create() {
     task('lab',0,'Pendulum lab report','Lab',-3,30,3,2),
     task('essay',2,'The Great Gatsby • outline','Essay',0,55,3,2,21),
     task('quiz',1,'Quadratics quiz','Quiz',1,45,3,2,9),
-    task('force',0,'Forces and motion test','Test',2,95,3,3,10),
+    task('force',0,'Forces and Motion test','Test',2,95,3,3,10),
     task('spanish',4,'Mi fin de semana','Homework',2,25,1,1),
     task('source',3,'New Deal source analysis','Homework',3,40,2,2),
     task('app',5,'Build a route finder','Project',4,110,2,3),
@@ -87,7 +87,7 @@ export function scenarioChange(s) {
   switch(s.step++) {
     case 0: {
       const a=s.tasks.find(x=>x.id==='app');
-      a.dueAt=time(date(3),17*60);
+      a.dueAt=time(date(2),19*60);
       break;
     }
     case 1: {
@@ -96,17 +96,18 @@ export function scenarioChange(s) {
       break;
     }
     case 2: {
-      const a=s.tasks.find(x=>x.id==='past0-4');
+      const a=s.tasks.find(x=>x.id==='past1-4');
       a.grade=94;
       break;
     }
     case 3: {
-      const slot=s.sessions.find(e=>!e.completed && e.startAt>=now(s));
+      const upcoming=s.sessions.filter(e=>!e.completed && e.startAt>=now(s));
+      const slot=upcoming.find(e=>e.task==='volunteer') ?? upcoming[0];
       const start=slot?.startAt ?? time(s.today,1000);
       const meeting=Academic.normalize({id:'meeting',kind:'event',provider:'outlook',title:'Team meeting',
         allDay:false,timezone:Academic.schoolZone,startAt:start,endAt:slot?.endAt ?? start+45*60000});
       s.events.push(meeting);
-      notify(s,'meeting',null,stamp(start));
+      notify(s,'meeting',null,meeting.title+' · '+stamp(start));
       break;
     }
   }
