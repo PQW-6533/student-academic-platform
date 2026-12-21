@@ -8,15 +8,15 @@ Use the V1.2 branch locally. The public site stays on its previously published v
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-Open <http://127.0.0.1:8080/demo.html> in a fresh browser profile. Use a 1920 × 1080 landscape content area at 100% zoom. Record the tab only, silence notifications and keep the synthetic data notice visible in the opening shot. No credentials or application server are required. Use only the demo route. Home opens the landing page.
+Open <http://127.0.0.1:8080/demo.html> in a fresh browser profile. Use a 1920 × 1080 landscape content area at 100% zoom. Record the tab only, silence notifications and keep the synthetic data notice visible in the opening shot. No credentials or application server are required. Use only the demo route. The graduation-cap logo opens the landing page.
 
-Click **Reset demo** and confirm once per take. Check **Today**, English, light theme, Michael, Mon Oct 5, 2026, 15:15 Detroit, 8 open tasks, 1 overdue, 420 minutes and 3 unread updates. Keep the clock fixed. Stay in this tab without reloading through the assistant scene. Leave the tour and presenter panel closed until needed.
+Click **Reset demo** and confirm once per take. Check **Overview**, English, light theme, Michael, Mon Oct 5, 2026, 15:15 Detroit, 8 tasks under To do, 1 overdue, 420 minutes and 3 unread updates. Keep the clock fixed. Stay in this tab without reloading through the assistant scene. Leave the tour and presenter panel closed until needed.
 
 ## Recording sequence
 
 The [shot list](VIDEO-RECORDING-GUIDE.md) provides the narration cues and capture lengths. Use the [technical animation reference](VIDEO-ARCHITECTURE.md) for the separate architecture segment.
 
-1. **Today**. Hold on Michael’s six classes, overdue Pendulum lab report, Gatsby outline due tonight and Tuesday’s Quadratics quiz. Point to the counselor follow-up and soccer practice beside the scripted briefing.
+1. **Overview**. Hold on Michael’s six classes, overdue Pendulum lab report, Gatsby outline due tonight and Tuesday’s Quadratics quiz. Point to the counselor follow-up and soccer practice beside the scripted briefing.
 2. **Build my study plan →**. Keep Mon–Fri, 4–9 PM and a 10-minute break. Click **Confirm availability & generate**. Show 420 scheduled minutes, 0 unscheduled and 14 sessions. Expand **Edit time** on a draft block to show the controls and collapse without saving. **Reject** discards a proposal. Use **Accept week** for this take.
 3. Click **Calendar** inside the accepted plan. Monday shows the study blocks alongside the counselor appointment and soccer. The lab fits 16:30–17:00. Scroll to the top if necessary.
 4. Open **Presenter controls → Apply all four changes** once. The panel closes and Updates opens. The project moves from Fri Oct 9 at 21:00 to Wed Oct 7 at 19:00. Vector warm-up is due Tue at 21:00. Algebra II changes from 90 to 94 on one check. A 20:40 Monday team meeting overlaps club sign-up preparation. Three accepted blocks need review, including two project blocks. The accepted calendar has not been replaced.
@@ -27,7 +27,7 @@ The [shot list](VIDEO-RECORDING-GUIDE.md) provides the narration cues and captur
 
 ## Framing and recovery
 
-- At 1080p the main column is 1140 CSS pixels wide. Keep a small circular facecam in the lower-left outer gutter, entirely within the leftmost 300 pixels. Lower right also works outside the column. Avoid centered toasts. At 1280 × 720 use a lower-left overlay only on the planner and calendar where the left panel ends above it. Hide it over the briefing, updates, grade inputs or chat if space is tight. Never overlay mobile footage.
+- At 1080p the main column is 1180 CSS pixels wide. Keep a small circular facecam in the lower-left outer gutter, entirely within the leftmost 300 pixels. Lower right also works outside the column. Avoid centered toasts. At 1280 × 720 use a lower-left overlay only on the planner and calendar where the left panel ends above it. Hide it over the briefing, updates, grade inputs or chat if space is tight. Never overlay mobile footage.
 - Hold each result still for two seconds. Use the planner’s own Calendar button after acceptance. Return to the top for the main tabs. A 720p view may crop later sessions or the last agenda entries.
 - If counts differ, check the clock, days, times and break first. Changing hours requires another preview. A rejected draft leaves the accepted calendar intact. Do not complete a block, save a manual edit, import events or change the day in the canonical take. These deliberately change results.
 - **Apply all four changes** is available only before the first change. Individual steps are still available for alternate takes. If you used them early, chose the wrong scenario or reloaded, reset and restart the take. **Reset scenario** in Grade lab clears only the selected grade draft.

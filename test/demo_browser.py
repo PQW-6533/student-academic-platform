@@ -157,12 +157,34 @@ def run(browser,width):
             recording()
             assert not errors,errors
             return
+        assert page.locator('.kpi-grid .kpi-card').count()==4
+        assert page.locator('.h-bars .h-bar-row').count()==6
+        assert page.locator('.topbar .nav-pills .active').inner_text()=='Overview'
+        page.click('.h-bars [data-id="0"]')
+        assert page.locator('#courseGrade option:checked').inner_text()=='Honors Physics'
+        click('home')
+        page.click('.kpi-grid [data-act=task]')
+        assert 'Great Gatsby' in page.inner_text('#content')
+        click('home')
+        page.click('.task-card .check-circle[data-id=lab]')
+        assert '390 min' in page.inner_text('.stats')
+        click('recent')
+        assert page.locator('#results .task-card').count()==25
+        page.click('.task-card .check-circle[data-id=lab]')
+        click('home')
+        assert '420 min' in page.inner_text('.stats')
+        page.emulate_media(color_scheme='dark')
+        page.click('.theme-opt[data-id=system]')
+        assert page.get_attribute('html','data-theme')=='dark'
+        click('language')
+        assert '总览' in page.inner_text('.nav-pills')
+        click('reset')
         click('tour')
         click('step')
         click('exit')
         assert 'Chapter 4 reading' not in page.inner_text('#results')
         page.fill('#search','Pendulum')
-        assert page.locator('#results .row').count()==1
+        assert page.locator('#results .task-card').count()==1
         page.select_option('#sort','minutes')
         page.select_option('#filterCourse','0')
         click('task')
@@ -273,7 +295,8 @@ def run(browser,width):
         visible('#question input')
         assert 'scripted demo' in page.locator('#conversation article').last.inner_text()
         assert page.locator('#conversation').evaluate('e=>e.scrollHeight-e.scrollTop-e.clientHeight<3')
-        click('theme')
+        page.click('.theme-opt[data-id=dark]')
+        assert page.get_attribute('html','data-theme')=='dark'
         click('language')
         assert '模拟' in page.inner_text('#content')
         click('reset')

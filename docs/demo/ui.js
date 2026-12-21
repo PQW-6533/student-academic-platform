@@ -9,21 +9,33 @@ const t=(en,zh)=>text(s,en,zh);
 let s=create(),view='home',selected=null,dayOnly=false,chat=[],tour=-1,preview=[],timer;
 const days=Array.from({length:7},(_,i)=>date(i));
 const labels=()=>({
-  home:t('Today','今天'),work:t('Assignments','作业'),plan:t('Study planner','学习计划'),
+  home:t('Overview','总览'),work:t('Assignments','作业'),plan:t('Study planner','学习计划'),
   calendar:t('Calendar','日历'),grades:t('Grade lab','成绩模拟'),records:t('PowerSchool','PowerSchool 成绩'),
   ask:t('Ask AI','询问 AI'),news:t('Updates','通知'),task:t('Task details','任务详情')
 });
-const btn=(action,title,id='',style='')=>`<button type="button" data-act="${action}" data-id="${esc(id)}" class="${style}">${esc(title)}</button>`;
+const btn=(action,title,id='',style='')=>`<button type="button" data-act="${action}" data-id="${esc(id)}" class="${style || 'btn btn-ghost'}">${esc(title)}</button>`;
 const link=a=>btn('task',a.title,a.id,'link');
 const tag=(name,style='')=>`<span class="tag ${style}">${esc(name)}</span>`;
-const panel=(title,html)=>`<section class="panel"><h2>${esc(title)}</h2>${html}</section>`;
+const panel=(title,html)=>`<section class="card panel"><h2>${esc(title)}</h2>${html}</section>`;
 const row=(title,sub,side='')=>`<div class="row"><div>${title}<div class="sub">${esc(sub)}</div></div>${side}</div>`;
 const empty=()=>`<p class="sub">${t('Nothing here yet.','暂无内容。')}</p>`;
 const course=a=>s.courses[a.course]?.name || t('Personal','个人');
 const status=a=>a.done?tag(t('Done','已完成'),'ok'):a.status==='Excused'?tag(t('Excused','豁免')):
   a.dueAt<now(s)?tag(t('Overdue','已逾期'),'warn'):tag(remaining(s,a)+' min');
-const taskRow=a=>row(link(a),course(a)+' · '+stamp(a.dueAt),status(a));
-const tasks=items=>items.map(taskRow).join('') || empty();
+const recentTask=a=>a.status!=='Excused' && a.dueAt<now(s) && a.dueAt>now(s)-14*86400000;
+function taskRow(a,priority=false) {
+  const fixed=a.grade!=null || a.status==='Excused';
+  return `<article class="task-card course-${a.course} ${a.done?'is-done':''}">
+    <div class="task-top">
+      <button class="check-circle ${a.done?'checked':''}" data-act="done" data-id="${esc(a.id)}" ${fixed?'disabled':''}
+        aria-pressed="${a.done}" aria-label="${t('Personal completion','个人完成状态')} · ${esc(a.title)}">${a.done?'✓':''}</button>
+      ${btn('task',a.title,a.id,'task-title')}
+      ${priority?tag('P'+a.priority):''}${status(a)}
+    </div>
+    <div class="task-meta"><span><span class="course-dot"></span> ${esc(course(a))}</span> · ${esc(a.type)} · ${stamp(a.dueAt)}</div>
+  </article>`;
+}
+const tasks=(items,priority=false)=>items.length?`<div class="assignment-list compact">${items.map(a=>taskRow(a,priority)).join('')}</div>`:empty();
 const task=id=>s.tasks.find(a=>a.id===id);
 const ai=t=>`<div class="kicker">✦ ${t}</div>`;
 const simulation=()=>t('Scripted AI · Simulation','脚本 AI · 模拟');
@@ -48,63 +60,147 @@ function presenter() {
   return `<details id="presenter" ${s.presenter?'open':''}><summary>${t('Presenter controls','演示控制')} · ${dayLabel(s.today)}</summary><div class="line"><div class="tools">
     <label>${t('Clock','演示时间')} <select id="today">${days.map(d=>`<option value="${d}" ${d===s.today?'selected':''}>${dayLabel(d)}</option>`).join('')}</select></label>
     <small>15:15 · Detroit · 2026</small></div>
-    ${s.step===0?btn('story',t('Apply all four changes','应用全部四项变更'),'','primary'):''}
+    ${s.step===0?btn('story',t('Apply all four changes','应用全部四项变更'),'','btn btn-primary'):''}
     ${actions[s.step]?btn('change','＋ '+actions[s.step],s.step):tag(t('All changes applied','全部变更已应用'),'ok')}</div></details>`;
 }
+// Use the dashboard's navigation and controls without loading its account bootstrap.
+const icons={
+  home:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  work:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  grades:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  plan:'<path d="M8 5h-4v16h16V5h-4M8 3h8v4H8zM8 12l2 2 5-5M8 18h8"/>',
+  ask:'<path d="m10 3 2.6 6.4L19 12l-6.4 2.6L10 21l-2.6-6.4L1 12l6.4-2.6ZM19 2v6m-3-3h6"/>',
+  news:'<path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 21h4"/>',
+  records:'<path d="M3 20h18M6 16V9m6 7V4m6 12v-5"/>',
+  light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  system:'<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+  dark:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  tour:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
+};
+const icon=key=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[key]}</svg>`;
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const mode=s.theme || 'light';
+  document.documentElement.dataset.theme=mode==='system'?(systemTheme.matches?'dark':'light'):mode;
+}
+systemTheme.addEventListener('change',applyTheme);
 function header() {
   const unread=s.history.filter(h=>h.unread).length;
-  $('top').innerHTML=`<div><div class="tools"><a href="index.html" class="logo">← ${t('Home','主页')}</a>
-    ${tag(t('DEMO · Synthetic data','演示 · 虚构数据'))}</div>
-    <div class="tools">${btn('tour',t('Tour','导览'))}${btn('language',s.zh?'English':'中文')}
-    ${btn('theme',t('Theme','主题'))}${btn('reset',t('Reset demo','重置演示'))}</div></div>
-    <p class="safety">${t('Synthetic data · Simulated integrations · Scripted AI. Do not enter real student information.', '虚构数据 · 模拟服务 · 脚本 AI。请勿输入真实学生信息。')}</p>
-    <nav>${Object.entries(labels()).filter(([key])=>key!=='task').map(([key,title])=>
-      `<button data-act="${key}" ${view===key?'aria-current="page"':''}>${title}${key==='news'?' · '+unread:''}</button>`).join('')}</nav>`;
+  const names=labels();
+  const nav=key=>{
+    const current=key===view || (view==='task' && key==='work');
+    return `<button class="nav-btn${current?' active':''}" data-act="${key}" ${current?'aria-current="page"':''}>
+      ${icon(key)}<span>${names[key]}${key==='news' && unread?' · '+unread:''}</span></button>`;
+  };
+  const modes={light:t('Light','浅色'),system:t('System','系统'),dark:t('Dark','深色')};
+  $('top').innerHTML=`<div class="topbar-inner">
+    <a class="brand" href="index.html" aria-label="${t('Home','主页')}" title="${t('Home','主页')}">
+      <div class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </div>
+      <span class="brand-text"><span class="brand-title">Student Academic Platform</span>
+      <span class="brand-sub">${t('Troy School District · Demo','特洛伊学区 · 演示')}</span></span>
+    </a>
+    <nav class="nav-pills" aria-label="${t('Main navigation','主导航')}">${['home','work','plan','calendar','grades'].map(nav).join('')}</nav>
+    <div class="topbar-actions">
+      <button class="icon-btn lang-btn" data-act="language" aria-label="${s.zh?'English':'中文'}">${s.zh?'EN':'中'}</button>
+      <div class="theme-switch" role="group" aria-label="${t('Theme','主题')}">
+        ${Object.entries(modes).map(([key,label])=>{
+          const active=key===(s.theme || 'light');
+          return `<button class="theme-opt${active?' active':''}" data-act="theme" data-id="${key}" aria-label="${label}" title="${label}" aria-pressed="${active}">${icon(key)}</button>`;
+        }).join('')}
+      </div>
+      <button class="icon-btn" data-act="tour" aria-label="${t('Tour','导览')}" title="${t('Tour','导览')}">${icon('tour')}</button>
+      <button class="user-chip" data-act="records" aria-label="${t('Michael’s PowerSchool records','Michael 的 PowerSchool 记录')}"><span class="avatar">M</span><span class="user-name-label">Michael</span></button>
+    </div></div>
+    <div class="demo-strip"><p class="safety"><b>${t('DEMO','演示')}</b> · ${t('Synthetic data · Simulated integrations · Scripted AI. Do not enter real student information.', '虚构数据 · 模拟服务 · 脚本 AI。请勿输入真实学生信息。')}</p>
+    <nav aria-label="${t('Demo tools','演示工具')}">${['records','ask','news'].map(nav).join('')}${btn('reset',t('Reset demo','重置演示'),'','chip')}</nav></div>`;
+}
+function ring(value,tone) {
+  const pct=Math.round(value);
+  return `<span class="ring-wrap ${tone}" aria-hidden="true"><svg viewBox="0 0 60 60">
+    <circle class="ring-track" cx="30" cy="30" r="24"/>
+    <circle class="ring-fill" cx="30" cy="30" r="24" stroke="currentColor" pathLength="100" stroke-dasharray="${pct} 100"/></svg>
+    <span class="ring-center num">${pct}%</span></span>`;
+}
+function metric(action,label,value,foot,graphic=''){
+  return `<button class="card card-hover kpi-card" data-act="${action}"><span><span class="kpi-label">${label}</span>
+    <span class="kpi-value num">${value}</span><span class="kpi-foot">${foot}</span></span>${graphic}</button>`;
+}
+function dashboardCard(key,title,body,extra=''){
+  return `<section class="card"><div class="card-header"><h2 class="card-title"><span class="card-title-icon">${icon(key)}</span>${title}</h2>${extra}</div>${body}</section>`;
 }
 function home() {
-  const b=coach.brief(s), risk=s.courses[b.risk.id], next=b.next;
-  const soon=b.tasks.filter(a=>a.dueAt>=now(s)).sort((a,b)=>a.dueAt-b.dueAt)[0];
-  return `<section class="hero"><div>${ai(t('Daily briefing','每日简报')+' · '+simulation())}
-    <h1>${t('Good afternoon, Michael.','下午好，Michael。')}</h1>
-    <p>${t('Troy High School · Grade 11','特洛伊高中 · 11 年级')} · ${s.courses.length} ${t('classes','门课程')} · ${dayLabel(s.today)} · 15:15 Detroit</p>
-    <p>${next?esc((b.overdue.includes(next)?t('Overdue · ','逾期 · '):t('Start with ','先做 '))+next.title+' · '+remaining(s,next)+' min. '):t('You’re caught up. ','任务已完成。')}
-    ${soon && soon!==next && soon!==b.assessment?esc(soon.title+t(' due ',' 截止于 ')+dayLabel(Academic.day(soon.dueAt))+' '+stamp(soon.dueAt).slice(11)+'. '):''}
-    ${b.assessment?esc(t('Prepare for ','准备 ')+b.assessment.title+' · '+dayLabel(Academic.day(b.assessment.dueAt))+' '+stamp(b.assessment.dueAt).slice(11)):''}</p>
-    <div class="tools">${btn('plan',t('Build my study plan →','制定学习计划 →'))}${route('ask')}</div></div>
-    <aside><h2>${t('Today’s commitments','今日安排')}</h2>
-      ${b.commitments.slice(0,3).map(e=>`<p><b>${stamp(e.startAt).slice(11)}</b> · ${esc(e.title)}</p>`).join('') || t('No more timed appointments.','暂无其他定时日程。')}
-      ${b.conflicts.length || issues(s).size?route('plan'):route('calendar')}</aside></section>
-    <div class="stats">${[['work',b.tasks.length,t('Open tasks','待办')],['work',b.overdue.length,t('Overdue','逾期')],['plan',b.minutes+' min',t('Work remaining','剩余工作量')]].map(([key,n,l])=>`<button data-act="${key}"><b>${n}</b>${l}</button>`).join('')}</div>
-    <div class="split"><div>${panel(t('Your priorities','优先任务'),tasks(b.tasks.slice(0,5))+route('work'))}</div>
-    <div>${panel(t('Briefing • watch list','简报 • 重点'),row(btn('grades',risk.name,risk.id,'link'),t('Lowest current grade. Try a what-if score.','当前最低成绩，试试模拟分数。'),tag(b.risk.grade.toFixed(1)+'%','warn'))+
-      row(route('calendar'),b.conflicts.length || issues(s).size?t('Review your schedule and regenerate affected sessions.','检查日程并重新生成受影响的时段。'):t('No overlap in known events. Verify your availability.','已知日程无冲突，请确认空闲时间。'))+
-      row(route('news'),esc(historyText(s.history[0]))))}
+  const b=coach.brief(s), next=b.next;
+  const upcoming=b.tasks.filter(a=>a.dueAt>=now(s)).sort((a,b)=>a.dueAt-b.dueAt);
+  const soon=upcoming[0], due=upcoming.filter(a=>a.dueAt<=now(s)+48*3600000).length;
+  const recent=s.tasks.filter(recentTask);
+  const completed=recent.filter(a=>a.done).length;
+  const grades=s.courses.map(c=>({...c,grade:period(s,c.id).grade})).sort((a,b)=>b.grade-a.grade);
+  const average=grades.reduce((sum,c)=>sum+c.grade,0)/grades.length;
+  const bars=grades.map(c=>`<button data-act="grades" data-id="${c.id}" class="h-bar-row course-${c.id}">
+    <span class="h-bar-label">${esc(c.name)}</span>
+    <svg class="h-bar-track" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="h-bar-fill" width="${c.grade}" height="10"/></svg>
+    <span class="h-bar-val num">${c.grade.toFixed(1)}%</span></button>`).join('');
+  const when=a=>dayLabel(Academic.day(a.dueAt))+' '+stamp(a.dueAt).slice(11);
+  const briefing=`<p>${next?esc((b.overdue.includes(next)?t('Overdue · ','逾期 · '):t('Start with ','先做 '))+next.title+' · '+remaining(s,next)+' min. '):t('You’re caught up. ','任务已完成。')}
+    ${soon && soon!==next && soon!==b.assessment?esc(soon.title+t(' due ',' 截止于 ')+when(soon)+'. '):''}
+    ${b.assessment?esc(t('Prepare for ','准备 ')+b.assessment.title+' · '+when(b.assessment)):''}</p>`;
+  const commitments=b.commitments.slice(0,3).map(e=>`<p><b class="num">${stamp(e.startAt).slice(11)}</b> · ${esc(e.title)}</p>`).join('');
+  return `<div class="hero">
+    <div class="greeting-row"><div><h1 class="greeting-title">${t('Good afternoon, Michael.','下午好，Michael。')}</h1>
+      <p class="greeting-sub">${t('Troy High School · Grade 11','特洛伊高中 · 11 年级')} · ${grades.length} ${t('classes','门课程')} · ${dayLabel(s.today)} · 15:15 Detroit
+      <span class="badge-soft badge-coral">${b.overdue.length} ${t('overdue','逾期')}</span></p></div>
+      <div class="quick-actions">${btn('ask',labels().ask,'','btn btn-ghost')}${btn('plan',t('Build my study plan →','制定学习计划 →'),'','btn btn-primary')}</div>
+    </div>
+    <div class="stats kpi-grid">
+      ${metric('grades',t('Average grade','平均成绩'),average.toFixed(1)+'%',t('Unweighted','未加权'),ring(average,'average'))}
+      ${metric('open-work',t('To do','待完成'),b.tasks.length,b.minutes+' min · '+due+t(' due in 48h',' 项 48 小时内截止'),`<svg class="seg-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="${100*due/(b.tasks.length||1)}" height="8"/></svg>`)}
+      ${metric('recent',t('Past 14 days','过去 14 天'),completed+'/'+recent.length,t('Completed','已完成'),recent.length?ring(100*completed/recent.length,completed===recent.length?'average':'recent'):'')}
+      <button class="card card-hover kpi-card" data-act="${soon?'task':'open-work'}" data-id="${esc(soon?.id || '')}">
+        <span><span class="kpi-label">${t('Next due','最近截止')}</span>
+          <b>${soon?esc(soon.title):t('No upcoming deadlines','暂无即将截止的任务')}</b>
+          ${soon?`<span class="kpi-foot">${when(soon)}</span>`:''}</span>
+      </button>
+    </div>
+    <div class="dash-grid briefing">
+      ${dashboardCard('ask',t('Daily briefing','每日简报'),briefing,ai(simulation()))}
+      ${dashboardCard('calendar',t('Today’s commitments','今日安排'),commitments || t('No more timed appointments.','暂无其他定时日程。'),btn('calendar',labels().calendar,'','chip'))}
+    </div></div>
+    <div class="dash-grid"><div>
+      ${dashboardCard('clock',t('Upcoming & overdue','即将截止与逾期'),tasks(b.tasks.slice(0,5)),btn('open-work',t('See all →','查看全部 →'),'','chip'))}
+    </div><div>
+      ${dashboardCard('grades',t('Grades by course','各科成绩'),`<div class="h-bars">${bars}</div>`,tag(t('Average ','平均 ')+average.toFixed(1)+'%'))}
+      ${dashboardCard('news',t('Watch list','重点'),row(btn('grades',s.courses[b.risk.id].name,b.risk.id,'link'),t('Lowest current grade. Try a what-if score.','当前最低成绩，试试模拟分数。'),tag(b.risk.grade.toFixed(1)+'%','warn'))+
+        row(route('calendar'),b.conflicts.length || issues(s).size?t('Review your schedule and regenerate affected sessions.','检查日程并重新生成受影响的时段。'):t('No overlap in known events. Verify your availability.','已知日程无冲突，请确认空闲时间。'))+
+        row(route('news'),esc(historyText(s.history[0]))))}
       ${panel(t('Today’s calendar','今日日程'),agenda(s.today))}</div></div>`;
 }
 function options(items,current) {
   return items.map(([key,title])=>`<option value="${esc(key)}" ${String(key)===String(current)?'selected':''}>${esc(title)}</option>`).join('');
 }
 function tabs(action,items,active) {
-  return `<div class="tools tabs">${items.map(([key,title])=>`<button data-act="${action}" data-id="${key}" aria-pressed="${key===active}">${esc(title)}</button>`).join('')}</div>`;
+  return `<div class="tools tabs">${items.map(([key,title])=>`<button class="chip ${key===active?'active':''}" data-act="${action}" data-id="${key}" aria-pressed="${key===active}">${esc(title)}</button>`).join('')}</div>`;
 }
 function workResults() {
   const f=s.filters;
   const open=a=>!a.done && a.status!=='Excused';
-  const matches={open,late:a=>open(a)&&a.dueAt<now(s),upcoming:a=>open(a)&&a.dueAt>=now(s),
+  const matches={open,recent:recentTask,late:a=>open(a)&&a.dueAt<now(s),upcoming:a=>open(a)&&a.dueAt>=now(s),
     tomorrow:a=>open(a)&&Academic.day(a.dueAt)===Academic.advance(s.today,1),history:a=>!open(a)};
-  const sort={deadline:(a,b)=>(a.dueAt-b.dueAt)*(f.tab==='history'?-1:1),
+  const sort={deadline:(a,b)=>(a.dueAt-b.dueAt)*(['history','recent'].includes(f.tab)?-1:1),
     priority:(a,b)=>b.priority-a.priority,minutes:(a,b)=>remaining(s,b)-remaining(s,a),
     course:(a,b)=>course(a).localeCompare(course(b))};
   const list=s.tasks.filter(a=>matches[f.tab](a) && (!f.course || String(a.course)===f.course) &&
     (a.title+' '+course(a)+' '+a.type).toLowerCase().includes(f.search.trim().toLowerCase())).sort(sort[f.sort]);
-  return list.length?`<small>${list.length} ${t('results','项')}</small>`+list.map(a=>row(link(a),course(a)+' · '+stamp(a.dueAt),
-    (f.sort==='priority'?tag('P'+a.priority):'')+status(a))).join(''):
+  return list.length?`<small>${list.length} ${t('results','项')}</small>`+tasks(list,f.sort==='priority'):
     `<p>${t('No matching assignments. Try another search or course.','无匹配结果，请更换关键词或课程。')}</p>`+btn('clear-work',t('Clear filters','清除筛选'));
 }
 function work() {
   const f=s.filters;
-  return `<section class="panel compact">
-    ${tabs('status',[['open',t('Open','待办')],['late',t('Overdue','逾期')],['upcoming',t('Upcoming','即将截止')],['tomorrow',t('Tomorrow','明天')],['history',t('History & excused','历史与豁免')]],f.tab)}
+  return `<section class="card panel compact">
+    ${tabs('status',[['open',t('Open','待办')],['late',t('Overdue','逾期')],['upcoming',t('Upcoming','即将截止')],['tomorrow',t('Tomorrow','明天')],['recent',t('Past 14 days','过去 14 天')],['history',t('History & excused','历史与豁免')]],f.tab)}
     <div class="tools"><input id="search" type="search" value="${esc(f.search)}" placeholder="${t('Search assignments','搜索作业')}" aria-label="${t('Search','搜索')}">
     <select id="filterCourse" aria-label="${t('Course','课程')}">${options([['',t('All courses','所有课程')],...s.courses.map(c=>[c.id,c.name]),['null',t('Personal','个人')]],f.course)}</select>
     <label>${t('Sort','排序')} <select id="sort">${options([['deadline',t('Deadline','截止日期')],['priority',t('Priority','优先级')],['minutes',t('Workload','工作量')],['course',t('Course','课程')]],f.sort)}</select></label></div>
@@ -116,7 +212,7 @@ function detail() {
     <p>${a.manual?t('Personal due date','个人截止'):t('Schoology deadline','Schoology 截止')} · ${stamp(a.dueAt)}</p>
     <p>${t('Priority','优先级')} ${a.priority}/3 · ${t('Difficulty','难度')} ${a.difficulty}/3 · ${a.minutes} min</p>
     <p>${a.status?esc(a.status):''} ${a.grade!=null?a.grade+' / '+a.max:''}</p>
-    <div class="tools">${a.status!=='Excused' && a.grade==null?btn('done',a.done?t('Reopen personal work','重新打开'):t('Mark personally done','个人标记完成'),a.id,'primary'):''}
+    <div class="tools">${a.status!=='Excused' && a.grade==null?btn('done',a.done?t('Reopen personal work','重新打开'):t('Mark personally done','个人标记完成'),a.id,'btn btn-primary'):''}
     ${c?route('grades',c.id):''}${route('plan')}</div>
     <p class="sub">${t('Personal progress never submits schoolwork.','个人进度不会提交作业。')}</p>`)}
     ${c?panel(t('Teacher materials','教师资料'),`<p>${c.teacher} · ${c.unit}</p><details><summary>📎 ${c.unit}.txt</summary><p>${esc(c.guide)}</p>${btn('download',t('Download sample','下载示例'),c.id)}</details>`):''}</div>
@@ -128,11 +224,11 @@ function detail() {
 }
 function grades() {
   const c=s.courses[s.gradeCourse], p=period(s,c.id);
-  return `<div class="split"><section class="panel"><label>${t('Course','课程')}
+  return `<div class="split"><section class="card panel"><label>${t('Course','课程')}
     <select id="courseGrade">${options(s.courses.map(x=>[x.id,x.name]),c.id)}</select></label>
     <div id="lab"></div></section>
     <div>${panel(t('Schoology • Q1','Schoology • 第一季度'),s.courses.map(x=>row(btn('grades',x.name,x.id,'link'),x.teacher,tag(period(s,x.id).grade.toFixed(1)+'%'))).join(''))}
-    <details class="panel"><summary>${c.name} · ${t('Official scores','官方成绩')}</summary>
+    <details class="card panel"><summary>${c.name} · ${t('Official scores','官方成绩')}</summary>
     ${p.items.map(a=>row(link(a),a.category,a.grade==null?status(a):tag(a.grade+'/'+a.max))).join('')}</details></div></div>`;
 }
 function records() {
@@ -177,7 +273,7 @@ function reviewPlan() {
     if(!slot || s.draft) rows.push(`<li>${t('New','新增')} · ${link(a)} · ${slot?range(slot):remaining(s,a)+' min'}</li>`);
   }
   if(!rows.length) return '';
-  return `<section class="panel review" id="review" tabindex="-1"><h2>${s.draft?t('Proposed changes','建议调整'):t('Review your week','检查本周计划')}</h2>
+  return `<section class="card panel review" id="review" tabindex="-1"><h2>${s.draft?t('Proposed changes','建议调整'):t('Review your week','检查本周计划')}</h2>
     <ul>${rows.join('')}</ul></section>`;
 }
 function plan() {
@@ -191,11 +287,11 @@ function plan() {
     <div class="line"><label>${t('From','从')}${clockField('start',p.start)}</label><label>${t('Until','到')}${clockField('end',p.end)}</label>
     <label>${t('Break (min)','休息（分钟）')}<input type="number" id="rest" min="0" max="60" required value="${p.rest}"></label></div>
     <p class="sub">${t('Detroit time · We work around appointments and plan catch-up for late work. Check your hours against the school calendar. District coverage is incomplete.','请确认底特律可用时间。学区信息不完整。平日16点后，半天课13点后；避开已有日程，逾期仅作补做。')}</p>
-    <button class="primary">${s.sessions.length?t('Preview updated week','预览调整后的计划'):t('Confirm availability & generate','确认时间并生成计划')}</button></form>`)}
+    <button class="btn btn-primary">${s.sessions.length?t('Preview updated week','预览调整后的计划'):t('Confirm availability & generate','确认时间并生成计划')}</button></form>`)}
     ${review}
     <details><summary>${t("Busy times","占用时间")}</summary>${panel(t('Constraints','时间限制'),`<p>${t('Generated blocks last up to 35 minutes for hard tasks and 45 for other work.','自动安排的高难度任务每次最多35分钟，其他最多45分钟。')}</p>`+
       s.events.filter(e=>days.includes(Academic.day(e.startAt))).map(e=>row(esc(e.title),range(e))).join('')+route('calendar'))}</details></div>
-    <section class="panel" id="preview" tabindex="-1">
+    <section class="card panel" id="preview" tabindex="-1">
       <h2>${s.draft?t('Week preview ready','本周预览已生成'):s.sessions.length?t('Accepted sessions','已接受的时段'):t('Your week','本周计划')}</h2>
       <div class="metrics" role="status">
         <span>${t('Scheduled','已安排')}<b>${report.total} min</b></span>
@@ -204,7 +300,7 @@ function plan() {
       </div>
       ${report.invalid.size?tag(t('Conflict detected • edit or regenerate','检测到冲突，请调整或重新生成'),'warn'):''}
       ${s.draft?`<p class="sub">${report.count?t('Review or edit times. Accept to replace unfinished blocks only.','请检查或修改时间。接受后仅替换未完成的时段。'):report.left?t('No time fits. Select more days or extend your hours before the deadlines.','没有合适时间。请增加天数或延长截止前的可用时间。'):t('All work is complete.','任务已完成。')}</p>
-        <div class="tools"><button class="primary" data-act="accept" ${report.count?'':'disabled'}>${t('Accept week','接受整周计划')}</button>
+        <div class="tools"><button class="btn btn-primary" data-act="accept" ${report.count?'':'disabled'}>${t('Accept week','接受整周计划')}</button>
         ${btn('reject',t('Reject','拒绝'))}
         ${review?btn('compare',t('Compare','对比'),'','compare'):''}</div>`:''}
       ${slots.length?`<div class="line">${btn('toggle',dayOnly?t('Show week','查看整周'):t('Today only','仅今天'))}${route('calendar')}</div>`:''}
@@ -269,7 +365,7 @@ function calendar() {
       aria-label="${dayLabel(d)} · ${label} · ${entries.length} ${t('events','项')}" title="${label || dayLabel(d)}">
       ${+d.slice(-2)}${label?'*':''}<span>${markers}</span></button>`;
   });
-  return `<section class="panel calendar"><div>
+  return `<section class="card panel calendar"><div>
     ${tabs('mode',[['month',t('Month','月')],['week',t('Week','周')],['day',t('Day','日')]],mode)}
     <div class="tools">
       <select id="source" aria-label="${t('Provider','来源')}">${options([['',t('All providers','全部来源')],['schoology','Schoology'],['outlook','Outlook'],['personal',t('Personal','个人')],['ical','iCalendar']],s.source)}</select>
@@ -305,7 +401,7 @@ function news() {
   const changes=s.history.filter(h=>scenarioKinds.includes(h.kind));
   const invalid=issues(s);
   const collisions=[...invalid].filter(([,reason])=>reason==='overlap').map(([e])=>e.title);
-  const highlights=changes.length?`<section class="panel compact changes"><h2>${t('This week’s changes','本周变更')}</h2>
+  const highlights=changes.length?`<section class="card panel compact changes"><h2>${t('This week’s changes','本周变更')}</h2>
     ${changes.map(h=>row(btn('notice',t(...historyLabels[h.kind]),s.history.indexOf(h),'link'),esc(updateDetail(s,h)))).join('')}
     <div class="tools">${collisions.length?tag(t('Schedule conflict','日程冲突')+' · '+esc(collisions.join(', ')),'warn'):''}
     ${invalid.size?tag(invalid.size+t(' blocks need review',' 个时段需检查'),'warn'):''}
@@ -320,7 +416,7 @@ function news() {
   return changes.length?highlights+`<details><summary>${t('Full history','全部记录')} · ${unread.length} ${t('unread','未读')}</summary>${history}</details>`:history;
 }
 function ask() {
-  return `<section class="panel chat">${ai(simulation())}
+  return `<section class="card panel chat">${ai(simulation())}
     <details ${chat.length?'':'open'}><summary>${t('Suggested questions','建议问题')}</summary>
       <div class="tools">${questions.map((q,i)=>btn('question',t(...q),i)).join('')}</div></details>
     <div role="log" id="conversation" aria-label="${t('Conversation','对话')}" tabindex="0">
@@ -331,7 +427,7 @@ function ask() {
         ${response.route?btn('follow',t('Open ','打开')+(labels()[response.route] || labels().plan)+' →',i):''}</article>`).join('')}
     </div>
     <form id="question" class="tools"><input type="text" aria-label="${t('Question','问题')}" name="input" value="${esc(s.input || '')}" placeholder="${t('Ask about your week…','询问本周安排…')}" maxlength="250" required>
-    <button class="primary">${t('Send','发送')}</button></form></section>`;
+    <button class="btn btn-primary">${t('Send','发送')}</button></form></section>`;
 }
 const screens={home,work,task:detail,grades,plan,calendar,ask,records,news};
 const stops=['home','work','grades','records','plan','calendar','ask','news'];
@@ -412,17 +508,22 @@ function recordConflicts() {
 function act(key,id) {
   if(Object.hasOwn(screens,key)) return go(key,id);
   switch(key) {
+    case 'open-work':
+    case 'recent':
+      s.filters={search:'',course:'',sort:'deadline',tab:key==='recent'?'recent':'open'};
+      return go('work');
     case 'status':s.filters.tab=id;break;
     case 'clear-work':s.filters=null;break;
     case 'reset':
       if(!confirm(t('Restore the original demo and discard local changes?','恢复初始演示并放弃本地变更？'))) return;
       s=create();chat=[];preview=[];tour=-1;dayOnly=false;
-      message('');
-      document.documentElement.dataset.theme='light';
+      applyTheme();
       return go('home');
     case 'theme': {
-      const root=document.documentElement;
-      root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
+      s.theme=id;
+      applyTheme();
+      header();
+      $('top').querySelector('.theme-opt.active').focus({preventScroll:true});
       return;
     }
     case 'language':s.zh=!s.zh;break;
