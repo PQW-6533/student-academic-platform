@@ -319,7 +319,7 @@ function eventLabels() {
 }
 function calendarRange() {
   const day=s.from || s.today;
-  const mode=s.mode || 'week';
+  const mode=s.mode || 'month';
   const first=mode==='day'?day:mode==='month'?day.slice(0,8)+'01':
     Academic.advance(day,-((new Date(day).getUTCDay()+6)%7));
   const count=mode==='day'?1:mode==='week'?7:new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).getUTCDate();
