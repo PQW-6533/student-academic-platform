@@ -124,7 +124,7 @@ def run(browser,width):
         page.click('[data-act=day][data-id="2026-10-06"]')
         contains('.agenda','Prepare club sign-up sheets','Vector warm-up','Piano lesson')
         click('grades')
-        assert page.locator('#courseGrade option:checked').inner_text()=='Honors Physics'
+        assert page.locator('#courseGrade option:checked').inner_text().startswith('Honors Physics · ')
         assert page.locator('[data-assessment] option:checked').inner_text()=='Forces and Motion test'
         page.fill('.grade-lab > .lab-row input[type=number] >> nth=0','95')
         visible('[data-result]')
@@ -163,7 +163,7 @@ def run(browser,width):
         assert active.get_attribute('data-act')=='home'
         assert active.locator('span').inner_text()=='Overview'
         page.click('.h-bars [data-id="0"]')
-        assert page.locator('#courseGrade option:checked').inner_text()=='Honors Physics'
+        assert page.locator('#courseGrade option:checked').inner_text().startswith('Honors Physics · ')
         click('home')
         page.click('.kpi-grid [data-act=task]')
         assert 'Great Gatsby' in page.inner_text('#content')

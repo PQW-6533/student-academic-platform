@@ -222,10 +222,11 @@ function detail() {
 }
 function grades() {
   const c=s.courses[s.gradeCourse], p=period(s,c.id);
+  const ranked=s.courses.map(x=>({...x,grade:period(s,x.id).grade})).sort((a,b)=>b.grade-a.grade);
   return `<div class="split"><section class="card panel"><label>${t('Course','课程')}
-    <select id="courseGrade">${options(s.courses.map(x=>[x.id,x.name]),c.id)}</select></label>
+    <select id="courseGrade">${options(ranked.map(x=>[x.id,x.name+' · '+x.grade.toFixed(1)+'%']),c.id)}</select></label>
     <div id="lab"></div></section>
-    <div>${panel(t('Schoology • Q1','Schoology • 第一季度'),s.courses.map(x=>row(btn('grades',x.name,x.id,'link'),x.teacher,tag(period(s,x.id).grade.toFixed(1)+'%'))).join(''))}
+    <div>${panel(t('Schoology • Q1','Schoology • 第一季度'),ranked.map(x=>row(btn('grades',x.name,x.id,'link'),x.teacher,tag(x.grade.toFixed(1)+'%'))).join(''))}
     <details class="card panel"><summary>${c.name} · ${t('Official scores','官方成绩')}</summary>
     ${p.items.map(a=>row(link(a),a.category,a.grade==null?status(a):tag(a.grade+'/'+a.max))).join('')}</details></div></div>`;
 }
