@@ -159,7 +159,9 @@ def run(browser,width):
             return
         assert page.locator('.kpi-grid .kpi-card').count()==4
         assert page.locator('.h-bars .h-bar-row').count()==6
-        assert page.locator('.topbar .nav-pills .active').inner_text()=='Overview'
+        active=page.locator('.topbar .nav-pills .active[aria-current="page"]')
+        assert active.get_attribute('data-act')=='home'
+        assert active.locator('span').inner_text()=='Overview'
         page.click('.h-bars [data-id="0"]')
         assert page.locator('#courseGrade option:checked').inner_text()=='Honors Physics'
         click('home')
