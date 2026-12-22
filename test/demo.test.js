@@ -18,8 +18,7 @@ test('independent scenarios, provider consistency, record changes and reset',()=
   assert.equal(s.tasks.find(a=>a.id==='past1-4').grade,94);
   assert.match(scriptedProvider.answer(s,'tomorrow').message,/Vector warm-up/);
   assert.match(scriptedProvider.answer(s,'changes').message,/Score updated/);
-  assert.equal(s.tasks[0].documents[0].file,'demo/files/pendulum-lab-report.docx');
-  assert.match(s.tasks[0].documents[0].html,/Sources of Error/);
+  assert.match(s.tasks[0].documents[0].url,/^https:\/\/troyk12mi-my\.sharepoint\.com\/:w:\//);
   officeProvider.link(s,'lab',-1);
   assert.equal(s.tasks[0].documents.length,1);
   officeProvider.link(s,'lab',1);

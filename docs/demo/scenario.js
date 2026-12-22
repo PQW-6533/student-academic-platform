@@ -1,5 +1,4 @@
 import {sampleRows,shapeEvents} from '../outlook-model.js';
-import {reportHtml} from './report.js';
 
 // Synthetic snapshots. The recording clock is a Detroit wall time, independent of the device.
 export const base='2026-10-05';
@@ -9,8 +8,8 @@ export const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).
 export const stamp=t=>Academic.wall(t).slice(0,16).replace('T',' ');
 export const now=s=>time(s.today,15*60+15);
 export const text=(s,en,zh)=>s.zh?zh:en;
-// Real Word files published with the demo; the page shows an editable copy and the .docx opens in Word.
-export const onlineDocs={'Pendulum lab report.docx':{file:'demo/files/pendulum-lab-report.docx',html:reportHtml,
+// Real Word document in the school OneDrive (Troy accounts can edit). Opens in Word, never downloaded.
+export const onlineDocs={'Pendulum lab report.docx':{url:'https://troyk12mi-my.sharepoint.com/:w:/g/personal/scao30_troyschools_org/IQBMGY9_26ZXS742N_Dfdo8OATNYxoc-H5Q3hUe9qyrC_Vk?e=AbGlcT',
     summary:['Half done · data for 2 of 4 lengths, analysis started; error sources and conclusion still to write.',
       '完成一半 · 4 个长度中已测 2 个，分析已开始；误差来源和结论尚未完成。']}};
 export const categories=['Assessments','Coursework'];
