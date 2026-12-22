@@ -24,7 +24,7 @@ export const officeProvider={
     const title=file===-1?a.title+'.docx':this.files[file];
     if(!a.documents.some(d=>d.title===title)) {
       const online=file===-1?null:this.online[title];
-      a.documents.push(online?{title,url:online.url,summary:online.summary}:{title,body:file===-1?'':'Outline • '+title.split('.')[0]});
+      a.documents.push(online?{title,url:online.url,file:online.file,summary:online.summary}:{title,body:file===-1?'':'Outline • '+title.split('.')[0]});
       notify(s,'linked',id,title);
     }
   }

@@ -8,8 +8,10 @@ export const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).
 export const stamp=t=>Academic.wall(t).slice(0,16).replace('T',' ');
 export const now=s=>time(s.today,15*60+15);
 export const text=(s,en,zh)=>s.zh?zh:en;
-// Real Word documents in OneDrive (view-only links), opened in a new tab.
-export const onlineDocs={'Pendulum lab report.docx':{url:'https://1drv.ms/w/c/e2125e5c48a18d01/IQAoqucC90u_Rb1kllQP5LM5AbNu4_Rrq179Ev8VvsmmW2A',
+// Real Word documents published with the demo, opened in Word for the web (no sign-in) in a new tab.
+const reportFile='demo/files/pendulum-lab-report.docx';
+const viewer=path=>'https://view.officeapps.live.com/op/view.aspx?src='+encodeURIComponent('https://pqw-6533.github.io/student-academic-platform/'+path);
+export const onlineDocs={'Pendulum lab report.docx':{url:viewer(reportFile),file:reportFile,
     summary:['Half done · data for 2 of 4 lengths, analysis started; error sources and conclusion still to write.',
       '完成一半 · 4 个长度中已测 2 个，分析已开始；误差来源和结论尚未完成。']}};
 export const categories=['Assessments','Coursework'];
@@ -40,9 +42,9 @@ export function create() {
     {...task('reading',2,'Chapter 4 reading','Reading',-3,0,1,1),status:'Excused'}
   ];
   tasks[0].status='Missing';
-  // The overdue lab already has Michael's half-finished report linked from OneDrive.
+  // The overdue lab already has Michael's half-finished report linked.
   const report=onlineDocs['Pendulum lab report.docx'];
-  tasks[0].documents.push({title:'Pendulum lab report.docx',url:report.url,summary:report.summary});
+  tasks[0].documents.push({title:'Pendulum lab report.docx',url:report.url,file:report.file,summary:report.summary});
   for(const c of courses) {
     for(let n=0;n<6;n++) {
       const practice=n%2===1;
