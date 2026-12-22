@@ -217,7 +217,9 @@ function detail() {
     ${panel(t('Microsoft 365 · simulation','Microsoft 365 · 模拟'),`<div class="tools">${btn('word',t('Create Word document','创建 Word 文档'))}
     <select id="drive" aria-label="OneDrive">${officeProvider.files.map((f,i)=>`<option value="${i}">${esc(f)}</option>`).join('')}</select>
     ${btn('link',t('Link from OneDrive','关联 OneDrive 文件'))}</div>
-    ${a.documents.map((d,i)=>`<h3>${esc(d.title)}</h3><textarea aria-label="${esc(d.title)}" maxlength="4000" data-doc="${i}">${esc(d.body)}</textarea>`).join('')}
+    ${a.documents.map((d,i)=>d.url?`<div class="doc-link"><h3>📄 ${esc(d.title)}</h3><p class="sub">${esc(t(...d.summary))}</p>
+      <a class="btn btn-primary" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${t('Open in Word ↗','在 Word 中打开 ↗')}</a> <small>OneDrive · ${t('view only','仅查看')}</small></div>`:
+      `<h3>${esc(d.title)}</h3><textarea aria-label="${esc(d.title)}" maxlength="4000" data-doc="${i}">${esc(d.body)}</textarea>`).join('')}
     <small>${t('Mock drafts stay in this tab until reset or reload.','模拟草稿仅保留到重置或刷新。')}</small>`)}</div>`;
 }
 function grades() {

@@ -1,4 +1,4 @@
-import {date,now,period,stamp,text,notify} from './scenario.js';
+import {date,now,period,stamp,text,notify,onlineDocs} from './scenario.js';
 import {queue,remaining,conflicts} from './planner.js';
 
 // Read models return values and route suggestions, never executable HTML or writes.
@@ -16,13 +16,15 @@ export const recordsProvider={
   }
 };
 export const officeProvider={
-  files:['Physics lab notebook.docx','Essay revision.docx','Project timeline.docx'],
+  files:['Pendulum lab report.docx','Physics lab notebook.docx','Essay revision.docx','Project timeline.docx'],
+  online:onlineDocs,
   link(s,id,file) {
     const a=s.tasks.find(a=>a.id===id);
     if(!a || (file!==-1 && !this.files.includes(this.files[file]))) throw Error('document');
     const title=file===-1?a.title+'.docx':this.files[file];
     if(!a.documents.some(d=>d.title===title)) {
-      a.documents.push({title,body:file===-1?'':'Outline • '+title.split('.')[0]});
+      const online=file===-1?null:this.online[title];
+      a.documents.push(online?{title,url:online.url,summary:online.summary}:{title,body:file===-1?'':'Outline • '+title.split('.')[0]});
       notify(s,'linked',id,title);
     }
   }
