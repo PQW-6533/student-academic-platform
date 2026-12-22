@@ -194,9 +194,15 @@ def run(browser,width):
         page.select_option('#sort','minutes')
         page.select_option('#filterCourse','0')
         click('task')
-        report=page.locator('.doc-link a[href^="https://view.officeapps.live.com/"]')
         assert page.locator('.doc-link a[download]').get_attribute('href')=='demo/files/pendulum-lab-report.docx'
-        assert report.count()==1 and report.get_attribute('target')=='_blank'
+        report=page.locator('.word-page')
+        assert 'Sources of Error' in report.inner_text()
+        report.click()
+        page.keyboard.press('End')
+        page.keyboard.type(' Edited in demo')
+        click('work')
+        click('task')
+        assert 'Edited in demo' in page.inner_text('.word-page')
         click('word')
         assert page.locator('textarea').count()==0
         page.select_option('#drive','1')

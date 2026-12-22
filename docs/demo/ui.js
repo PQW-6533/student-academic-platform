@@ -217,9 +217,10 @@ function detail() {
     ${panel(t('Microsoft 365 · simulation','Microsoft 365 · 模拟'),`<div class="tools">${btn('word',t('Create Word document','创建 Word 文档'))}
     <select id="drive" aria-label="OneDrive">${officeProvider.files.map((f,i)=>`<option value="${i}">${esc(f)}</option>`).join('')}</select>
     ${btn('link',t('Link from OneDrive','关联 OneDrive 文件'))}</div>
-    ${a.documents.map((d,i)=>d.url?`<div class="doc-link"><h3>📄 ${esc(d.title)}</h3><p class="sub">${esc(t(...d.summary))}</p>
-      <a class="btn btn-primary" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${t('Open in Word ↗','在 Word 中打开 ↗')}</a>
-      <a class="btn btn-ghost" href="${esc(d.file)}" download>${t('Download .docx','下载 .docx')}</a> <small>${t('View only · no sign-in','仅查看 · 无需登录')}</small></div>`:
+    ${a.documents.map((d,i)=>d.html?`<div class="doc-link"><h3>📄 ${esc(d.title)}</h3><p class="sub">${esc(t(...d.summary))}</p>
+      <div class="tools"><a class="btn btn-primary" href="${esc(d.file)}" download>${t('Open in Word (.docx)','在 Word 中打开 (.docx)')}</a>
+      <small>${t('Edit the page below; changes stay in this tab until reset.','可直接编辑下方文档；修改保留到重置。')}</small></div>
+      <article class="word-page" contenteditable="true" spellcheck="true" aria-label="${esc(d.title)}" data-docpage="${i}">${d.html}</article></div>`:
       `<h3>${esc(d.title)}</h3><textarea aria-label="${esc(d.title)}" maxlength="4000" data-doc="${i}">${esc(d.body)}</textarea>`).join('')}
     <small>${t('Mock drafts stay in this tab until reset or reload.','模拟草稿仅保留到重置或刷新。')}</small>`)}</div>`;
 }
@@ -668,6 +669,7 @@ document.addEventListener('input',({target:x})=>{
     }
   }
   if(x.dataset.doc!=null) task(selected).documents[x.dataset.doc].body=x.value;
+  if(x.dataset.docpage!=null) task(selected).documents[x.dataset.docpage].html=x.innerHTML;
 });
 document.addEventListener('change',async({target:x})=>{
   if(x.id==='drive') s.drive=x.value;
