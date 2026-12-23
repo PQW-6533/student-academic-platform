@@ -124,7 +124,7 @@ test('rebase by section, period and assignment, clear affected edits and flag re
   assert.equal(lab.prepare(p,d).rows[0].grade,80);
   lab.reconcile(session,[{...p,sectionId:'other'}]);
   assert.equal(session.drafts.size,0);
-  assert.ok(session.review);
+  assert.ok(session.removed.has(key));
 });
 
 test('a missing period total keeps category evidence and never borrows a course total',async()=>{
@@ -163,4 +163,62 @@ test('baseline tolerance uses reported precision and an empty period has no comp
   assert.ok(!matches('79.50'));
   assert.ok(!matches(''));
   assert.ok(!lab.compare({grade:0},[],[],null).matches);
+});
+
+test('closed calculator advances snapshots on every refresh and remains idempotent',async()=>{
+  const [p]=await read();
+  const key=lab.periodKey(p), d=lab.prepare(p);
+  const session={drafts:new Map([[key,d]])};
+  const changed=structuredClone(p);
+  changed.categories[0].weight=40;
+  lab.reconcile(session,[changed]);
+  close(lab.project(d.rows,d.weights),100*62/70);
+  lab.reconcile(session,[p]);
+  close(lab.project(d.rows,d.weights),86);
+  for(const change of [
+    q=>q.policy='points',q=>q.items[0].grade=91,q=>q.items[0].categoryId='20',q=>q.grade=85
+  ]) {
+    const q=structuredClone(p);
+    change(q);
+    d.review=false;
+    lab.reconcile(session,[q]);
+    assert.ok(d.review);
+    d.review=false;
+    lab.reconcile(session,[q]);
+    assert.ok(!d.review);
+    lab.reconcile(session,[p]);
+    assert.ok(d.review);
+    assert.equal(d.official,86);
+    assert.equal(d.weighted,true);
+    close(lab.project(d.rows,d.weights),86);
+  }
+});
+test('partial omissions keep drafts until a complete refresh confirms removal',async()=>{
+  const [p,q]=await read();
+  const key=lab.periodKey(p), d=lab.prepare(p);
+  const session={drafts:new Map([[key,d]])};
+  d.rows[0].changes.grade=94;
+  for(const partial of [{...q,issues:['partial']},{...p,items:[],issues:['partial']},
+    {temporary:true,unavailable:true,live:true}]) {
+    const periods=lab.reconcile(session,[partial]);
+    assert.ok(periods.some(r=>r.cached && r.id===p.id));
+    assert.equal(session.drafts.get(key),d);
+  }
+  lab.reconcile(session,[p,q]);
+  assert.equal(d.rows[0].grade,94);
+  lab.reconcile(session,[q]);
+  assert.ok(!session.drafts.has(key));
+});
+test('repeated period rows retain separate scores and conflicting catalog joins are withheld',async()=>{
+  const gs=section();
+  gs.period[1].assignment.push({assignment_id:1,grade:10});
+  const [a,b]=await read(gs);
+  assert.ok(a.issues.includes('repeated') && b.issues.includes('repeated'));
+  assert.equal(b.items[0].grade,10);
+  assert.equal(b.items[0].max,null);
+  for(const max of [100,50]) {
+    const [p]=await read(section(),async()=>[...work,{...work[2],max_points:max}]);
+    assert.equal(p.items.filter(i=>i.id==='3').length,max===100?1:0);
+    assert.equal(p.issues.includes('conflict'),max===50);
+  }
 });

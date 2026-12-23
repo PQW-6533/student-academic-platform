@@ -67,11 +67,11 @@ function shape(raw, snapshot = null) {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
       const prior = previous.get(c.key);
       const gradeOwner = prior?.gradeOwner ?? {};
-      const bookRemoved=prior?.gradebook?.length && !raw.partial && (raw.sync?.completeness?.grades ?? raw.sync?.complete);
-      if(c.gradebook?.length || bookRemoved) {
-        globalThis.GradeLab?.sync(gradeOwner,(c.gradebook || []).map(p=>({...p,live:true})));
-      }
-      return { ...c, gradeOwner, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
+      const unavailable=!!(raw.partial || c.loading || c.error || !(raw.sync?.completeness?.grades ?? raw.sync?.complete));
+      const labPeriods=(c.gradebook || []).map(p=>({...p,live:true,
+        issues:[...(p.issues || []),...(unavailable || c.mergedFrom?['partial']:[])]}));
+      if(labPeriods.length || !unavailable) globalThis.GradeLab?.sync(gradeOwner,labPeriods);
+      return { ...c, gradeOwner, unavailable, labPeriods, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
         pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });
   const byKey = new Map(allCourses.map(c => [c.key,c]));
@@ -654,10 +654,8 @@ function renderCourse(keepFiles = false) {
         `<option value="${i}" ${item===c?'selected':''}>${esc(item.title)}</option>`).join('')}</select></label>
       <div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
     $('lab-course').onchange=e=>openCalculator(data.courses[+e.target.value].id);
-    const incomplete=!data.coverage.grades || c.loading || c.error || data.raw.partial;
-    const periods=c.gradebook?.length ? c.gradebook.map(p=>({...p,live:true,
-      issues:[...(p.issues || []),...(incomplete || c.mergedFrom?['partial']:[])]})) :
-      [{live:true,temporary:true,sectionId:c.id,title:tr('Manual scenario','手动模拟'),grade:null,items:[],issues:['partial']}];
+    const periods=c.labPeriods.length ? c.labPeriods :
+      [{live:true,temporary:true,unavailable:c.unavailable,sectionId:c.id,title:tr('Manual scenario','手动模拟'),grade:null,items:[],issues:['partial']}];
     GradeLab.mount($('grade-lab'),periods,lang,c.gradeOwner);
   } else if (!keepFiles) {
     loadMaterials();

@@ -73,6 +73,23 @@ globalThis.GradeLab = (() => {
   // Reconcile *all* periods, including edits in tabs that are not visible.
   function reconcile(session,periods) {
     const seen=new Set();
+    session.removed ??= new Set();
+    // A partial snapshot cannot disprove an earlier score, policy or period.
+    // Keep each open draft on its last reliable input until a complete refresh.
+    const partial=periods.some(p=>p.live && !p.temporary && p.issues?.includes('partial') || p.unavailable);
+    if(partial) {
+      const stale=p=>({...p,issues:[...new Set([...(p.issues||[]),'partial'])],cached:true});
+      const visible=periods.filter(p=>!p.temporary).map((p,i)=>{
+        const key=periodKey(p,i);
+        seen.add(key);
+        const prior=session.drafts.get(key)?.source;
+        return prior ? stale(prior) : p;
+      });
+      for(const [key,d] of session.drafts) {
+        if(!seen.has(key) && d.source && !d.source.temporary) visible.push(stale(d.source));
+      }
+      return visible.length?visible:periods;
+    }
     periods.forEach((p,index)=>{
       const key=periodKey(p,index);
       seen.add(key);
@@ -82,7 +99,7 @@ globalThis.GradeLab = (() => {
       const fingerprint=JSON.stringify(p.items);
       if(d.fingerprint!==fingerprint && (p.id==null || next.baseline.some(r=>r.id==null) || d.baseline.some(r=>r.id==null))) {
         session.drafts.delete(key);
-        session.review=true;
+        session.removed.add(key);
         return;
       }
       const fresh=new Map(next.baseline.map(r=>[r.key,r]));
@@ -105,16 +122,21 @@ globalThis.GradeLab = (() => {
         }
       }
       if(d.official!==number(p.grade)) d.review=true;
+      // Advance even when no calculator is mounted between two refreshes.
+      prepare(p,d);
     });
-    if(!periods.some(p=>p.temporary)) for(const key of session.drafts.keys()) {
-      if(!seen.has(key)) {session.drafts.delete(key);session.review=true;}
+    for(const key of session.drafts.keys()) {
+      if(!periods.length && session.drafts.get(key).source?.temporary) continue;
+      if(!seen.has(key)) {session.drafts.delete(key);session.removed.add(key);}
     }
+    return periods;
   }
   function prepare(p,prior) {
     const source=model(p);
     const d=prior || {weights:source.weights,weighted:p.policy==='weighted' || !!p.weights,rows:[],
       target:90,max:100,goalMax:100,name:'',custom:new Set()};
     const edits=new Map(d.rows.map(r=>[r.key,r.changes]));
+    if(!p.cached) d.source=p;
     d.baseline=source.baseline;
     d.fingerprint=JSON.stringify(p.items);
     d.official=number(p.grade);
@@ -152,7 +174,7 @@ globalThis.GradeLab = (() => {
     const pct=v=>Number.isFinite(v)?v.toFixed(2)+'%':'—';
     if(!sessions.has(owner)) sessions.set(owner,{index:0,drafts:new Map()});
     const session=sessions.get(owner);
-    reconcile(session,periods);
+    periods=reconcile(session,periods);
     const el=selector=>root.querySelector(selector);
     function draw(index) {
       session.index=index;
@@ -161,6 +183,7 @@ globalThis.GradeLab = (() => {
       session.selected=key;
       const d=prepare(p,session.drafts.get(key));
       session.drafts.set(key,d);
+      if(session.removed.delete(key)) d.review=true;
       const cats=[...d.labels.keys()];
       const label=c=>{
         const name=d.labels.get(c);
@@ -211,7 +234,7 @@ globalThis.GradeLab = (() => {
         <button type="button" class="chip" data-reset>${t('Reset scenario','重置方案')}</button></div>
         <div data-result aria-live="polite"></div>
         <small>${t('Local estimate only. Official scores stay unchanged.','仅本地估算，官方成绩不变。')}</small>
-        ${p.live?`<div data-warning role="status"></div>`:''}
+        ${p.live?`<div data-warning role="status"></div>${d.review?'<button class="chip" data-reviewed>'+t('I reviewed these changes','已复核更改')+'</button>':''}`:''}
         ${active?`<label>${t('1. Choose an assessment','1. 选择任务')}
           <select data-assessment>${choices.map((r,i)=>`<option value="${i}" ${active===r?'selected':''}>${escape(p.live?assessmentLabel(r)+state(r):r.title)}</option>`).join('')}</select></label>
           <b>${t('2. Try a score in points / maximum','2. 输入模拟得分 / 满分')}</b>
@@ -244,7 +267,7 @@ globalThis.GradeLab = (() => {
         const weights=d.weighted?d.weights:null;
         const unchanged=modeledBaseline(d);
         const {official,baseline,projected,matches,delta}=compare(p,unchanged,d.rows,weights);
-        const invalid=d.rows.some(r=>r.include && (r.invalid || (r.grade!=null && !r.max))) ||
+        const invalid=d.rows.some(r=>r.include && (r.invalidGrade || r.invalidMax || (r.grade!=null && !r.max))) ||
           (weights && !cats.some(c=>weights.get(c)>0));
         const diff=invalid || delta==null?'—':(delta>0?'+':'')+delta.toFixed(2)+t(' pp',' 个百分点');
         const stats=[[t('Official','官方'),pct(official)]];
@@ -262,11 +285,13 @@ globalThis.GradeLab = (() => {
           if(issues.has('partial')) notes.push(t('Incomplete or stale gradebook.','成绩簿不完整或过期。'));
           if(issues.has('unplaced')) notes.push(t('Some assignments lack a matching period and were omitted.','部分作业无法匹配学期，已略过。'));
           if(issues.has('identity')) notes.push(t('Some identifiers are missing or ambiguous.','部分标识缺失或有歧义。'));
+          if(issues.has('repeated')) notes.push(t('Work appears in multiple periods. Check each period separately.','作业出现在多个学期中，请分别核对。'));
           if(issues.has('conflict')) notes.push(t('Conflicting provider records. Check the source.','平台记录冲突，请核对。'));
           if(issues.has('exceptions')) notes.push(t('Missing, incomplete or pending work counts only with a numeric score.','缺交、未完成或待定作业仅在有数值分数时计入。'));
           if(issues.has('rules') || issues.has('invalid')) notes.push(t('Unsupported rules or invalid scores. Verify with your teacher.','存在不支持的规则或无效分数，请与老师核实。'));
           if(invalid || (weights && d.rows.some(r=>r.include && r.grade!=null && !valid(weights.get(r.category))))) notes.push(t('Check scores, positive maxima and all weights.','请检查得分、正数满分与各项权重。'));
-          if(session.review || d.review) notes.push(t('Source changed. Review retained edits. Conflicting or removed edits were cleared.','原始记录已更改。请复核保留的修改，冲突或已删除的修改已清除。'));
+          if(p.cached) notes.push(t('Showing the last available snapshot. Edits are retained until sync succeeds.','暂时显示上次成绩，已保留修改，等待同步成功。'));
+          if(d.review) notes.push(t('Source changed. Review retained edits. Conflicting or removed edits were cleared.','原始记录已更改。请复核保留的修改，冲突或已删除的修改已清除。'));
           const groups=cats.map(c=>{
             const original=(p.categories||[]).find(g=>categoryKey(g.id)===c);
             const before=project(unchanged.filter(r=>r.category===c));
@@ -293,7 +318,9 @@ globalThis.GradeLab = (() => {
         node.ontoggle=()=>{if(root.contains(node)) d[key]=node.open;};
       }
       el('[data-period]').onchange=e=>draw(+e.target.value);
-      el('[data-reset]').onclick=()=>{session.drafts.delete(key);session.review=false;draw(index);};
+      el('[data-reset]').onclick=()=>{session.drafts.delete(key);draw(index);};
+      const reviewed=el('[data-reviewed]');
+      if(reviewed) reviewed.onclick=()=>{d.review=false;reviewed.remove();calculate();};
       if(active) el('[data-assessment]').onchange=e=>{
         d.key=choices[+e.target.value].key;
         draw(index);
@@ -352,14 +379,15 @@ globalThis.GradeLab = (() => {
           else if(key==='percent') {
             const score=value!=null && active.max>0?value*active.max/100:null;
             active.changes.grade=active.grade=score;
-            active.changes.invalid=active.invalid=x.validity.badInput || x.value!=='' && !valid(score);
+            active.changes.invalidGrade=active.invalidGrade=x.validity.badInput || x.value!=='' && !valid(score);
             el('[data-field="grade-'+d.rows.indexOf(active)+'"]').value=score??'';
           } else if(i==null) {
             d[key]=value;
           } else {
             const row=d.rows[i];
             row.changes[key]=row[key]=value;
-            row.changes.invalid=row.invalid=x.validity.badInput || x.value!=='' && !valid(value);
+            const flag=key==='grade'?'invalidGrade':'invalidMax';
+            row.changes[flag]=row[flag]=x.validity.badInput || x.value!=='' && (!valid(value) || key==='max' && !value);
             if(row===active && p.live) {
               const percent=el('[data-field=percent]');
               percent.value=row.max && value!=null && row.grade!=null?+(100*row.grade/row.max).toFixed(6):'';

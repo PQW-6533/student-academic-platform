@@ -202,10 +202,34 @@ def run(browser, width, origin, token, second, oauth):
     page.evaluate('load(true)')
     assert lab.locator('[data-period] option:checked').inner_text()=='Fall'
     assert lab.locator('[data-field=percent]').input_value()=='90'
+    summary['sync']['completeness']['grades']=False
+    book=physics.pop('gradebook')
+    page.evaluate('load(true)')
+    assert 'last available snapshot' in lab.locator('[data-warning]').inner_text()
+    physics['gradebook']=book
+    summary['sync']['completeness']['grades']=True
+    page.evaluate('load(true)')
+    assert lab.locator('[data-field=percent]').input_value()=='90'
     items[1]['grade']=72
     page.evaluate('load(true)')
     assert lab.locator('[data-field=percent]').input_value()=='72'
     assert 'Source changed' in lab.locator('[data-warning]').inner_text()
+    lab.locator('[data-period]').select_option('0')
+    lab.locator('[data-reset]').click()
+    lab.locator('[data-period]').select_option('1')
+    lab.locator('[data-reviewed]').click()
+    assert 'Source changed' not in lab.locator('[data-warning]').inner_text()
+    points=lab.locator('[data-field=grade-1]')
+    maximum=lab.locator('[data-field=max-1]')
+    points.fill('-1')
+    maximum.fill('120')
+    projected=lab.locator('[data-result] b').nth(2)
+    assert projected.inner_text()=='—'
+    points.fill('80')
+    assert projected.inner_text()!='—'
+    maximum.fill('-2')
+    points.fill('81')
+    assert projected.inner_text()=='—'
     assert '88%' in page.inner_text('#course-head')
     lab.locator('[data-reset]').click()
     assert 'differs' in lab.locator('[data-warning]').inner_text()
