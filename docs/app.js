@@ -19,6 +19,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-title]').forEach((e) => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
   document.querySelectorAll('[data-i18n-aria]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
   $('btn-lang').textContent = lang === 'zh' ? 'EN' : '中';
+  renderVersion();
   updatePasswordStrength($('reg-password').value);
   renderSwatches();
   if (data) {
@@ -1140,6 +1141,33 @@ document.querySelectorAll('[data-next-step]').forEach((b) => b.addEventListener(
 $('reg-password').addEventListener('input', (e) => updatePasswordStrength(e.target.value));
 window.addEventListener('resize', moveNavIndicator);
 
+let runningBuild={}, releaseStatus;
+function renderVersion() {
+  const tr=(en,zh)=>lang==='zh'?zh:en;
+  const unknown=tr('Unavailable','暂无信息');
+  const {version,commit,branch,builtAt}=runningBuild;
+  const link=/^[0-9a-f]{40}$/.test(commit)?
+    `<a rel="noreferrer" target="_blank" href="https://github.com/PQW-6533/student-academic-platform/commit/${commit}">${commit.slice(0,9)}</a>`:unknown;
+  const label=version?'v'+esc(version):unknown;
+  $('version-footer').innerHTML=`Student Academic Platform · ${label} · ${link}`;
+  $('version-title').textContent=tr('Settings · Application version','设置 · 应用版本');
+  $('version-info').innerHTML=`${label} · ${link}<br>${tr('Branch','分支')} · ${esc(branch)||unknown}<br>${tr('Built (UTC)','构建时间 (UTC)')} · ${esc(builtAt)||unknown}`;
+  $('version-check').textContent=tr('Check for updates','检查更新');
+  $('version-check').disabled=releaseStatus==='loading';
+  $('version-status').textContent=!releaseStatus?'':releaseStatus==='loading'?tr('Checking…','正在检查…'):
+    !releaseStatus.latest?tr('Release check unavailable','暂时无法查询发布版本'):
+    (releaseStatus.update?tr('Update available','有新版本'):tr('No newer release','暂无更新'))+' · v'+releaseStatus.latest;
+}
+$('version-check').onclick=async()=>{
+  releaseStatus='loading';
+  renderVersion();
+  try {
+    const response=await fetch('/api/version/latest',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
+    releaseStatus=response.ok?await response.json():{};
+  } catch {releaseStatus={};}
+  renderVersion();
+};
+
 function init() {
   Workspace.init();
   applyTheme(themeMode, true);
@@ -1152,6 +1180,8 @@ function init() {
     $('login-msg').textContent = typeof t === 'function' ? t('logout.warn') : 'Signed out locally. Remote sign-out could not be confirmed.';
   }
   const config = call('GET', '/api/config').then((c) => {
+    runningBuild=c.build || {};
+    renderVersion();
     if (c.schoologySignIn) $('sgy-card').classList.remove('hidden');
     ms.enabled = Boolean(c.microsoft?.enabled);
     ms.mock = Boolean(c.microsoft?.mock);

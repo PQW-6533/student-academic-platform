@@ -21,6 +21,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schoology, SchoologyError, validId, requestToken, authorizeUrl, accessToken } from './lib/schoology.js';
+import { build, latestRelease } from './lib/version.js';
 import { getUser, putUser, deleteUser, normalize, validUsername } from './lib/store.js';
 import { saveAccountKeys, unlockKeys, removeKeys, dropOldKeyFile } from './lib/vault.js';
 import { MIN_PASSWORD, hashPassword, checkPassword, lockedFor, noteFail, clearFails, newSession, sessionUser, endSession, endAllSessions, sessionSecret, setSessionSecret, sessionId, sessionActive } from './lib/auth.js';
@@ -196,8 +197,10 @@ async function api(req, res, url) {
     if (url.searchParams.size!==1 || !globalThis.Academic.validDay(date)) return send(res,400,{error:'Invalid school date'});
     return send(res,200,publicCalendar.day(date));
   }
+  if (route === 'GET /api/version') return send(res,200,build);
+  if (route === 'GET /api/version/latest') return send(res,200,await latestRelease());
   if (route === 'GET /api/config') {
-    return send(res, 200, { schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock, calendar: MS.enabled && MS.calendar } });
+    return send(res, 200, { build, schoologySignIn: Boolean(APP_KEY && APP_SECRET), schoologyDomain: SCHOOLOGY_DOMAIN, microsoft: { enabled: MS.enabled, mock: MS.mock, calendar: MS.enabled && MS.calendar } });
   }
 
   // "Sign in with Schoology", step 1: get a request token and send the browser to Schoology.

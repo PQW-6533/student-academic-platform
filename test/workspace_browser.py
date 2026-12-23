@@ -34,6 +34,9 @@ def run(browser, width, origin, token, second, oauth):
         if not r.request.url.startswith(origin+'/'):
             errors.append('external request')
             return r.abort()
+        if '/api/version/latest' in r.request.url:
+            assert not r.request.headers.get('authorization')
+            return r.fulfill(json=dict(latest='1.2.0',update=True))
         if '/api/public/calendar' in r.request.url:
             assert not r.request.headers.get('authorization')
             def feed(key, rows):
@@ -67,6 +70,12 @@ def run(browser, width, origin, token, second, oauth):
 
     page = device(token)
     other = device(second)
+    version=page.request.get(origin+'/api/version').json()
+    assert set(version)=={'version','commit','branch','builtAt'}
+    assert version['version'] in page.inner_text('#version-footer')
+    page.click('[data-view=account]')
+    page.click('#version-check')
+    page.wait_for_function("document.querySelector('#version-status').textContent.includes('Update available')")
 
     def save():
         page.click('#ws-save')
