@@ -67,7 +67,10 @@ function shape(raw, snapshot = null) {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
       const prior = previous.get(c.key);
       const gradeOwner = prior?.gradeOwner ?? {};
-      if(c.gradebook?.length) globalThis.GradeLab?.sync(gradeOwner,c.gradebook.map(p=>({...p,live:true})));
+      const bookRemoved=prior?.gradebook?.length && !raw.partial && (raw.sync?.completeness?.grades ?? raw.sync?.complete);
+      if(c.gradebook?.length || bookRemoved) {
+        globalThis.GradeLab?.sync(gradeOwner,(c.gradebook || []).map(p=>({...p,live:true})));
+      }
       return { ...c, gradeOwner, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
         pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });

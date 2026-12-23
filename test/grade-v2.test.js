@@ -126,3 +126,41 @@ test('rebase by section, period and assignment, clear affected edits and flag re
   assert.equal(session.drafts.size,0);
   assert.ok(session.review);
 });
+
+test('a missing period total keeps category evidence and never borrows a course total',async()=>{
+  const gs=section();
+  delete gs.final_grade[1].grade;
+  const [p]=await read(gs);
+  assert.equal(p.grade,null);
+  assert.equal(p.categories[1].grade,100);
+  for(const total of ['0','final']) {
+    gs.period[0].period_id=total;
+    gs.final_grade=[{period_id:total,grade:100}];
+    const [ambiguous]=await read(gs);
+    assert.equal(ambiguous.grade,null);
+    assert.ok(ambiguous.issues.includes('identity'));
+  }
+});
+test('manual category assumptions apply equally to baseline and scenario without altering source rows',()=>{
+  const p={live:true,grade:86,items:[{id:'alpha',grade:80,max:100},{id:'beta',grade:20,max:20}]};
+  const d=lab.prepare(p);
+  d.rows[0].category='exam';
+  d.rows[1].category='practice';
+  d.rows[0].grade=90;
+  const weights=new Map([['exam',7],['practice',3]]);
+  const check=lab.compare(p,lab.modeledBaseline(d),d.rows,weights);
+  close(check.baseline,86);
+  close(check.projected,93);
+  close(check.delta,7);
+  assert.equal(d.baseline[0].category,'');
+  assert.equal(p.items[0].grade,80);
+});
+test('baseline tolerance uses reported precision and an empty period has no comparison',()=>{
+  const rows=[{grade:79.54,max:100}];
+  const matches=grade=>lab.compare({grade},rows,rows,null).matches;
+  assert.ok(matches(80));
+  assert.ok(matches('79.5'));
+  assert.ok(!matches('79.50'));
+  assert.ok(!matches(''));
+  assert.ok(!lab.compare({grade:0},[],[],null).matches);
+});

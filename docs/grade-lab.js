@@ -49,7 +49,7 @@ globalThis.GradeLab = (() => {
       delta:baseline==null || projected==null?null:projected-baseline};
   }
 
-  const periodKey=(p,index)=>p.id!=null ? JSON.stringify([p.sectionId,p.id]) :
+  const periodKey=(p,index)=>p.temporary ? JSON.stringify(['manual',p.sectionId]) : p.id!=null ? JSON.stringify([p.sectionId,p.id]) :
     p.live ? JSON.stringify(['unstable',index,p.sectionId,p.title]) : index;
   const categoryKey=c=>'category:'+String(c);
   const signature=r=>JSON.stringify([r.grade,r.max,r.status,r.dropped,r.conflict,r.category,r.extraCredit]);
@@ -86,11 +86,14 @@ globalThis.GradeLab = (() => {
         return;
       }
       const fresh=new Map(next.baseline.map(r=>[r.key,r]));
+      const previousKeys=new Set(d.baseline.map(r=>r.key));
+      if(next.baseline.some(r=>r.grade!=null && !previousKeys.has(r.key))) d.review=true;
       for(const old of d.baseline) {
         const current=fresh.get(old.key);
         if(!current || signature(current)!==signature(old)) {
           const edited=d.rows.find(r=>r.key===old.key);
           if(edited) edited.changes={};
+          if(d.goalKey===old.key) d.goalKey=null;
           d.review=true;
         }
       }
@@ -135,6 +138,12 @@ globalThis.GradeLab = (() => {
     for(const field of ['category','goalCategory']) if(!labels.has(d[field])) d[field]=labels.keys().next().value;
     return d;
   }
+  // A manually assigned category is a modeling assumption. Apply it on
+  // both sides of the comparison while keeping provider scores immutable.
+  function modeledBaseline(d) {
+    const assigned=new Map(d.rows.filter(r=>!r.future).map(r=>[r.key,r.category]));
+    return d.baseline.map(r=>({...r,category:assigned.get(r.key) ?? r.category}));
+  }
   const escape = v => String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   // Scoped to the owning course object. A new account or reload cannot reuse a draft.
   const sessions=new WeakMap();
@@ -153,7 +162,11 @@ globalThis.GradeLab = (() => {
       const d=prepare(p,session.drafts.get(key));
       session.drafts.set(key,d);
       const cats=[...d.labels.keys()];
-      const label=c=>d.labels.get(c) || t('Uncategorized','未分类');
+      const label=c=>{
+        const name=d.labels.get(c);
+        if(!name) return t('Uncategorized','未分类');
+        return cats.some(other=>other!==c && d.labels.get(other)===name)?name+' ('+c+')':name;
+      };
       const states={Excused:t('Excused','豁免'),Pending:t('Pending','待定'),Missing:t('Missing','缺交'),Incomplete:t('Incomplete','未完成')};
       function state(r) {
         const note=r.conflict?t('Conflicting scores','成绩冲突'):r.dropped?t('Dropped','已剔除'):states[r.status] ||
@@ -184,14 +197,23 @@ globalThis.GradeLab = (() => {
       const unscored=new Set(d.baseline.filter(r=>r.grade==null).map(r=>r.key));
       const ungraded=choices.filter(r=>r.future || unscored.has(r.key));
       const goalRow=ungraded.find(r=>r.key===d.goalKey);
+      const periodLabel=(a,i)=>periods.some(other=>other!==a && other.title===a.title)
+        ? a.title+' ('+(a.id ?? '#'+(i+1))+')' : a.title;
+      const titles=new Set(), duplicateTitles=new Set();
+      for(const r of choices) {
+        if(titles.has(r.title)) duplicateTitles.add(r.title);
+        titles.add(r.title);
+      }
+      const assessmentLabel=r=>r.title+(duplicateTitles.has(r.title)
+        ? ' ('+(r.id ?? '#'+(choices.indexOf(r)+1))+')':'');
       root.innerHTML=`<div class="grade-lab ${p.live?'live-lab':''}">
-        <div><select data-period aria-label="${t('Period','学期')}">${periods.map((a,i)=>`<option value="${i}" ${i===index?'selected':''}>${escape(a.title)}</option>`).join('')}</select>
+        <div><select data-period aria-label="${t('Period','学期')}">${periods.map((a,i)=>`<option value="${i}" ${i===index?'selected':''}>${escape(periodLabel(a,i))}</option>`).join('')}</select>
         <button type="button" class="chip" data-reset>${t('Reset scenario','重置方案')}</button></div>
         <div data-result aria-live="polite"></div>
         <small>${t('Local estimate only. Official scores stay unchanged.','仅本地估算，官方成绩不变。')}</small>
         ${p.live?`<div data-warning role="status"></div>`:''}
         ${active?`<label>${t('1. Choose an assessment','1. 选择任务')}
-          <select data-assessment>${choices.map((r,i)=>`<option value="${i}" ${active===r?'selected':''}>${escape(r.title+(p.live?state(r):''))}</option>`).join('')}</select></label>
+          <select data-assessment>${choices.map((r,i)=>`<option value="${i}" ${active===r?'selected':''}>${escape(p.live?assessmentLabel(r)+state(r):r.title)}</option>`).join('')}</select></label>
           <b>${t('2. Try a score in points / maximum','2. 输入模拟得分 / 满分')}</b>
           ${editor(active)}${editControls}<small data-percent></small>`:`<p>${t('Add an assessment below to get started.','请先添加测验。')}</p>`}
         <details data-extra ${!active || d.extra?'open':''}><summary>${t('Add a future assessment','添加未来测验')}</summary>
@@ -201,14 +223,14 @@ globalThis.GradeLab = (() => {
         <details data-goal ${d.goal?'open':''}><summary>${t('What do I need for a target grade?','达到目标需要几分？')}</summary>
         ${p.live?`<label>${t('Solve for','计算对象')}<select data-solve>
           <option value="">${t('One additional assessment','另加一次测验')}</option>
-          ${ungraded.map((r,i)=>`<option value="${i}" ${r===goalRow?'selected':''}>${escape(r.title)}</option>`).join('')}
+          ${ungraded.map((r,i)=>`<option value="${i}" ${r===goalRow?'selected':''}>${escape(assessmentLabel(r))}</option>`).join('')}
         </select></label>`:''}
         <p>${goalRow?t('Replaces this score in the scenario.','在模拟中替换此分数。'):t('For one additional assessment after the scores above.','在当前模拟基础上，再增加一次测验。')}</p>
         <label>${t('Target %','目标 %')} ${field('target',d.target,t('Target','目标'))}</label>
         ${goalRow?'':`${selectCategory('goalCategory')}<label>${t('Maximum','满分')} ${field('goalMax',d.goalMax,t('Maximum','满分'))}</label>`}
         <output aria-live="polite"></output></details>
         <details data-policy ${d.policy?'open':''}><summary>${t('Grading settings','评分设置')} · ${d.weighted?t('Weighted','加权'):t('Points','总分')}</summary>
-        <p>${t('Points divide total earned by total possible. Weights combine category percentages in proportion to their weights. Verify your teacher’s policy. Blank scores, excused work, zero totals and empty groups are excluded.','总分法用总得分除以总满分。加权法按权重合并各类百分比。请核实教师规则。空白、豁免、零满分及空类别不计入。')}</p>
+        <p>${t('Points divide total earned by total possible. Weights combine category percentages in proportion to their weights. Verify your teacher’s policy. Blank scores, excused or dropped work and empty groups are excluded. Scored items need a positive maximum.','总分法用总得分除以总满分。加权法按权重合并各类百分比。请核实教师规则。空白成绩、豁免项、剔除项及空类别不计入。已评分项目须有正数满分。')}</p>
         ${p.live?`<label>${t('New category','新类别')} <input data-newcat maxlength="80"></label>
         <button class="chip" data-create>${t('Add category','添加类别')}</button>
         <button class="chip" data-assume>${t('Use current assumptions','使用当前假设')}</button>`:''}
@@ -220,7 +242,8 @@ globalThis.GradeLab = (() => {
         </div>`;
       function calculate() {
         const weights=d.weighted?d.weights:null;
-        const {official,baseline,projected,matches,delta}=compare(p,d.baseline,d.rows,weights);
+        const unchanged=modeledBaseline(d);
+        const {official,baseline,projected,matches,delta}=compare(p,unchanged,d.rows,weights);
         const invalid=d.rows.some(r=>r.include && (r.invalid || (r.grade!=null && !r.max))) ||
           (weights && !cats.some(c=>weights.get(c)>0));
         const diff=invalid || delta==null?'—':(delta>0?'+':'')+delta.toFixed(2)+t(' pp',' 个百分点');
@@ -242,11 +265,11 @@ globalThis.GradeLab = (() => {
           if(issues.has('conflict')) notes.push(t('Conflicting provider records. Check the source.','平台记录冲突，请核对。'));
           if(issues.has('exceptions')) notes.push(t('Missing, incomplete or pending work counts only with a numeric score.','缺交、未完成或待定作业仅在有数值分数时计入。'));
           if(issues.has('rules') || issues.has('invalid')) notes.push(t('Unsupported rules or invalid scores. Verify with your teacher.','存在不支持的规则或无效分数，请与老师核实。'));
-          if(invalid || (weights && cats.some(c=>!valid(weights.get(c))))) notes.push(t('Check scores, positive maxima and all weights.','请检查得分、正数满分与各项权重。'));
+          if(invalid || (weights && d.rows.some(r=>r.include && r.grade!=null && !valid(weights.get(r.category))))) notes.push(t('Check scores, positive maxima and all weights.','请检查得分、正数满分与各项权重。'));
           if(session.review || d.review) notes.push(t('Source changed. Review retained edits. Conflicting or removed edits were cleared.','原始记录已更改。请复核保留的修改，冲突或已删除的修改已清除。'));
           const groups=cats.map(c=>{
             const original=(p.categories||[]).find(g=>categoryKey(g.id)===c);
-            const before=project(d.baseline.filter(r=>r.category===c));
+            const before=project(unchanged.filter(r=>r.category===c));
             const after=project(d.rows.filter(r=>r.category===c));
             if(original?.grade!=null && (before==null || Math.abs(before-original.grade)>0.5))
               notes.push(label(c)+t(' differs from the official category average.','与官方分类平均分不符。'));
@@ -354,5 +377,5 @@ globalThis.GradeLab = (() => {
     const session=sessions.get(owner);
     if(session) reconcile(session,periods);
   }
-  return {sync,project,required,requiredFor,compare,prepare,reconcile,periodKey,mount};
+  return {sync,project,required,requiredFor,compare,modeledBaseline,prepare,reconcile,periodKey,mount};
 })();
