@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../docs/grade-lab.js';
+import { buildSummary } from '../lib/summary.js';
+
+const lab=globalThis.GradeLab;
+const work=[
+  {id:1,title:'Check',grading_period:'q1',category_id:10,max_points:100},
+  {id:2,title:'Practice',period_id:'q1',category_id:20,max_points:20},
+  {id:3,title:'Check',grading_period:'q1',category_id:10,max_points:100,due:'2030-10-06 17:00:00'},
+  {id:4,title:'Check',grading_period:'q2',category_id:20,max_points:80},
+  {id:5,title:'Check',max_points:80}
+];
+function section() {
+  return {section_id:9,grading_method:'weighted',
+    grading_category:[{id:10,title:'Tests',weight:'70'},{id:20,title:'Practice',weight:30}],
+    final_grade:[{period_id:'final',grade:'92'},
+      {period_id:'q1',grade:86,grading_category:[{category_id:10,grade:'80'},{category_id:20,grade:100}]}],
+    period:[{period_id:'q1',period_title:'Quarter',weight:60,assignment:[
+      {assignment_id:1,grade:'80',max_points:100,category_id:10},
+      {assignment_id:2,grade:20,category_id:20},
+      {assignment_id:6,grade:0,exception:1,max_points:90,category_id:10},
+      {assignment_id:7,grade:0,dropped:1,max_points:90,category_id:10}
+    ]},{period_id:'q2',period_title:'Quarter',weight:40,assignment:[]}]};
+}
+async function read(gs=section(),assignments=async()=>work) {
+  const summary=await buildSummary({me:async()=>({uid:1}),sections:async()=>[{id:9}],
+    grades:async()=>[gs],assignments});
+  return summary.courses[0].gradebook.map(p=>({...p,live:true}));
+}
+test('use scoped identifiers even with repeated titles, equal period names and absent grades',async()=>{
+  const [p,q]=await read();
+  assert.equal(p.sectionId,'9');
+  assert.equal(p.weight,60);
+  assert.equal(p.grade,86);
+  assert.equal(p.categories[0].grade,80);
+  assert.equal(p.policy,'weighted');
+  assert.deepEqual(p.items.map(a=>a.id),['1','2','6','7','3']);
+  assert.deepEqual(q.items.map(a=>a.id),['4']);
+  assert.ok(p.issues.includes('unplaced'));
+  const d=lab.prepare(p);
+  assert.equal(lab.project(d.rows,d.weights),86);
+  assert.equal(lab.project(d.rows),100*100/120);
+  const target=d.rows.at(-1);
+  // (80+90)/200 at 70% plus 20/20 at 30% = 89.5%.
+  assert.equal(lab.requiredFor(d.rows,d.weights,target,89.5),90);
+  target.grade=95;
+  assert.equal(lab.requiredFor(d.rows,d.weights,target,89.5),90);
+  assert.equal(lab.requiredFor(d.rows,d.weights,target,97),Infinity);
+  assert.equal(lab.requiredFor(d.rows,d.weights,d.rows[2],90),null);
+  assert.equal(lab.project(d.rows,d.weights),91.25);
+  assert.equal(p.items.at(-1).grade,null);
+});
+test('explicit points, unknown and partial weighting, conflicts and unsupported rules',async()=>{
+  const gs=section();
+  delete gs.grading_method;
+  assert.equal((await read(gs))[0].policy,null);
+  gs.grading_method='points';
+  assert.equal((await read(gs))[0].policy,'points');
+  gs.grading_method='weighted';
+  delete gs.grading_category[0].weight;
+  assert.equal((await read(gs))[0].policy,null);
+  gs.grading_category[0].drop_lowest=1;
+  const [p]=await read(gs,async()=>{ throw Error('partial'); });
+  assert.ok(p.issues.includes('rules') && p.issues.includes('partial'));
+  const other=section(), rows=other.period[0].assignment;
+  rows.push({...rows[0]});
+  assert.equal((await read(other))[0].items.length,5);
+  rows.push({...rows[0],grade:10});
+  other.final_grade.push({period_id:'q1',grade:9});
+  const [bad]=await read(other);
+  assert.equal(bad.grade,null);
+  assert.equal(bad.policy,null);
+  assert.equal(bad.items[0].grade,null);
+  assert.ok(bad.items[0].conflict);
+});
+test('do not turn exceptions or blank scores into zero or conflate official discrepancy with edits',async()=>{
+  const gs=section();
+  gs.period[0].assignment=[
+    {assignment_id:1,grade:' ',max_points:10,pending:1},
+    {assignment_id:2,grade:0,max_points:20,exception:3},
+    {assignment_id:6,grade:null,max_points:90,exception:2},
+    {assignment_id:7,grade:22,max_points:20,extra_credit:1},
+  ];
+  const [p]=await read(gs);
+  assert.deepEqual(p.items.slice(0,3).map(i=>i.status),['Pending','Missing','Incomplete']);
+  const d=lab.prepare(p);
+  assert.equal(lab.project(d.rows),55);
+  d.rows[1].grade=10;
+  d.rows[3].grade=20;
+  const result=lab.compare(p,d.baseline,d.rows,null);
+  assert.deepEqual(result,{official:86,baseline:55,projected:75,matches:false,delta:20});
+  assert.ok(lab.compare({grade:55.0},d.baseline,d.rows,null).matches);
+  assert.equal(lab.project([{grade:1,max:0}]),null);
+  assert.equal(lab.project([{grade:-1,max:1}]),null);
+  assert.equal(lab.project([{grade:110,max:100}]),110);
+});
+test('rebase by section, period and assignment, clear affected edits and flag review',async()=>{
+  const [p,q]=await read();
+  const key=lab.periodKey(p);
+  const d=lab.prepare(p);
+  const session={drafts:new Map([[key,d]])};
+  d.rows[0].changes.grade=91;
+  d.rows[1].changes.grade=12;
+  const changed=structuredClone(p);
+  changed.items.reverse();
+  changed.items.find(i=>i.id==='2').grade=18;
+  changed.categories[0].weight=40;
+  lab.reconcile(session,[q,changed]);
+  const result=lab.prepare(changed,d);
+  assert.ok(result.review);
+  assert.equal(result.rows.find(i=>i.id==='1').grade,91);
+  assert.equal(result.rows.find(i=>i.id==='2').grade,18);
+  assert.equal(result.weights.get('category:10'),40);
+  const removed={...changed,items:changed.items.filter(i=>i.id!=='1')};
+  lab.reconcile(session,[removed]);
+  assert.equal(lab.prepare(p,d).rows[0].grade,80);
+  lab.reconcile(session,[{...p,sectionId:'other'}]);
+  assert.equal(session.drafts.size,0);
+  assert.ok(session.review);
+});

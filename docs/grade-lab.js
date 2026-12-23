@@ -191,7 +191,7 @@ globalThis.GradeLab = (() => {
         <small>${t('Local estimate only. Official scores stay unchanged.','仅本地估算，官方成绩不变。')}</small>
         ${p.live?`<div data-warning role="status"></div>`:''}
         ${active?`<label>${t('1. Choose an assessment','1. 选择任务')}
-          <select data-assessment>${choices.map((r,i)=>`<option value="${i}" ${active===r?'selected':''}>${escape(r.title+state(r))}</option>`).join('')}</select></label>
+          <select data-assessment>${choices.map((r,i)=>`<option value="${i}" ${active===r?'selected':''}>${escape(r.title+(p.live?state(r):''))}</option>`).join('')}</select></label>
           <b>${t('2. Try a score in points / maximum','2. 输入模拟得分 / 满分')}</b>
           ${editor(active)}${editControls}<small data-percent></small>`:`<p>${t('Add an assessment below to get started.','请先添加测验。')}</p>`}
         <details data-extra ${!active || d.extra?'open':''}><summary>${t('Add a future assessment','添加未来测验')}</summary>
@@ -262,7 +262,7 @@ globalThis.GradeLab = (() => {
         if(p.live && active) el('[data-field=percent]').disabled=!(active.max>0);
         if(active) el('[data-percent]').textContent=!active.include?t('Excluded','未计入'):
           valid(active.grade) && active.max>0?active.grade+' / '+active.max+' = '+pct(100*active.grade/active.max):t('Enter points earned and a positive maximum. For example, 18 / 20 = 90%.','请输入模拟得分和正数满分，例如 18 / 20 = 90%。');
-        const score=invalid?null:goalRow?requiredFor(d.rows,weights,goalRow,d.target):required(d.rows,weights,d.goalCategory,d.goalMax,d.target);
+        const score=invalid || (!goalRow && weights && !valid(weights.get(d.goalCategory)))?null:goalRow?requiredFor(d.rows,weights,goalRow,d.target):required(d.rows,weights,d.goalCategory,d.goalMax,d.target);
         el('output').textContent=t('Needed','所需得分')+' · '+(score==null?t('Check inputs, inclusion and weights','请核对输入、计入状态和权重'):score===Infinity?t('Impossible without extra credit','需要额外加分'):Math.ceil(score*100-1e-8)/100+' / '+(goalRow?.max ?? d.goalMax));
       }
       for(const key of ['extra','goal','history','policy']) {
