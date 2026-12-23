@@ -2,13 +2,17 @@
 # Run from the repository root. No host data mounts or external service access.
 set -eu
 image=$(docker build --quiet .)
-docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges -i "$image" node --input-type=module <<'JS'
+docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges -i "$image" node --input-type=module - "$(git rev-parse HEAD 2>/dev/null || true)" <<'JS'
 import assert from 'node:assert/strict';
 import {openWorkspace,ownerKey} from './lib/workspace.js';
 import {DatabaseSync,backup} from 'node:sqlite';
 import {copyFileSync,constants} from 'node:fs';
 import {handle} from './server.js';
 assert.equal(typeof handle,'function');
+const {build}=await import('./lib/version.js');
+assert.match(build.version,/^\d+\.\d+\.\d+$/);
+assert.ok(Number.isFinite(Date.parse(build.builtAt)));
+assert.equal(build.commit,process.argv[2] || null);
 assert.equal(process.getuid(),1000);
 const owner=ownerKey('fixture',1);
 const file='/app/data/workspace.sqlite', restored='/app/data/restored.sqlite';

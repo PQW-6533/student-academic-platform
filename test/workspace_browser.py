@@ -34,6 +34,9 @@ def run(browser, width, origin, token, second, oauth):
         if not r.request.url.startswith(origin+'/'):
             errors.append('external request')
             return r.abort()
+        if '/api/version/latest' in r.request.url:
+            assert not r.request.headers.get('authorization')
+            return r.fulfill(json=dict(latest='1.2.0',update=True))
         if '/api/public/calendar' in r.request.url:
             assert not r.request.headers.get('authorization')
             def feed(key, rows):
@@ -67,6 +70,13 @@ def run(browser, width, origin, token, second, oauth):
 
     page = device(token)
     other = device(second)
+    version=page.request.get(origin+'/api/version').json()
+    assert set(version)=={'version','commit','branch','builtAt'}
+    assert version['version'] in page.inner_text('#version-footer')
+    page.click('[data-view=account]')
+    page.click('#version-check')
+    page.locator('#version-status').filter(has_text='Update available').wait_for()
+    assert '1.2.0' in page.inner_text('#version-status')
 
     def save():
         page.click('#ws-save')
@@ -176,6 +186,65 @@ def run(browser, width, origin, token, second, oauth):
     page.evaluate('load(true)')
     assert page.is_visible('#grade-lab')
     assert page.input_value('#grade-lab [data-field=grade-0]') == '95'
+    # Actual course UI with an intercepted provider snapshot, at both widths.
+    physics=summary['courses'][0]
+    items=[dict(id='one',title='Quiz 1',grade=80,max=100,categoryId='a'),
+           dict(id='two',title='Next quiz',grade=None,max=100,categoryId='a',dueAt=2200000000000),
+           dict(id='three',title='Practice',grade=20,max=20,categoryId='b')]
+    physics['gradebook']=[dict(id='q1',sectionId='1',title='Fall',grade=86,policy='weighted',
+        categories=[dict(id='a',title='Quiz',grade=80,weight=70),dict(id='b',title='Practice',grade=100,weight=30)],
+        items=items),dict(id='q2',sectionId='1',title='Winter',grade=None,categories=[],items=[])]
+    page.evaluate('load(true)')
+    page.click('#open-calculator')
+    lab=page.locator('#grade-lab')
+    assert 'Next quiz' in lab.locator('[data-assessment] option:checked').inner_text()
+    assert 'Provider method' in lab.locator('[data-warning]').inner_text()
+    lab.locator('[data-field=percent]').fill('90')
+    assert '89.50%' in lab.locator('[data-result]').inner_text()
+    assert '+3.50 pp' in lab.locator('[data-result]').inner_text()
+    assert lab.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    lab.locator('[data-goal] summary').click()
+    lab.locator('[data-solve]').select_option('0')
+    lab.locator('[data-field=target]').fill('89.5')
+    assert '90 / 100' in lab.locator('output').inner_text()
+    items.reverse()
+    physics['gradebook'].reverse()
+    page.evaluate('load(true)')
+    assert lab.locator('[data-period] option:checked').inner_text()=='Fall'
+    assert lab.locator('[data-field=percent]').input_value()=='90'
+    summary['sync']['completeness']['grades']=False
+    book=physics.pop('gradebook')
+    page.evaluate('load(true)')
+    assert 'last available snapshot' in lab.locator('[data-warning]').inner_text()
+    physics['gradebook']=book
+    summary['sync']['completeness']['grades']=True
+    page.evaluate('load(true)')
+    assert lab.locator('[data-field=percent]').input_value()=='90'
+    items[1]['grade']=72
+    page.evaluate('load(true)')
+    assert lab.locator('[data-field=percent]').input_value()=='72'
+    assert 'Source changed' in lab.locator('[data-warning]').inner_text()
+    lab.locator('[data-period]').select_option('0')
+    lab.locator('[data-reset]').click()
+    lab.locator('[data-period]').select_option('1')
+    lab.locator('[data-reviewed]').click()
+    assert 'Source changed' not in lab.locator('[data-warning]').inner_text()
+    points=lab.locator('[data-field=grade-1]')
+    maximum=lab.locator('[data-field=max-1]')
+    points.fill('-1')
+    maximum.fill('120')
+    projected=lab.locator('[data-result] b').nth(2)
+    assert projected.inner_text()=='—'
+    points.fill('80')
+    assert projected.inner_text()!='—'
+    maximum.fill('-2')
+    points.fill('81')
+    assert projected.inner_text()=='—'
+    assert '88%' in page.inner_text('#course-head')
+    lab.locator('[data-reset]').click()
+    assert 'differs' in lab.locator('[data-warning]').inner_text()
+    del physics['gradebook']
+    page.evaluate('load(true)')
     page.emulate_media(reduced_motion='reduce')
     assert page.evaluate('''() => {
         const b = document.querySelector('#btn-refresh');

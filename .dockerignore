@@ -1,6 +1,9 @@
 node_modules
 data
 .git
+!.git/HEAD
+!.git/refs/heads/**
+!.git/packed-refs
 *.log
 .env
 .env.*

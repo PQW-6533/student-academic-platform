@@ -19,6 +19,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-title]').forEach((e) => { e.title = t(e.dataset.i18nTitle); e.setAttribute('aria-label', e.title); });
   document.querySelectorAll('[data-i18n-aria]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
   $('btn-lang').textContent = lang === 'zh' ? 'EN' : '中';
+  renderVersion();
   updatePasswordStrength($('reg-password').value);
   renderSwatches();
   if (data) {
@@ -56,20 +57,25 @@ function setProgress(a) {
 
 function shape(raw, snapshot = null) {
   const model = Academic.merge(raw, snapshot);
-  // Gradebook rows can lack provider IDs. Carry a draft through an unchanged
-  // refresh only, never across students or onto changed/reordered scores.
-  const previous = new Map(raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider
-    ? data.allCourses.map(c => [c.key,c]) : []);
+  // Course keys include the authenticated provider, user and section. The
+  // calculator reconciles changes by period and assignment inside that scope.
+  const sameAccount=raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider;
+  // Hold only opaque draft owners across an interrupted section list.
+  const previous=sameAccount ? data.gradeOwners : null;
+  const gradeOwners=new Map(raw.partial || !(raw.sync?.completeness?.grades ?? raw.sync?.complete)
+    ? previous : null);
   const allCourses = model.courses
     .sort((a,b) => ((a.order ?? 0) - (b.order ?? 0)) ||
       (Number(b.current ?? true) - Number(a.current ?? true)) || a.title.localeCompare(b.title))
     .map((c,i) => {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
-      const prior = previous.get(c.key);
-      const gradeOwner = prior && prior.grade === c.grade &&
-        (prior.gradebook === c.gradebook || JSON.stringify(prior.gradebook) === JSON.stringify(c.gradebook))
-        ? prior.gradeOwner : {};
-      return { ...c, gradeOwner, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
+      const gradeOwner=previous?.get(c.key) ?? {};
+      gradeOwners.set(c.key,gradeOwner);
+      const unavailable=!!(raw.partial || c.loading || c.error || !(raw.sync?.completeness?.grades ?? raw.sync?.complete));
+      const labPeriods=(c.gradebook || []).map(p=>({...p,live:true,
+        issues:[...(p.issues || []),...(unavailable || c.mergedFrom?['partial']:[])]}));
+      if(labPeriods.length || !unavailable) globalThis.GradeLab?.sync(gradeOwner,labPeriods);
+      return { ...c, gradeOwner, unavailable, labPeriods, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
         pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });
   const byKey = new Map(allCourses.map(c => [c.key,c]));
@@ -89,7 +95,7 @@ function shape(raw, snapshot = null) {
   // Older servers only report overall completeness. Fail closed for an unknown partial result.
   const complete = raw.sync?.complete === true;
   const coverage = raw.sync?.completeness ?? { grades: complete, assignments: complete, deadlines: complete, submissions: complete };
-  return { raw, snapshot, allCourses, allAssignments, events:model.events, preferences:model.preferences,
+  return { raw, snapshot, gradeOwners, allCourses, allAssignments, events:model.events, preferences:model.preferences,
     complete, coverage, errors: raw.sync?.errors || [], user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
 }
 const getA = (id) => data.assignments.find((a) => a.id === String(id));
@@ -575,7 +581,7 @@ function gradebookHTML(c) {
   return periods.map((p) => `
     <div class="gb-period">
       <div class="gb-period-head"><span>${esc(p.title)}</span><span class="num" style="color:${c.color};">${esc(pctText(p.grade))}</span></div>
-      ${p.categories.length ? `<div class="gb-cats">${p.categories.map((k) => `<span class="chip">${esc(k.title)}: ${esc(pctText(k.grade))}</span>`).join('')}</div>` : ''}
+      ${p.categories.some(k=>k.grade!=null) ? `<div class="gb-cats">${p.categories.filter(k=>k.grade!=null).map((k) => `<span class="chip">${esc(k.title)}: ${esc(pctText(k.grade))}</span>`).join('')}</div>` : ''}
       ${p.items.length ? p.items.map((i) => {
         const url = safeUrl(i.url);
         const pts = i.grade === null ? '' : i.max ? `${i.grade}/${i.max}` : String(i.grade);
@@ -591,6 +597,15 @@ function gradebookHTML(c) {
 
 // One course: header (grade, points) + tabs: assignments, files & materials, grades.
 const course = { id: null, tab: 'files', stack: [] };
+function openCalculator(id) {
+  if(!getC(id)) return;
+  if(course.id!==id) course.stack=[{id:'0',title:t('mat.top')}];
+  course.id=id;
+  course.tab='grades';
+  switchView('course');
+  $('calculator').open=true;
+  $('lab-course').focus();
+}
 function openCourse(id) {
   const c = getC(id);
   if (!c) return;
@@ -621,8 +636,9 @@ function renderCourse(keepFiles = false) {
       </div>
       ${ring(c.pct ?? 0, c.color, pctText(c.grade))}
     </div>
-  </div>${c.gradeUnknown ? `<p class="banner" role="status" style="margin:0.8rem 0 0;">${t('co.gradeUnknown')}</p>` : ''}${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
+  </div><button type="button" class="btn btn-ghost" id="open-calculator">${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</button>${c.gradeUnknown ? `<p class="banner" role="status" style="margin:0.8rem 0 0;">${t('co.gradeUnknown')}</p>` : ''}${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
   ${c.error ? `<p class="banner" style="margin:0.8rem 0 0;">${t('co.loadErr')}</p>` : ''}${Workspace.details(c)}`;
+  $('open-calculator').onclick=()=>openCalculator(c.id);
   Workspace.bind(c); // Customize is on every tab
   document.querySelector('#course-tabs [data-ctab="files"]').classList.toggle('hidden', c.manual); // personal courses have no Schoology files
   document.querySelectorAll('#course-tabs [data-ctab]').forEach((b) => b.classList.toggle('active', b.dataset.ctab === course.tab));
@@ -634,9 +650,17 @@ function renderCourse(keepFiles = false) {
     body.innerHTML = mine.length ? `<div class="assignment-list compact" id="course-assign">${[...up, ...rest].slice(0, 300).map(taskCard).join('')}</div>` : `<div class="empty-note">${t('co.assignNone')}</div>`;
     if (mine.length) bindTasks($('course-assign'));
   } else if (course.tab === 'grades') {
-    const keepOpen = keepFiles && body.querySelector('#grade-lab')?.parentElement.open;
-    body.innerHTML = `<details class="card" ${keepOpen?'open':''}><summary>${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</summary><div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
-    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang, c.gradeOwner);
+    const keepOpen = keepFiles && body.querySelector('#calculator')?.open;
+    const tr=(en,zh)=>lang==='zh'?zh:en;
+    body.innerHTML = `<details id="calculator" class="card" ${keepOpen?'open':''}>
+      <summary>${tr('What-if grade calculator','成绩模拟器')}</summary>
+      <label>${tr('Course','课程')} <select id="lab-course">${data.courses.map((item,i)=>
+        `<option value="${i}" ${item===c?'selected':''}>${esc(item.title)}</option>`).join('')}</select></label>
+      <div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
+    $('lab-course').onchange=e=>openCalculator(data.courses[+e.target.value].id);
+    const periods=c.labPeriods.length ? c.labPeriods :
+      [{live:true,temporary:true,unavailable:c.unavailable,sectionId:c.id,title:tr('Manual scenario','手动模拟'),grade:null,items:[],issues:['partial']}];
+    GradeLab.mount($('grade-lab'),periods,lang,c.gradeOwner);
   } else if (!keepFiles) {
     loadMaterials();
   }
@@ -1120,6 +1144,33 @@ document.querySelectorAll('[data-next-step]').forEach((b) => b.addEventListener(
 $('reg-password').addEventListener('input', (e) => updatePasswordStrength(e.target.value));
 window.addEventListener('resize', moveNavIndicator);
 
+let runningBuild={}, releaseStatus;
+function renderVersion() {
+  const tr=(en,zh)=>lang==='zh'?zh:en;
+  const unknown=tr('Unavailable','暂无信息');
+  const {version,commit,branch,builtAt}=runningBuild;
+  const link=/^[0-9a-f]{40}$/.test(commit)?
+    `<a rel="noreferrer" target="_blank" href="https://github.com/PQW-6533/student-academic-platform/commit/${commit}">${commit.slice(0,9)}</a>`:unknown;
+  const label=version?'v'+esc(version):unknown;
+  $('version-footer').innerHTML=`Student Academic Platform · ${label} · ${link}`;
+  $('version-title').textContent=tr('Settings · Application version','设置 · 应用版本');
+  $('version-info').innerHTML=`${label} · ${link}<br>${tr('Branch','分支')} · ${esc(branch)||unknown}<br>${tr('Built (UTC)','构建时间 (UTC)')} · ${esc(builtAt)||unknown}`;
+  $('version-check').textContent=tr('Check for updates','检查更新');
+  $('version-check').disabled=releaseStatus==='loading';
+  $('version-status').textContent=!releaseStatus?'':releaseStatus==='loading'?tr('Checking…','正在检查…'):
+    !releaseStatus.latest?tr('Release check unavailable','暂时无法查询发布版本'):
+    (releaseStatus.update?tr('Update available','有新版本'):tr('No newer release','暂无更新'))+' · v'+releaseStatus.latest;
+}
+$('version-check').onclick=async()=>{
+  releaseStatus='loading';
+  renderVersion();
+  try {
+    const response=await fetch('/api/version/latest',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
+    releaseStatus=response.ok?await response.json():{};
+  } catch {releaseStatus={};}
+  renderVersion();
+};
+
 function init() {
   Workspace.init();
   applyTheme(themeMode, true);
@@ -1132,6 +1183,8 @@ function init() {
     $('login-msg').textContent = typeof t === 'function' ? t('logout.warn') : 'Signed out locally. Remote sign-out could not be confirmed.';
   }
   const config = call('GET', '/api/config').then((c) => {
+    runningBuild=c.build || {};
+    renderVersion();
     if (c.schoologySignIn) $('sgy-card').classList.remove('hidden');
     ms.enabled = Boolean(c.microsoft?.enabled);
     ms.mock = Boolean(c.microsoft?.mock);

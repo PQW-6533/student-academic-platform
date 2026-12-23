@@ -1,6 +1,6 @@
 {
   "name": "student-academic-platform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One page for all of a Troy School District student's school work (Schoology first).",
   "private": true,
   "type": "module",
