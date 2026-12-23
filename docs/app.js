@@ -59,15 +59,18 @@ function shape(raw, snapshot = null) {
   const model = Academic.merge(raw, snapshot);
   // Course keys include the authenticated provider, user and section. The
   // calculator reconciles changes by period and assignment inside that scope.
-  const previous = new Map(raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider
-    ? data.allCourses.map(c => [c.key,c]) : []);
+  const sameAccount=raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider;
+  // Hold only opaque draft owners across an interrupted section list.
+  const previous=sameAccount ? data.gradeOwners : null;
+  const gradeOwners=new Map(raw.partial || !(raw.sync?.completeness?.grades ?? raw.sync?.complete)
+    ? previous : null);
   const allCourses = model.courses
     .sort((a,b) => ((a.order ?? 0) - (b.order ?? 0)) ||
       (Number(b.current ?? true) - Number(a.current ?? true)) || a.title.localeCompare(b.title))
     .map((c,i) => {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
-      const prior = previous.get(c.key);
-      const gradeOwner = prior?.gradeOwner ?? {};
+      const gradeOwner=previous?.get(c.key) ?? {};
+      gradeOwners.set(c.key,gradeOwner);
       const unavailable=!!(raw.partial || c.loading || c.error || !(raw.sync?.completeness?.grades ?? raw.sync?.complete));
       const labPeriods=(c.gradebook || []).map(p=>({...p,live:true,
         issues:[...(p.issues || []),...(unavailable || c.mergedFrom?['partial']:[])]}));
@@ -92,7 +95,7 @@ function shape(raw, snapshot = null) {
   // Older servers only report overall completeness. Fail closed for an unknown partial result.
   const complete = raw.sync?.complete === true;
   const coverage = raw.sync?.completeness ?? { grades: complete, assignments: complete, deadlines: complete, submissions: complete };
-  return { raw, snapshot, allCourses, allAssignments, events:model.events, preferences:model.preferences,
+  return { raw, snapshot, gradeOwners, allCourses, allAssignments, events:model.events, preferences:model.preferences,
     complete, coverage, errors: raw.sync?.errors || [], user: { ...raw.user, first, initials }, courses, assignments, fetchedAt: raw.fetchedAt };
 }
 const getA = (id) => data.assignments.find((a) => a.id === String(id));

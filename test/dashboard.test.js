@@ -346,3 +346,12 @@ test('grade drafts survive same-account refresh only, including after a sign-out
   assert.equal(run('const nextOwner=data.allCourses[0].gradeOwner; data=null; data=shape(sample); data.allCourses[0].gradeOwner===nextOwner'),false);
   assert.equal(run("const sameUid=data.allCourses[0].gradeOwner; data=shape({...sample,provider:'other'}); data.allCourses[0].gradeOwner===sameUid"),false);
 });
+
+test('temporary section omissions preserve draft scope until a complete removal or account switch',()=>{
+  const {run}=fixture();
+  run('const original=data.allCourses[0].gradeOwner');
+  run('data=shape({...sample,courses:[],assignments:[],partial:true})');
+  assert.ok(run('data=shape(sample); data.allCourses[0].gradeOwner===original'));
+  run('data=shape({...sample,courses:[],assignments:[],sync:{complete:true}})');
+  assert.ok(run('data=shape(sample); data.allCourses[0].gradeOwner!==original'));
+});

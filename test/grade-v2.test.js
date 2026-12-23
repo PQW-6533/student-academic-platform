@@ -212,6 +212,9 @@ test('partial omissions keep drafts until a complete refresh confirms removal',a
 test('repeated period rows retain separate scores and conflicting catalog joins are withheld',async()=>{
   const gs=section();
   gs.period[1].assignment.push({assignment_id:1,grade:10});
+  const summary=await buildSummary({me:async()=>({uid:1}),sections:async()=>[{id:9}],
+    grades:async()=>[gs],assignments:async()=>work});
+  assert.equal(summary.courses[0].points,null);
   const [a,b]=await read(gs);
   assert.ok(a.issues.includes('repeated') && b.issues.includes('repeated'));
   assert.equal(b.items[0].grade,10);
