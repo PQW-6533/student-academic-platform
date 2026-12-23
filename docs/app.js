@@ -56,8 +56,8 @@ function setProgress(a) {
 
 function shape(raw, snapshot = null) {
   const model = Academic.merge(raw, snapshot);
-  // Gradebook rows can lack provider IDs. Carry a draft through an unchanged
-  // refresh only, never across students or onto changed/reordered scores.
+  // Course keys include the authenticated provider, user and section. The
+  // calculator reconciles changes by period and assignment inside that scope.
   const previous = new Map(raw.user.uid && data?.user?.uid === raw.user.uid && data.raw.provider === raw.provider
     ? data.allCourses.map(c => [c.key,c]) : []);
   const allCourses = model.courses
@@ -66,9 +66,8 @@ function shape(raw, snapshot = null) {
     .map((c,i) => {
       const [name,...rest] = c.manual || c.overrides.title ? [c.title] : c.title.split(' · ');
       const prior = previous.get(c.key);
-      const gradeOwner = prior && prior.grade === c.grade &&
-        (prior.gradebook === c.gradebook || JSON.stringify(prior.gradebook) === JSON.stringify(c.gradebook))
-        ? prior.gradeOwner : {};
+      const gradeOwner = prior?.gradeOwner ?? {};
+      if(c.gradebook?.length) globalThis.GradeLab?.sync(gradeOwner,c.gradebook.map(p=>({...p,live:true})));
       return { ...c, gradeOwner, current:c.current ?? true, id:String(c.id), name, section:rest.join(' · '),
         pct:num(c.grade), color:c.color || COLORS[i % COLORS.length] };
     });
@@ -575,7 +574,7 @@ function gradebookHTML(c) {
   return periods.map((p) => `
     <div class="gb-period">
       <div class="gb-period-head"><span>${esc(p.title)}</span><span class="num" style="color:${c.color};">${esc(pctText(p.grade))}</span></div>
-      ${p.categories.length ? `<div class="gb-cats">${p.categories.map((k) => `<span class="chip">${esc(k.title)}: ${esc(pctText(k.grade))}</span>`).join('')}</div>` : ''}
+      ${p.categories.some(k=>k.grade!=null) ? `<div class="gb-cats">${p.categories.filter(k=>k.grade!=null).map((k) => `<span class="chip">${esc(k.title)}: ${esc(pctText(k.grade))}</span>`).join('')}</div>` : ''}
       ${p.items.length ? p.items.map((i) => {
         const url = safeUrl(i.url);
         const pts = i.grade === null ? '' : i.max ? `${i.grade}/${i.max}` : String(i.grade);
@@ -591,6 +590,15 @@ function gradebookHTML(c) {
 
 // One course: header (grade, points) + tabs: assignments, files & materials, grades.
 const course = { id: null, tab: 'files', stack: [] };
+function openCalculator(id) {
+  if(!getC(id)) return;
+  if(course.id!==id) course.stack=[{id:'0',title:t('mat.top')}];
+  course.id=id;
+  course.tab='grades';
+  switchView('course');
+  $('calculator').open=true;
+  $('lab-course').focus();
+}
 function openCourse(id) {
   const c = getC(id);
   if (!c) return;
@@ -621,8 +629,9 @@ function renderCourse(keepFiles = false) {
       </div>
       ${ring(c.pct ?? 0, c.color, pctText(c.grade))}
     </div>
-  </div>${c.gradeUnknown ? `<p class="banner" role="status" style="margin:0.8rem 0 0;">${t('co.gradeUnknown')}</p>` : ''}${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
+  </div><button type="button" class="btn btn-ghost" id="open-calculator">${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</button>${c.gradeUnknown ? `<p class="banner" role="status" style="margin:0.8rem 0 0;">${t('co.gradeUnknown')}</p>` : ''}${c.points ? `<p class="hint" id="points-note" style="margin:0.6rem 0 0;">${esc(pointsNote(c))}</p>` : ''}
   ${c.error ? `<p class="banner" style="margin:0.8rem 0 0;">${t('co.loadErr')}</p>` : ''}${Workspace.details(c)}`;
+  $('open-calculator').onclick=()=>openCalculator(c.id);
   Workspace.bind(c); // Customize is on every tab
   document.querySelector('#course-tabs [data-ctab="files"]').classList.toggle('hidden', c.manual); // personal courses have no Schoology files
   document.querySelectorAll('#course-tabs [data-ctab]').forEach((b) => b.classList.toggle('active', b.dataset.ctab === course.tab));
@@ -634,9 +643,19 @@ function renderCourse(keepFiles = false) {
     body.innerHTML = mine.length ? `<div class="assignment-list compact" id="course-assign">${[...up, ...rest].slice(0, 300).map(taskCard).join('')}</div>` : `<div class="empty-note">${t('co.assignNone')}</div>`;
     if (mine.length) bindTasks($('course-assign'));
   } else if (course.tab === 'grades') {
-    const keepOpen = keepFiles && body.querySelector('#grade-lab')?.parentElement.open;
-    body.innerHTML = `<details class="card" ${keepOpen?'open':''}><summary>${lang==='zh'?'成绩模拟器':'What-if grade calculator'}</summary><div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
-    GradeLab.mount($('grade-lab'), c.gradebook?.length ? c.gradebook : [{title:c.name,grade:c.grade,items:[]}], lang, c.gradeOwner);
+    const keepOpen = keepFiles && body.querySelector('#calculator')?.open;
+    const tr=(en,zh)=>lang==='zh'?zh:en;
+    body.innerHTML = `<details id="calculator" class="card" ${keepOpen?'open':''}>
+      <summary>${tr('What-if grade calculator','成绩模拟器')}</summary>
+      <label>${tr('Course','课程')} <select id="lab-course">${data.courses.map((item,i)=>
+        `<option value="${i}" ${item===c?'selected':''}>${esc(item.title)}</option>`).join('')}</select></label>
+      <div id="grade-lab"></div></details>${trendHTML(c)}${gradebookHTML(c)}`;
+    $('lab-course').onchange=e=>openCalculator(data.courses[+e.target.value].id);
+    const incomplete=!data.coverage.grades || c.loading || c.error || data.raw.partial;
+    const periods=c.gradebook?.length ? c.gradebook.map(p=>({...p,live:true,
+      issues:[...(p.issues || []),...(incomplete || c.mergedFrom?['partial']:[])]})) :
+      [{live:true,temporary:true,sectionId:c.id,title:tr('Manual scenario','手动模拟'),grade:null,items:[],issues:['partial']}];
+    GradeLab.mount($('grade-lab'),periods,lang,c.gradeOwner);
   } else if (!keepFiles) {
     loadMaterials();
   }

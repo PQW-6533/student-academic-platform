@@ -1382,3 +1382,22 @@ summary {cursor:pointer}
 .grade-lab select,.grade-lab label {min-width:0;max-width:100%}
 .grade-lab [data-assessment] {width:100%;font-size:1rem}
 .grade-lab [data-field] {font-size:1rem}
+
+/* Live grade projections. The compact demo keeps its three-value layout. */
+#open-calculator {margin-top:.75rem}
+#calculator {margin-bottom:1rem;overflow-wrap:anywhere}
+#calculator summary {font-weight:650;cursor:pointer;padding:.4rem 0}
+#calculator select,#calculator input {min-width:0;max-width:100%;font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:.45rem}
+#lab-course {width:min(22rem,100%)}
+.live-lab [data-result] {grid-template-columns:repeat(4,minmax(0,1fr))}
+.live-lab [data-result] span:nth-child(2) {background:var(--surface-subtle);color:var(--text)}
+.live-lab [data-result] span:nth-child(3) {background:var(--accent-soft);color:var(--accent)}
+.live-lab .lab-tools,.live-lab .lab-row span {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.live-lab details label {margin-block:.5rem}
+.live-lab output {display:block;font-weight:650;margin-top:.6rem}
+.lab-warning {padding:.7rem .85rem;border-left:3px solid var(--amber);background:var(--amber-soft);font-size:.88rem;line-height:1.55}
+@media(max-width:640px){
+  .live-lab [data-result] {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #calculator input,#calculator select {font-size:16px}
+  #calculator .lab-row input[type=number] {width:5rem}
+}
