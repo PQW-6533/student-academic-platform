@@ -10,7 +10,7 @@ Not an official Troy School District or Schoology site.
 
 Open [the demo page](docs/demo.html) from a static server rooted at `docs/`, or choose **Explore the demo** on the main sign-in page. The [bilingual landing page](https://pqw-6533.github.io/student-academic-platform/) links to the [static demo](https://pqw-6533.github.io/student-academic-platform/demo.html) and the separate live application. No registration, provider configuration or API server is needed. All scenario data, documents and AI responses are synthetic. Reset or reload to start again.
 
-Use the [local rehearsal instructions](COMPETITION-DEMO.md), [shot list](VIDEO-RECORDING-GUIDE.md) and [architecture reference](VIDEO-ARCHITECTURE.md). The public site may still serve an earlier release. The same local **What-if grade calculator** is also available in the main dashboard under **Courses → Grades**. Verify the points or category-weight assumptions before interpreting any estimate.
+Use the [local rehearsal instructions](COMPETITION-DEMO.md), [shot list](VIDEO-RECORDING-GUIDE.md) and [architecture reference](VIDEO-ARCHITECTURE.md). The public site may still serve an earlier release. Open **Courses → choose a course → What-if grade calculator** to compare the official period grade, modeled baseline and hypothetical result. See the [grading policy guide and verification checklist](GRADE-CALCULATOR.md) before interpreting estimates.
 
 ## Features
 
