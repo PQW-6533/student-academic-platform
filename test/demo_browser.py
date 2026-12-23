@@ -313,6 +313,28 @@ def run(browser,width):
         click('reset')
         assert page.inner_text('#content')==initial
         assert not errors,errors
+        # Exercise the live-mode controls in both browser engines using only
+        # the shared calculator script and a synthetic period.
+        page.evaluate("""() => GradeLab.mount(document.querySelector('#content'), [{
+            live:true, id:'q', title:'Quarter', sectionId:'s', grade:80,
+            items:[{id:'a',title:'Quiz',max:10,grade:8}]
+        }], 'zh')""")
+        lab=page.locator('#content .live-lab')
+        assert '规则未知' in lab.locator('[data-warning]').inner_text()
+        lab.locator('[data-assume]').evaluate('e=>e.click()')
+        for name,score in [('Lab','9'),('Final','10')]:
+            lab.locator('[data-extra] summary').click()
+            lab.locator('[data-name]').fill(name)
+            lab.locator('[data-field=max]').fill('10')
+            lab.locator('[data-add]').click()
+            lab.locator('[data-field=grade-0]').fill(score)
+        assert '90.00%' in lab.locator('[data-result]').inner_text()
+        lab.locator('[data-undo]').click()
+        assert '85.00%' in lab.locator('[data-result]').inner_text()
+        lab.locator('[data-reset]').click()
+        assert lab.locator('[data-assessment] option').count()==1
+        assert '80.00%' in lab.locator('[data-result]').inner_text()
+        assert not errors,errors
         print('PASS demo',width)
     finally:
         print(errors)

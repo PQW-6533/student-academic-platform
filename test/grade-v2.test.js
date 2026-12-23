@@ -4,6 +4,9 @@ import '../docs/grade-lab.js';
 import { buildSummary } from '../lib/summary.js';
 
 const lab=globalThis.GradeLab;
+function close(actual,expected) {
+  assert.ok(Number.isFinite(actual) && Math.abs(actual-expected)<1e-9, String(actual)+' ≠ '+expected);
+}
 const work=[
   {id:1,title:'Check',grading_period:'q1',category_id:10,max_points:100},
   {id:2,title:'Practice',period_id:'q1',category_id:20,max_points:20},
@@ -40,12 +43,12 @@ test('use scoped identifiers even with repeated titles, equal period names and a
   assert.ok(p.issues.includes('unplaced'));
   const d=lab.prepare(p);
   assert.equal(lab.project(d.rows,d.weights),86);
-  assert.equal(lab.project(d.rows),100*100/120);
+  close(lab.project(d.rows),100*100/120);
   const target=d.rows.at(-1);
   // (80+90)/200 at 70% plus 20/20 at 30% = 89.5%.
-  assert.equal(lab.requiredFor(d.rows,d.weights,target,89.5),90);
+  close(lab.requiredFor(d.rows,d.weights,target,89.5),90);
   target.grade=95;
-  assert.equal(lab.requiredFor(d.rows,d.weights,target,89.5),90);
+  close(lab.requiredFor(d.rows,d.weights,target,89.5),90);
   assert.equal(lab.requiredFor(d.rows,d.weights,target,97),Infinity);
   assert.equal(lab.requiredFor(d.rows,d.weights,d.rows[2],90),null);
   assert.equal(lab.project(d.rows,d.weights),91.25);
@@ -85,15 +88,19 @@ test('do not turn exceptions or blank scores into zero or conflate official disc
   const [p]=await read(gs);
   assert.deepEqual(p.items.slice(0,3).map(i=>i.status),['Pending','Missing','Incomplete']);
   const d=lab.prepare(p);
-  assert.equal(lab.project(d.rows),55);
+  close(lab.project(d.rows),55);
   d.rows[1].grade=10;
   d.rows[3].grade=20;
   const result=lab.compare(p,d.baseline,d.rows,null);
-  assert.deepEqual(result,{official:86,baseline:55,projected:75,matches:false,delta:20});
+  assert.equal(result.official,86);
+  assert.equal(result.matches,false);
+  close(result.baseline,55);
+  close(result.projected,75);
+  close(result.delta,20);
   assert.ok(lab.compare({grade:55.0},d.baseline,d.rows,null).matches);
   assert.equal(lab.project([{grade:1,max:0}]),null);
   assert.equal(lab.project([{grade:-1,max:1}]),null);
-  assert.equal(lab.project([{grade:110,max:100}]),110);
+  close(lab.project([{grade:110,max:100}]),110);
 });
 test('rebase by section, period and assignment, clear affected edits and flag review',async()=>{
   const [p,q]=await read();
