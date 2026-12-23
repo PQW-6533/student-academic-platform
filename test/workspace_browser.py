@@ -75,7 +75,8 @@ def run(browser, width, origin, token, second, oauth):
     assert version['version'] in page.inner_text('#version-footer')
     page.click('[data-view=account]')
     page.click('#version-check')
-    page.wait_for_function("document.querySelector('#version-status').textContent.includes('Update available')")
+    page.locator('#version-status').filter(has_text='Update available').wait_for()
+    assert '1.2.0' in page.inner_text('#version-status')
 
     def save():
         page.click('#ws-save')

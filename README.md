@@ -6,6 +6,8 @@ One page that shows a student's work from every school site, so nobody has to ju
 **Student Sign-in** opens the live application at <https://zimaos-1.tail78c82d.ts.net/main.html>.
 Not an official Troy School District or Schoology site.
 
+See [versions, update checks and rollback](VERSIONS.md) for the running application and independent static demo builds.
+
 ## Competition Demo V1.2 (local rehearsal)
 
 Open [the demo page](docs/demo.html) from a static server rooted at `docs/`, or choose **Explore the demo** on the main sign-in page. The [bilingual landing page](https://pqw-6533.github.io/student-academic-platform/) links to the [static demo](https://pqw-6533.github.io/student-academic-platform/demo.html) and the separate live application. No registration, provider configuration or API server is needed. All scenario data, documents and AI responses are synthetic. Reset or reload to start again.
